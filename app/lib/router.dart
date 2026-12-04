@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'ui/collection_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/login_screen.dart';
 import 'ui/profile_screen.dart';
@@ -52,13 +51,6 @@ GoRouter buildRouter() => GoRouter(
         GoRoute(
           path: '/user/:id',
           builder: (_, s) => ProfileScreen(userId: s.pathParameters['id']!),
-        ),
-        GoRoute(
-          path: '/collection/:id',
-          builder: (_, s) => CollectionScreen(
-            collectionId: s.pathParameters['id']!,
-            name: s.uri.queryParameters['name'] ?? '',
-          ),
         ),
       ],
     );

@@ -30,6 +30,12 @@ class Profile {
       );
 }
 
+/// Values of recipes.kind.
+abstract final class RecipeKind {
+  static const savoury = 'savoury';
+  static const sweet = 'sweet';
+}
+
 /// A row of the `recipe_cards` view: recipe header + author + counts.
 class RecipeCard {
   final String id;
@@ -41,12 +47,10 @@ class RecipeCard {
   final String? forkNote;
   final String title;
   final String? description;
-  final String language;
+
+  /// 'savoury' or 'sweet' (see [RecipeKind]).
+  final String kind;
   final int servings;
-  final int? prepMinutes;
-  final int? cookMinutes;
-  final int totalMinutes;
-  final List<String> tags;
   final String? coverPhotoPath;
   final bool isPublished;
   final DateTime? publishedAt;
@@ -64,12 +68,8 @@ class RecipeCard {
     this.forkNote,
     required this.title,
     this.description,
-    required this.language,
+    required this.kind,
     required this.servings,
-    this.prepMinutes,
-    this.cookMinutes,
-    required this.totalMinutes,
-    required this.tags,
     this.coverPhotoPath,
     required this.isPublished,
     this.publishedAt,
@@ -88,12 +88,8 @@ class RecipeCard {
         forkNote: m['fork_note'] as String?,
         title: m['title'] as String,
         description: m['description'] as String?,
-        language: m['language'] as String,
+        kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
-        prepMinutes: _int(m['prep_minutes']),
-        cookMinutes: _int(m['cook_minutes']),
-        totalMinutes: _int(m['total_minutes']) ?? 0,
-        tags: ((m['tags'] as List?) ?? const []).cast<String>(),
         coverPhotoPath: m['cover_photo_path'] as String?,
         isPublished: m['status'] == 'published',
         publishedAt: _date(m['published_at']),
@@ -103,42 +99,26 @@ class RecipeCard {
       );
 }
 
+/// One free-text ingredient line, e.g. "200 g farina" or "sale q.b.".
 class Ingredient {
-  String? section;
-  double? quantity; // null = to taste
-  String? unit;
-  String name;
-  String? note;
+  final String line;
 
-  Ingredient({this.section, this.quantity, this.unit, required this.name, this.note});
+  const Ingredient(this.line);
 
-  factory Ingredient.fromMap(Map<String, dynamic> m) => Ingredient(
-        section: m['section'] as String?,
-        quantity: (m['quantity'] as num?)?.toDouble(),
-        unit: m['unit'] as String?,
-        name: m['name'] as String,
-        note: m['note'] as String?,
-      );
+  factory Ingredient.fromMap(Map<String, dynamic> m) => Ingredient(m['line'] as String);
 
-  Map<String, dynamic> toJson() => {
-        'section': section,
-        'quantity': quantity,
-        'unit': unit,
-        'name': name,
-        'note': note,
-      };
+  Map<String, dynamic> toJson() => {'line': line};
 }
 
+/// One paragraph of the method.
 class RecipeStep {
-  String? section;
-  String body;
+  final String body;
 
-  RecipeStep({this.section, required this.body});
+  const RecipeStep(this.body);
 
-  factory RecipeStep.fromMap(Map<String, dynamic> m) =>
-      RecipeStep(section: m['section'] as String?, body: m['body'] as String);
+  factory RecipeStep.fromMap(Map<String, dynamic> m) => RecipeStep(m['body'] as String);
 
-  Map<String, dynamic> toJson() => {'section': section, 'body': body};
+  Map<String, dynamic> toJson() => {'body': body};
 }
 
 class RecipeDetail {
@@ -186,12 +166,27 @@ class Comment {
       );
 }
 
-class Collection {
+/// A row of the `search_people` RPC.
+class PersonResult {
   final String id;
-  final String name;
+  final String username;
+  final String displayName;
+  final String? avatarPath;
+  final int recipeCount;
 
-  const Collection({required this.id, required this.name});
+  const PersonResult({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    this.avatarPath,
+    required this.recipeCount,
+  });
 
-  factory Collection.fromMap(Map<String, dynamic> m) =>
-      Collection(id: m['id'] as String, name: m['name'] as String);
+  factory PersonResult.fromMap(Map<String, dynamic> m) => PersonResult(
+        id: m['id'] as String,
+        username: m['username'] as String,
+        displayName: m['display_name'] as String,
+        avatarPath: m['avatar_path'] as String?,
+        recipeCount: _int(m['recipe_count']) ?? 0,
+      );
 }

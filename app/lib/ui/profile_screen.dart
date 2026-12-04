@@ -8,6 +8,8 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'widgets/dialogs.dart';
 import 'recipe_list.dart';
+import 'theme.dart';
+import 'widgets/paper.dart';
 import 'widgets/storage_image.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -98,17 +100,19 @@ class _ProfileViewState extends State<ProfileView> {
         if (snap.hasError) return Center(child: Text(l.genericError));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final (profile, recipes) = snap.data!;
-        final theme = Theme.of(context);
+        final text = Theme.of(context).textTheme;
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: pageInsets(context, top: 20, bottom: 16),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   GestureDetector(
                     onTap: _isMe ? _changeAvatar : null,
-                    child: Avatar(path: profile.avatarPath, name: profile.displayName, radius: 36),
+                    child: Avatar(path: profile.avatarPath, name: profile.displayName, radius: 32),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -117,17 +121,23 @@ class _ProfileViewState extends State<ProfileView> {
                       children: [
                         InkWell(
                           onTap: _isMe ? () => _edit(profile, name: true) : null,
-                          child: Text(profile.displayName, style: theme.textTheme.titleLarge),
+                          child: Text(profile.displayName, style: text.headlineSmall),
                         ),
-                        Text('@${profile.username}', style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 4),
+                        Text('@${profile.username}', style: text.bodySmall),
+                        const SizedBox(height: 6),
                         InkWell(
                           onTap: _isMe ? () => _edit(profile, bio: true) : null,
                           child: Text(
                             profile.bio?.isNotEmpty == true
                                 ? profile.bio!
                                 : (_isMe ? l.addBio : ''),
-                            style: theme.textTheme.bodyMedium,
+                            style: profile.bio?.isNotEmpty == true
+                                ? text.bodyMedium
+                                : PaperType.literata(
+                                    text.bodyMedium,
+                                    style: FontStyle.italic,
+                                    color: Paper.pencil,
+                                  ),
                           ),
                         ),
                       ],
@@ -156,12 +166,14 @@ class _ProfileViewState extends State<ProfileView> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const Divider(),
             Expanded(
-              child: RecipeGrid(
+              child: RecipeList(
                 recipes: recipes,
                 emptyText: _isMe ? l.noOwnRecipes : l.noRecipes,
                 onReturn: _load,
+                // On the "Me" tab the list scrolls under the "new recipe" button.
+                bottomPadding: _isMe ? 96 : 32,
               ),
             ),
           ],

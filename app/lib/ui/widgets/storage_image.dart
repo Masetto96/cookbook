@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/repository.dart';
+import '../theme.dart';
 
 /// Shows a photo from the private bucket (via a signed URL),
 /// or a neutral placeholder when there is none.
@@ -37,10 +38,8 @@ class _StorageImageState extends State<StorageImage> {
   @override
   Widget build(BuildContext context) {
     final placeholder = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(widget.placeholderIcon, color: Theme.of(context).colorScheme.outline),
-      ),
+      color: Paper.page,
+      child: Center(child: Icon(widget.placeholderIcon, color: Paper.pencil)),
     );
     if (_url == null) return placeholder;
 
@@ -68,9 +67,24 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (path == null) {
-      return CircleAvatar(
-        radius: radius,
-        child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase()),
+      // The initial in a pencilled circle.
+      return Container(
+        width: radius * 2,
+        height: radius * 2,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Paper.card,
+          shape: BoxShape.circle,
+          border: Border.all(color: Paper.edge),
+        ),
+        child: Text(
+          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          style: PaperType.literata(
+            TextStyle(fontSize: radius * 0.9, height: 1),
+            weight: FontWeight.w500,
+            color: Paper.ink,
+          ),
+        ),
       );
     }
     return ClipOval(

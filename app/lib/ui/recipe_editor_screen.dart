@@ -1,14 +1,31 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../config.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
-import 'format.dart';
+import 'theme.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/paper.dart';
 import 'widgets/storage_image.dart';
+
+/// Must match the CHECK constraint on recipe_ingredients.line.
+const _maxIngredientLine = 200;
+
+/// One ingredient per line; blank lines are ignored.
+List<String> splitIngredientLines(String text) =>
+    text.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+
+/// Steps are paragraphs separated by one or more blank lines.
+List<String> splitSteps(String text) => text
+    .replaceAll('\r\n', '\n')
+    .split(RegExp(r'\n[ \t]*\n'))
+    .map((s) => s.trim())
+    .where((s) => s.isNotEmpty)
+    .toList();
 
 /// Create a recipe (recipeId == null) or edit one of mine (including a fresh fork).
 class RecipeEditorScreen extends StatefulWidget {
@@ -24,60 +41,21 @@ class RecipeEditorScreen extends StatefulWidget {
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
 }
 
-/// One editor row: either a section heading ("For the sauce") or an item.
-class _Row {
-  _Row.heading(String text)
-      : isHeading = true,
-        text = TextEditingController(text: text),
-        quantity = TextEditingController(),
-        note = TextEditingController();
-
-  _Row.ingredient([Ingredient? i])
-      : isHeading = false,
-        text = TextEditingController(text: i?.name ?? ''),
-        quantity = TextEditingController(text: quantityToInput(i?.quantity)),
-        note = TextEditingController(text: i?.note ?? ''),
-        unit = i?.unit;
-
-  _Row.step([RecipeStep? s])
-      : isHeading = false,
-        text = TextEditingController(text: s?.body ?? ''),
-        quantity = TextEditingController(),
-        note = TextEditingController();
-
-  final Key key = UniqueKey();
-  final bool isHeading;
-  final TextEditingController text; // heading text, ingredient name or step body
-  final TextEditingController quantity;
-  final TextEditingController note;
-  String? unit;
-
-  void dispose() {
-    text.dispose();
-    quantity.dispose();
-    note.dispose();
-  }
-}
-
 class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   final _repo = Repository.instance;
   final _form = GlobalKey<FormState>();
 
   final _title = TextEditingController();
+  final _ingredients = TextEditingController();
+  final _method = TextEditingController();
   final _description = TextEditingController();
   final _forkNote = TextEditingController();
-  final _tags = TextEditingController();
-  final _prep = TextEditingController();
-  final _cook = TextEditingController();
 
-  String _language = 'it';
+  String? _kind; // nothing preselected for a new recipe
   int _servings = 4;
   String? _coverPath;
-  bool _publish = false;
+  bool _wasPublished = false;
   bool _isFork = false;
-
-  final List<_Row> _ingredients = [];
-  final List<_Row> _steps = [];
 
   bool _loading = true;
   bool _saving = false;
@@ -91,8 +69,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Future<void> _init() async {
     if (widget.recipeId == null) {
-      _ingredients.add(_Row.ingredient());
-      _steps.add(_Row.step());
       _loading = false;
       return;
     }
@@ -103,55 +79,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _title.text = c.title;
       _description.text = c.description ?? '';
       _forkNote.text = c.forkNote ?? '';
-      _tags.text = c.tags.join(', ');
-      _prep.text = c.prepMinutes?.toString() ?? '';
-      _cook.text = c.cookMinutes?.toString() ?? '';
-      _language = c.language;
+      _kind = c.kind;
       _servings = c.servings;
       _coverPath = c.coverPhotoPath;
-      _publish = c.isPublished;
+      _wasPublished = c.isPublished;
       _isFork = c.parentRecipeId != null;
-
-      String? section;
-      for (final i in r.ingredients) {
-        if (i.section != null && i.section != section) _ingredients.add(_Row.heading(i.section!));
-        section = i.section;
-        _ingredients.add(_Row.ingredient(i));
-      }
-      section = null;
-      for (final s in r.steps) {
-        if (s.section != null && s.section != section) _steps.add(_Row.heading(s.section!));
-        section = s.section;
-        _steps.add(_Row.step(s));
-      }
-      if (_ingredients.isEmpty) _ingredients.add(_Row.ingredient());
-      if (_steps.isEmpty) _steps.add(_Row.step());
+      _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
+      _method.text = r.steps.map((s) => s.body).join('\n\n');
     } catch (e) {
       if (mounted) showError(context, e);
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  bool _languageDefaulted = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // New recipes default to the UI language.
-    if (widget.recipeId == null && !_languageDefaulted) {
-      _languageDefaulted = true;
-      final code = Localizations.localeOf(context).languageCode;
-      if (AppConfig.recipeLanguages.containsKey(code)) _language = code;
-    }
-  }
-
   @override
   void dispose() {
-    for (final c in [_title, _description, _forkNote, _tags, _prep, _cook]) {
+    for (final c in [_title, _ingredients, _method, _description, _forkNote]) {
       c.dispose();
-    }
-    for (final r in [..._ingredients, ..._steps]) {
-      r.dispose();
     }
     super.dispose();
   }
@@ -178,53 +122,24 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({required bool publish}) async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
 
-    final ingredients = <Ingredient>[];
-    String? section;
-    for (final r in _ingredients) {
-      final text = r.text.text.trim();
-      if (r.isHeading) {
-        section = text.isEmpty ? null : text;
-      } else if (text.isNotEmpty) {
-        ingredients.add(Ingredient(
-          section: section,
-          quantity: parseQuantity(r.quantity.text),
-          unit: r.unit,
-          name: text,
-          note: r.note.text.trim().isEmpty ? null : r.note.text.trim(),
-        ));
-      }
-    }
-
-    final steps = <RecipeStep>[];
-    section = null;
-    for (final r in _steps) {
-      final text = r.text.text.trim();
-      if (r.isHeading) {
-        section = text.isEmpty ? null : text;
-      } else if (text.isNotEmpty) {
-        steps.add(RecipeStep(section: section, body: text));
-      }
-    }
+    String? optional(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
     try {
       final id = await _repo.saveRecipe(
         id: widget.recipeId,
         title: _title.text.trim(),
-        description: _description.text.trim().isEmpty ? null : _description.text.trim(),
-        language: _language,
+        description: optional(_description),
+        kind: _kind!,
         servings: _servings,
-        prepMinutes: int.tryParse(_prep.text.trim()),
-        cookMinutes: int.tryParse(_cook.text.trim()),
-        tags: _tags.text.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList(),
         coverPhotoPath: _coverPath,
-        publish: _publish,
-        forkNote: _isFork && _forkNote.text.trim().isNotEmpty ? _forkNote.text.trim() : null,
-        ingredients: ingredients,
-        steps: steps,
+        publish: publish,
+        forkNote: _isFork ? optional(_forkNote) : null,
+        ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
+        steps: splitSteps(_method.text).map(RecipeStep.new).toList(),
       );
       if (!mounted) return;
       if (widget.openAfterSave) {
@@ -239,311 +154,280 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     }
   }
 
+  String? _validateIngredients(String? v) {
+    final l = AppLocalizations.of(context);
+    final lines = splitIngredientLines(v ?? '');
+    if (lines.isEmpty) return l.ingredientsRequired;
+    if (lines.any((line) => line.length > _maxIngredientLine)) {
+      return l.ingredientLineTooLong(_maxIngredientLine);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final busy = _saving || _uploading || _loading;
 
     return Scaffold(
       appBar: AppBar(
+        // Line the title up with the page column (after the back button).
+        titleSpacing: math.max(16, pageInsets(context).left - kToolbarHeight),
         title: Text(widget.recipeId == null ? l.newRecipe : l.editRecipe),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(
-              onPressed: (_saving || _uploading || _loading) ? null : _save,
-              child: Text(l.save),
-            ),
-          ),
-        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _form,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
+              child: ListView(
+                padding: pageInsets(context, top: 16, bottom: 56),
+                children: [
+                  _coverPicker(l),
+                  const SizedBox(height: 20),
+                  // Writing on the card: the title goes above the red line,
+                  // ingredients and method on the blue rules.
+                  IndexCard(
+                    headingGap: 0,
+                    heading: _titleField(l),
                     children: [
-                      _coverPicker(l),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _title,
-                        decoration: InputDecoration(labelText: l.title, border: const OutlineInputBorder()),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
+                      _kindPicker(l),
+                      _servingsRow(l),
+                      const SizedBox(height: 20),
+                      SectionHeading(l.ingredients),
+                      const SizedBox(height: 6),
+                      _ruledField(
+                        controller: _ingredients,
+                        minLines: 5,
+                        hint: l.ingredientsHint,
+                        helper: l.ingredientsHelper,
+                        validator: _validateIngredients,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 28),
+                      SectionHeading(l.steps),
+                      const SizedBox(height: 6),
+                      _ruledField(
+                        controller: _method,
+                        minLines: 6,
+                        hint: l.methodHint,
+                        helper: l.methodHelper,
+                      ),
+                      const SizedBox(height: 28),
                       TextFormField(
                         controller: _description,
                         minLines: 2,
                         maxLines: 6,
+                        textCapitalization: TextCapitalization.sentences,
                         decoration: InputDecoration(
-                          labelText: l.description,
+                          labelText: l.aboutRecipe,
                           hintText: l.descriptionHint,
-                          border: const OutlineInputBorder(),
                         ),
                       ),
                       if (_isFork) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 20),
                         TextFormField(
                           controller: _forkNote,
                           maxLines: 3,
+                          textCapitalization: TextCapitalization.sentences,
                           decoration: InputDecoration(
                             labelText: l.whatChanged,
                             hintText: l.whatChangedHint,
-                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 180,
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _language,
-                              decoration: InputDecoration(
-                                  labelText: l.recipeLanguage, border: const OutlineInputBorder()),
-                              items: [
-                                for (final e in AppConfig.recipeLanguages.entries)
-                                  DropdownMenuItem(value: e.key, child: Text(e.value)),
-                              ],
-                              onChanged: (v) => setState(() => _language = v ?? _language),
-                            ),
-                          ),
-                          _numberField(_prep, l.prepMinutes),
-                          _numberField(_cook, l.cookMinutes),
-                          Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(
-                              onPressed: _servings > 1 ? () => setState(() => _servings--) : null,
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                            Text(l.servingsCount(_servings)),
-                            IconButton(
-                              onPressed: _servings < 100 ? () => setState(() => _servings++) : null,
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ]),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _tags,
-                        decoration: InputDecoration(
-                          labelText: l.tags,
-                          hintText: l.tagsHint,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(l.ingredients, style: theme.textTheme.titleLarge),
-                      _reorderable(_ingredients, _ingredientRow),
-                      _addButtons(
-                        onItem: () => setState(() => _ingredients.add(_Row.ingredient())),
-                        itemLabel: l.addIngredient,
-                        onHeading: () => setState(() => _ingredients.add(_Row.heading(''))),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(l.steps, style: theme.textTheme.titleLarge),
-                      _reorderable(_steps, _stepRow),
-                      _addButtons(
-                        onItem: () => setState(() => _steps.add(_Row.step())),
-                        itemLabel: l.addStep,
-                        onHeading: () => setState(() => _steps.add(_Row.heading(''))),
-                      ),
-                      const SizedBox(height: 24),
-                      SwitchListTile(
-                        value: _publish,
-                        onChanged: (v) => setState(() => _publish = v),
-                        title: Text(l.publish),
-                        subtitle: Text(_publish ? l.publishOnHint : l.publishOffHint),
-                      ),
-                      const SizedBox(height: 48),
                     ],
                   ),
+                  const SizedBox(height: 28),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: busy ? null : () => _save(publish: false),
+                        child: Text(l.saveDraft),
+                      ),
+                      FilledButton(
+                        onPressed: busy ? null : () => _save(publish: true),
+                        child: Text(_wasPublished ? l.save : l.publish),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(l.draftHint, textAlign: TextAlign.end, style: text.bodySmall),
+                ],
+              ),
+            ),
+    );
+  }
+
+  /// The title, in handwriting, written straight onto the card's red line.
+  Widget _titleField(AppLocalizations l) {
+    final style = PaperType.recipeTitle(compact: IndexCard.isCompact(context));
+    const none = UnderlineInputBorder(borderSide: BorderSide.none);
+    return TextFormField(
+      controller: _title,
+      textCapitalization: TextCapitalization.sentences,
+      style: style,
+      decoration: InputDecoration(
+        labelText: l.title,
+        contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
+        border: none,
+        enabledBorder: none,
+        errorBorder: none,
+        focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Paper.ink, width: 2)),
+        focusedErrorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Paper.error, width: 2)),
+      ),
+      validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
+    );
+  }
+
+  /// A multi-line field written on the card's blue rules.
+  Widget _ruledField({
+    required TextEditingController controller,
+    required int minLines,
+    required String hint,
+    required String helper,
+    FormFieldValidator<String>? validator,
+  }) {
+    final style = PaperType.ruled;
+    // A Builder, so the rules can find the card they are written on.
+    return Builder(
+      builder: (context) => TextFormField(
+        controller: controller,
+        minLines: minLines,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        style: style,
+        strutStyle: Ruling.strut(style),
+        decoration: RuledInputBorder.decoration(
+          style: style,
+          bleed: IndexCard.insetOf(context),
+          hintText: hint,
+          helperText: helper,
+        ),
+        validator: validator,
+      ),
+    );
+  }
+
+  Widget _servingsRow(AppLocalizations l) {
+    return Row(children: [
+      Text(l.forPeople(_servings), style: Theme.of(context).textTheme.bodyLarge),
+      const SizedBox(width: 4),
+      IconButton(
+        tooltip: l.fewerPeople,
+        onPressed: _servings > 1 ? () => setState(() => _servings--) : null,
+        icon: const Icon(Icons.remove, size: 20),
+      ),
+      IconButton(
+        tooltip: l.morePeople,
+        onPressed: _servings < 100 ? () => setState(() => _servings++) : null,
+        icon: const Icon(Icons.add, size: 20),
+      ),
+    ]);
+  }
+
+  /// Savoury or sweet: required, with nothing selected for a new recipe.
+  Widget _kindPicker(AppLocalizations l) {
+    final body = Theme.of(context).textTheme.bodyLarge;
+    return FormField<String>(
+      initialValue: _kind,
+      validator: (v) => v == null ? l.kindRequired : null,
+      builder: (field) {
+        void choose(String? v) {
+          if (v == null) return; // keep a choice once made
+          setState(() => _kind = v);
+          field.didChange(v);
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RadioGroup<String>(
+              groupValue: field.value,
+              onChanged: choose,
+              child: Transform.translate(
+                // Line the radio circles up with the card's text edge.
+                offset: const Offset(-14, 0),
+                child: Wrap(
+                  spacing: 16,
+                  children: [
+                    for (final (value, label) in [
+                      (RecipeKind.savoury, l.kindSavoury),
+                      (RecipeKind.sweet, l.kindSweet),
+                    ])
+                      MergeSemantics(
+                        child: InkWell(
+                          canRequestFocus: false, // the radio itself takes focus
+                          borderRadius: const BorderRadius.all(Radius.circular(4)),
+                          onTap: () => choose(value),
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Radio<String>(value: value),
+                              Text(label, style: body),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
+            if (field.hasError)
+              Text(
+                field.errorText!,
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Paper.error),
+              ),
+          ],
+        );
+      },
     );
   }
 
   Widget _coverPicker(AppLocalizations l) {
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            StorageImage(_coverPath, placeholderIcon: Icons.add_a_photo_outlined),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(onTap: _uploading ? null : _pickCover),
-            ),
-            if (_uploading) const Center(child: CircularProgressIndicator()),
-            if (_coverPath != null && !_uploading)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton.filledTonal(
-                  tooltip: l.removePhoto,
-                  onPressed: () => setState(() => _coverPath = null),
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _numberField(TextEditingController c, String label) {
+    // An empty spot for a photo, or the photo itself.
+    final empty = _coverPath == null && !_uploading;
     return SizedBox(
-      width: 130,
-      child: TextFormField(
-        controller: c,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        validator: (v) =>
-            (v == null || v.trim().isEmpty || int.tryParse(v.trim()) != null) ? null : AppLocalizations.of(context).invalidNumber,
-      ),
-    );
-  }
-
-  Widget _reorderable(List<_Row> rows, Widget Function(_Row row, List<_Row> rows) builder) {
-    return ReorderableListView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      onReorderItem: (from, to) => setState(() {
-        rows.insert(to, rows.removeAt(from));
-      }),
-      children: [
-        for (final (i, row) in rows.indexed)
-          Row(
-            key: row.key,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      height: empty ? 120 : null,
+      child: AspectRatio(
+        aspectRatio: empty ? 3 : 4 / 3,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(2)),
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              ReorderableDragStartListener(
-                index: i,
-                child: const Padding(
-                  padding: EdgeInsets.only(top: 20, right: 4),
-                  child: Icon(Icons.drag_indicator),
+              if (empty)
+                const DashedOutline(
+                  child: Center(child: Icon(Icons.add_a_photo_outlined, size: 28, color: Paper.pencil)),
+                )
+              else
+                StorageImage(_coverPath, placeholderIcon: Icons.add_a_photo_outlined),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: _uploading ? null : _pickCover),
+              ),
+              if (_uploading) const Center(child: CircularProgressIndicator()),
+              if (_coverPath != null && !_uploading)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton(
+                    tooltip: l.removePhoto,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Paper.card,
+                      foregroundColor: Paper.graphite,
+                    ),
+                    onPressed: () => setState(() => _coverPath = null),
+                    icon: const Icon(Icons.close),
+                  ),
                 ),
-              ),
-              Expanded(child: builder(row, rows)),
-              IconButton(
-                padding: const EdgeInsets.only(top: 12),
-                onPressed: () {
-                  setState(() => rows.remove(row));
-                  // Dispose after the frame, once the fields are out of the tree.
-                  WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
-                },
-                icon: const Icon(Icons.close),
-              ),
             ],
           ),
-      ],
-    );
-  }
-
-  Widget _headingField(_Row row) {
-    final l = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: TextFormField(
-        controller: row.text,
-        style: Theme.of(context).textTheme.titleSmall,
-        decoration: InputDecoration(labelText: l.sectionHeading, hintText: l.sectionHeadingHint),
-      ),
-    );
-  }
-
-  Widget _ingredientRow(_Row row, List<_Row> _) {
-    if (row.isHeading) return _headingField(row);
-    final l = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          SizedBox(
-            width: 80,
-            child: TextFormField(
-              controller: row.quantity,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: l.quantity, hintText: l.toTaste, isDense: true),
-              validator: (v) {
-                try {
-                  parseQuantity(v ?? '');
-                  return null;
-                } on FormatException {
-                  return l.invalidNumber;
-                }
-              },
-            ),
-          ),
-          SizedBox(
-            width: 110,
-            child: DropdownButtonFormField<String?>(
-              initialValue: row.unit,
-              isDense: true,
-              decoration: InputDecoration(labelText: l.unit, isDense: true),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('—')),
-                for (final u in AppConfig.units)
-                  DropdownMenuItem<String?>(value: u, child: Text(unitLabel(l, u))),
-              ],
-              onChanged: (v) => setState(() => row.unit = v),
-            ),
-          ),
-          SizedBox(
-            width: 220,
-            child: TextFormField(
-              controller: row.text,
-              decoration: InputDecoration(labelText: l.ingredientName, isDense: true),
-            ),
-          ),
-          SizedBox(
-            width: 180,
-            child: TextFormField(
-              controller: row.note,
-              decoration: InputDecoration(labelText: l.ingredientNote, hintText: l.ingredientNoteHint, isDense: true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stepRow(_Row row, List<_Row> rows) {
-    if (row.isHeading) return _headingField(row);
-    final number = rows.where((r) => !r.isHeading).toList().indexOf(row) + 1;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: TextFormField(
-        controller: row.text,
-        minLines: 2,
-        maxLines: 8,
-        decoration: InputDecoration(
-          labelText: AppLocalizations.of(context).stepNumber(number),
-          border: const OutlineInputBorder(),
         ),
       ),
     );
-  }
-
-  Widget _addButtons({required VoidCallback onItem, required String itemLabel, required VoidCallback onHeading}) {
-    final l = AppLocalizations.of(context);
-    return Wrap(spacing: 8, children: [
-      TextButton.icon(onPressed: onItem, icon: const Icon(Icons.add), label: Text(itemLabel)),
-      TextButton.icon(onPressed: onHeading, icon: const Icon(Icons.title), label: Text(l.addSection)),
-    ]);
   }
 }

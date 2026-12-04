@@ -1,89 +1,139 @@
-import '../l10n/app_localizations.dart';
+/// Rescales the leading amount of a free-text ingredient line.
+/// Returns [line] unchanged when there is no leading number,
+/// or when baseServings == servings.
+///
+/// Recognised leading amounts (after optional whitespace): `3`, `1.5`, `1,5`,
+/// `1/2`, `1 1/2`, `½ ¼ ¾ ⅓ ⅔` (alone or after a whole number, `1½`), and
+/// ranges of those joined by `-` or `–` (both ends are scaled). Only that
+/// leading amount is replaced; the rest of the line is kept byte-for-byte.
+///
+/// Output rounding: ≥ 50 to the nearest 5; ≥ 10 to whole numbers; below 10
+/// the input's style is kept: ASCII fractions (`1/4`) if the input used them,
+/// decimals with one place and the same separator if the input was a decimal,
+/// otherwise unicode fractions (`¼`). Values that are not close to a common
+/// fraction fall back to one decimal place. Never rounds down to 0.
+String scaleIngredientLine(String line, int baseServings, int servings) {
+  if (baseServings <= 0 || servings <= 0 || baseServings == servings) return line;
 
-/// Scales a quantity for a different number of servings.
-double? scaleQuantity(double? quantity, int baseServings, int servings) {
-  if (quantity == null || baseServings <= 0) return quantity;
-  return quantity * servings / baseServings;
-}
+  final lead = RegExp(r'^\s*').matchAsPrefix(line)!.end;
+  final first = _parseAmount(line, lead);
+  if (first == null) return line;
 
-/// Formats quantities the way a cook would write them:
-/// 320 g, 1.5 kg, 1/2 tsp, 2 1/4 cup, 3 eggs.
-String formatQuantity(double value, String? unit) {
-  // Weights/volumes in g/ml: whole numbers, rounded to 5 above 50.
-  if (unit == 'g' || unit == 'ml') {
-    if (value >= 50) return (5 * (value / 5).round()).toString();
-    return value.round().clamp(1, 1 << 30).toString();
+  var end = first.end;
+  _Amount? second;
+  String? dash;
+  final sep = _rangeSep.matchAsPrefix(line, first.end);
+  if (sep != null) {
+    second = _parseAmount(line, sep.end);
+    if (second != null) {
+      dash = sep[0];
+      end = second.end;
+    }
   }
-  // Spoons, cups and countable things: use common fractions.
-  if (const {'tsp', 'tbsp', 'cup', 'piece', 'clove', 'slice', 'bunch', 'can', null}
-      .contains(unit)) {
-    return _fraction(value);
+
+  final style = _Style.of([first, if (second != null) second]);
+  final factor = servings / baseServings;
+  final scaled = second == null
+      ? _format(first.value * factor, style)
+      : '${_format(first.value * factor, style)}$dash${_format(second.value * factor, style)}';
+  return line.substring(0, lead) + scaled + line.substring(end);
+}
+
+const _glyphs = {'¼': 0.25, '⅓': 1 / 3, '½': 0.5, '⅔': 2 / 3, '¾': 0.75};
+
+final _rangeSep = RegExp(r'[ \t]*[-–][ \t]*');
+final _mixedAscii = RegExp(r'(\d+)[ \t]+(\d+)/(\d+)');
+final _ascii = RegExp(r'(\d+)/(\d+)');
+final _mixedGlyph = RegExp('(\\d+)[ \\t]*([${_glyphs.keys.join()}])');
+final _glyph = RegExp('[${_glyphs.keys.join()}]');
+final _decimal = RegExp(r'(\d+)([.,])(\d+)');
+final _integer = RegExp(r'\d+');
+
+class _Amount {
+  const _Amount(this.value, this.end, {this.ascii = false, this.separator});
+  final double value;
+  final int end;
+  final bool ascii;
+  final String? separator;
+}
+
+/// Parses one amount starting exactly at [start], or returns null.
+_Amount? _parseAmount(String s, int start) {
+  var m = _mixedAscii.matchAsPrefix(s, start);
+  if (m != null) {
+    final d = int.parse(m[3]!);
+    if (d == 0) return null;
+    return _Amount(int.parse(m[1]!) + int.parse(m[2]!) / d, m.end, ascii: true);
   }
-  return _decimal(value);
-}
-
-String _decimal(double v) {
-  final rounded = (v * 100).round() / 100;
-  if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
-  return rounded.toString();
-}
-
-const _fractions = [(0.25, '1/4'), (1 / 3, '1/3'), (0.5, '1/2'), (2 / 3, '2/3'), (0.75, '3/4')];
-
-String _fraction(double v) {
-  final whole = v.floor();
-  final rest = v - whole;
-  if (rest < 0.1) return '${whole == 0 ? 1 : whole}';
-  if (rest > 0.9) return '${whole + 1}';
-  final nearest = _fractions.reduce((a, b) => (rest - a.$1).abs() < (rest - b.$1).abs() ? a : b);
-  if ((rest - nearest.$1).abs() > 0.06) return _decimal(v);
-  return whole == 0 ? nearest.$2 : '$whole ${nearest.$2}';
-}
-
-String unitLabel(AppLocalizations l, String? unit) => switch (unit) {
-      null => '',
-      'tsp' => l.unitTsp,
-      'tbsp' => l.unitTbsp,
-      'cup' => l.unitCup,
-      'piece' => l.unitPiece,
-      'pinch' => l.unitPinch,
-      'clove' => l.unitClove,
-      'slice' => l.unitSlice,
-      'bunch' => l.unitBunch,
-      'can' => l.unitCan,
-      _ => unit, // g, kg, ml, l are the same everywhere
-    };
-
-String formatMinutes(AppLocalizations l, int minutes) {
-  if (minutes < 60) return l.minutesShort(minutes);
-  final h = minutes ~/ 60;
-  final m = minutes % 60;
-  return m == 0 ? l.hoursShort(h) : '${l.hoursShort(h)} ${l.minutesShort(m)}';
-}
-
-/// Parses what people type as a quantity: "2", "0,5", "1.5", "1/2", "1 1/2".
-/// Returns null for empty input (= to taste), throws FormatException otherwise.
-double? parseQuantity(String input) {
-  final s = input.trim().replaceAll(',', '.');
-  if (s.isEmpty) return null;
-  final mixed = RegExp(r'^(\d+)\s+(\d+)/(\d+)$').firstMatch(s);
-  if (mixed != null) {
-    return int.parse(mixed[1]!) + int.parse(mixed[2]!) / int.parse(mixed[3]!);
+  m = _ascii.matchAsPrefix(s, start);
+  if (m != null) {
+    final d = int.parse(m[2]!);
+    if (d == 0) return null;
+    return _Amount(int.parse(m[1]!) / d, m.end, ascii: true);
   }
-  final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(s);
-  if (frac != null) {
-    final d = int.parse(frac[2]!);
-    if (d == 0) throw const FormatException('division by zero');
-    return int.parse(frac[1]!) / d;
+  m = _mixedGlyph.matchAsPrefix(s, start);
+  if (m != null) return _Amount(int.parse(m[1]!) + _glyphs[m[2]]!, m.end);
+  m = _glyph.matchAsPrefix(s, start);
+  if (m != null) return _Amount(_glyphs[m[0]]!, m.end);
+  m = _decimal.matchAsPrefix(s, start);
+  if (m != null) {
+    return _Amount(double.parse('${m[1]}.${m[3]}'), m.end, separator: m[2]);
   }
-  final v = double.parse(s);
-  if (v <= 0) throw const FormatException('must be positive');
-  return v;
+  m = _integer.matchAsPrefix(s, start);
+  if (m != null) return _Amount(double.parse(m[0]!), m.end);
+  return null;
 }
 
-/// Inverse of [parseQuantity] for pre-filling the editor.
-String quantityToInput(double? q) {
-  if (q == null) return '';
-  if (q == q.roundToDouble()) return q.toInt().toString();
-  return q.toString();
+enum _Notation { ascii, decimal, glyph }
+
+class _Style {
+  const _Style(this.notation, this.separator);
+  final _Notation notation;
+  final String separator;
+
+  static _Style of(List<_Amount> amounts) {
+    if (amounts.any((a) => a.ascii)) return const _Style(_Notation.ascii, '.');
+    final sep = amounts.map((a) => a.separator).nonNulls.firstOrNull;
+    if (sep != null) return _Style(_Notation.decimal, sep);
+    return const _Style(_Notation.glyph, '.');
+  }
+}
+
+const _common = [
+  (0.25, '1/4', '¼'),
+  (1 / 3, '1/3', '⅓'),
+  (0.5, '1/2', '½'),
+  (2 / 3, '2/3', '⅔'),
+  (0.75, '3/4', '¾'),
+];
+
+/// How close (in units) a value must be to a whole or common fraction to snap.
+const _snap = 0.06;
+
+String _format(double v, _Style style) {
+  if (v >= 50) return (5 * (v / 5).round()).toString();
+  if (v >= 10) return v.round().toString();
+  if (v < 0.1) v = 0.1; // smallest sensible amount; never "0"
+
+  if (style.notation != _Notation.decimal) {
+    final whole = v.floor();
+    final rest = v - whole;
+    if (rest < _snap && whole > 0) return '$whole';
+    if (rest > 1 - _snap) return '${whole + 1}';
+    final nearest =
+        _common.reduce((a, b) => (rest - a.$1).abs() <= (rest - b.$1).abs() ? a : b);
+    if ((rest - nearest.$1).abs() <= _snap) {
+      if (style.notation == _Notation.ascii) {
+        return whole == 0 ? nearest.$2 : '$whole ${nearest.$2}';
+      }
+      return whole == 0 ? nearest.$3 : '$whole${nearest.$3}';
+    }
+  }
+  return _oneDecimal(v, style.separator);
+}
+
+String _oneDecimal(double v, String separator) {
+  final tenths = (v * 10).round();
+  if (tenths % 10 == 0) return '${tenths ~/ 10}';
+  return '${tenths ~/ 10}$separator${tenths % 10}';
 }

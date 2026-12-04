@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/theme.dart';
 
 /// App-wide UI language. null = follow the device.
 final appLocale = ValueNotifier<Locale?>(null);
@@ -23,6 +24,7 @@ class CookbookApp extends StatefulWidget {
 class _CookbookAppState extends State<CookbookApp> {
   late final StreamSubscription<AuthState> _authSub;
   final _router = buildRouter();
+  final _theme = buildPaperTheme();
 
   @override
   void initState() {
@@ -58,10 +60,7 @@ class _CookbookAppState extends State<CookbookApp> {
       builder: (context, locale, _) => MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB5542D)),
-          useMaterial3: true,
-        ),
+        theme: _theme,
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [

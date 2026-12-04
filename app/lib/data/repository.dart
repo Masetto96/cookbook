@@ -42,15 +42,25 @@ class Repository {
 
   // ----------------------------------------------------------------- recipes
 
-  /// Recently published, or a search when [query]/[tag] are given.
-  Future<List<RecipeCard>> recipes({String? query, String? tag, int page = 0}) async {
+  /// Recently published, or a search (title, description, ingredient) when
+  /// [query] is given. [kind] ('savoury'/'sweet') filters; null = both.
+  Future<List<RecipeCard>> recipes({String? query, String? kind, int page = 0}) async {
     final data = await _db.rpc('search_recipes', params: {
       'q': (query == null || query.trim().isEmpty) ? null : query.trim(),
-      'tag': tag,
+      'kind': kind,
       'page_size': 20,
       'page': page,
     });
     return _rows(data).map(RecipeCard.fromMap).toList();
+  }
+
+  /// People whose display name or username contains [query] (max 10),
+  /// with their number of published recipes.
+  Future<List<PersonResult>> people(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    final data = await _db.rpc('search_people', params: {'q': q});
+    return _rows(data).map(PersonResult.fromMap).toList();
   }
 
   /// Recipes by one author. For your own profile this includes drafts
@@ -113,11 +123,8 @@ class Repository {
     String? id,
     required String title,
     String? description,
-    required String language,
+    required String kind,
     required int servings,
-    int? prepMinutes,
-    int? cookMinutes,
-    required List<String> tags,
     String? coverPhotoPath,
     required bool publish,
     String? forkNote,
@@ -127,11 +134,8 @@ class Repository {
     final fields = {
       'title': title,
       'description': description,
-      'language': language,
+      'kind': kind,
       'servings': servings,
-      'prep_minutes': prepMinutes,
-      'cook_minutes': cookMinutes,
-      'tags': tags,
       'cover_photo_path': coverPhotoPath,
       'status': publish ? 'published' : 'draft',
       'fork_note': forkNote,
@@ -188,7 +192,7 @@ class Repository {
     }
   }
 
-  // ---------------------------------------------------- favorites/collections
+  // --------------------------------------------------------------- favorites
 
   Future<void> setFavorite(String recipeId, bool favorite) async {
     if (favorite) {
@@ -205,42 +209,6 @@ class Repository {
         .eq('user_id', myId)
         .order('created_at', ascending: false);
     final ids = _rows(favs).map((r) => r['recipe_id'] as String).toList();
-    return _cardsInOrder(ids);
-  }
-
-  Future<List<Collection>> collections() async {
-    final data = await _db.from('collections').select().order('name');
-    return _rows(data).map(Collection.fromMap).toList();
-  }
-
-  Future<Collection> createCollection(String name) async {
-    final row = await _db.from('collections').insert({'name': name}).select().single();
-    return Collection.fromMap(row);
-  }
-
-  Future<void> renameCollection(String id, String name) =>
-      _db.from('collections').update({'name': name}).eq('id', id);
-
-  Future<void> deleteCollection(String id) =>
-      _db.from('collections').delete().eq('id', id);
-
-  Future<void> addToCollection(String collectionId, String recipeId) => _db
-      .from('collection_items')
-      .upsert({'collection_id': collectionId, 'recipe_id': recipeId}, ignoreDuplicates: true);
-
-  Future<void> removeFromCollection(String collectionId, String recipeId) => _db
-      .from('collection_items')
-      .delete()
-      .eq('collection_id', collectionId)
-      .eq('recipe_id', recipeId);
-
-  Future<List<RecipeCard>> collectionRecipes(String collectionId) async {
-    final items = await _db
-        .from('collection_items')
-        .select('recipe_id')
-        .eq('collection_id', collectionId)
-        .order('added_at', ascending: false);
-    final ids = _rows(items).map((r) => r['recipe_id'] as String).toList();
     return _cardsInOrder(ids);
   }
 
