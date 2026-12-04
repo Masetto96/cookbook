@@ -1,0 +1,172 @@
+{
+  "@@locale": "en",
+  "appTitle": "Cookbook",
+  "loginSubtitle": "Recipes from friends and family",
+  "email": "Email",
+  "loginSendCode": "Send me a code",
+  "loginCodeSent": "We sent a 6-digit code to {email}.",
+  "@loginCodeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "loginCode": "Code",
+  "loginSignIn": "Sign in",
+  "loginUseOtherEmail": "Use a different email",
+  "loginNotInvited": "This email hasn't been invited yet. Ask whoever runs the cookbook to invite you.",
+  "loginWrongCode": "That code didn't work. Check it or ask for a new one.",
+  "genericError": "Something went wrong. Please try again.",
+  "tabRecent": "Recipes",
+  "tabSaved": "Saved",
+  "tabMe": "Me",
+  "newRecipe": "New recipe",
+  "editRecipe": "Edit recipe",
+  "searchHint": "Search recipes or ingredients",
+  "noRecipes": "No recipes here yet.",
+  "noRecipesYet": "No recipes yet. Add the first one!",
+  "noSearchResults": "Nothing found.",
+  "noOwnRecipes": "You haven't added any recipes yet.",
+  "noFavorites": "Tap the heart on a recipe to find it here.",
+  "favorites": "Favorites",
+  "favorite": "Favorite",
+  "collections": "Collections",
+  "newCollection": "New collection",
+  "addToCollection": "Add to collection",
+  "addedToCollection": "Added to {name}",
+  "@addedToCollection": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyCollection": "This collection is empty.",
+  "deleteCollectionConfirm": "Delete this collection? The recipes stay.",
+  "rename": "Rename",
+  "delete": "Delete",
+  "edit": "Edit",
+  "save": "Save",
+  "cancel": "Cancel",
+  "draft": "Draft",
+  "draftBanner": "Draft: only you can see this recipe.",
+  "recipeNotFound": "Recipe not found.",
+  "deleteRecipeConfirm": "Delete this recipe?",
+  "forkAction": "Make my version",
+  "basedOn": "Based on \"{title}\" by {author}",
+  "@basedOn": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "whatChanged": "What I changed",
+  "whatChangedHint": "e.g. less salt, added spinach",
+  "variations": "{count, plural, =1{1 variation} other{{count} variations}}",
+  "@variations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "prep": "Prep",
+  "cook": "Cooking",
+  "minutesShort": "{minutes} min",
+  "@minutesShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursShort": "{hours} h",
+  "@hoursShort": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "ingredients": "Ingredients",
+  "steps": "Method",
+  "servingsCount": "{count, plural, =1{1 serving} other{{count} servings}}",
+  "@servingsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toTaste": "to taste",
+  "cookedIt": "I made this",
+  "cookedItDone": "You made this",
+  "cookedCount": "{count, plural, =0{Nobody has made this yet} =1{Made by 1 person} other{Made by {count} people}}",
+  "@cookedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comments": "{count, plural, =0{Comments} =1{1 comment} other{{count} comments}}",
+  "@comments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addComment": "Add a comment",
+  "deleteCommentConfirm": "Delete this comment?",
+  "displayName": "Name",
+  "bio": "About you",
+  "addBio": "Tap to add a few words about you",
+  "signOut": "Sign out",
+  "title": "Title",
+  "description": "Description",
+  "descriptionHint": "Where it comes from, when you make it…",
+  "recipeLanguage": "Recipe language",
+  "prepMinutes": "Prep (min)",
+  "cookMinutes": "Cooking (min)",
+  "tags": "Tags",
+  "tagsHint": "pasta, vegetarian, sunday",
+  "addIngredient": "Add ingredient",
+  "addStep": "Add step",
+  "addSection": "Add section",
+  "sectionHeading": "Section",
+  "sectionHeadingHint": "e.g. For the sauce",
+  "quantity": "Qty",
+  "unit": "Unit",
+  "ingredientName": "Ingredient",
+  "ingredientNote": "Note",
+  "ingredientNoteHint": "finely chopped",
+  "stepNumber": "Step {number}",
+  "@stepNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "publish": "Published",
+  "publishOnHint": "Everyone in the cookbook can see it.",
+  "publishOffHint": "Draft: only you can see it.",
+  "removePhoto": "Remove photo",
+  "required": "Required",
+  "invalidNumber": "Not a valid number",
+  "unitTsp": "tsp",
+  "unitTbsp": "tbsp",
+  "unitCup": "cup",
+  "unitPiece": "pc",
+  "unitPinch": "pinch",
+  "unitClove": "clove",
+  "unitSlice": "slice",
+  "unitBunch": "bunch",
+  "unitCan": "can"
+}
