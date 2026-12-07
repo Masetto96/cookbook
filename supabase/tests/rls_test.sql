@@ -413,6 +413,12 @@ select t.ok(public.find_banned_word('enculé') = 'encule', 'French, accent remov
 select t.ok(public.find_banned_word(
   'pollo con cono gelato, concha, bite-sized, coger la sartén, chatte, hostia, bordel, polla, cul de poule, chocolate negro, pain bâtard'
 ) is null, 'cooking words are not banned (es/fr/it/en)');
+select t.ok(public.find_banned_word('Quel enfoiré') = 'enfoire', 'French: enfoiré');
+select t.ok(public.find_banned_word('quelle conne') = 'conne', 'French: conne');
+select t.ok(public.find_banned_word('pinche marica') = 'marica', 'Spanish: marica');
+select t.ok(public.find_banned_word(
+  'Dulce de mamón, un puñado de panchitos, la cena di Giovanni Verga, cabrito asado'
+) is null, 'food and names allowed: mamón, panchitos, Verga');
 select t.ok(public.find_banned_word('Finocchio gratinato') is null, 'food word allowed: finocchio');
 select t.ok(public.find_banned_word('Fave e pecorino') is null, 'food word allowed: fave');
 select t.ok(public.find_banned_word('Fichi secchi, fico, fica') is null, 'food words allowed: fichi/fico/fica');

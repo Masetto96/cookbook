@@ -4,7 +4,9 @@
 --
 -- Left out on purpose, because each is a cooking or everyday word in one of
 -- the four languages: con, cono, concha, coger, polla, hostia, chatte, bite,
--- cul, bordel, negro, batard (merde is already listed for Italian).
+-- cul, bordel, negro, batard, panchito (fried peanuts in Spain), mamon
+-- (papaya; a cake), verga (an Italian word and surname). merde is already
+-- listed for Italian.
 
 insert into private.banned_words (word) values
   -- Spanish
@@ -17,14 +19,16 @@ insert into private.banned_words (word) values
   ('maricon'), ('maricones'),
   ('pendejo'), ('pendeja'), ('pendejos'),
   ('chingar'), ('chingada'), ('chingado'),
-  ('verga'), ('follar'),
+  ('follar'),
   ('zorra'), ('zorras'),
-  ('culero'), ('culeros'), ('mamon'),
-  ('sudaca'), ('sudacas'), ('panchito'), ('panchitos'),
+  ('culero'), ('culeros'),
+  ('marica'), ('maricas'), ('puneta'), ('punetas'), ('joto'), ('jotos'),
+  ('sudaca'), ('sudacas'), ('negrata'), ('negratas'),
   -- French
   ('putain'), ('pute'), ('putes'),
   ('salope'), ('salopes'), ('salaud'), ('salauds'),
-  ('connard'), ('connards'), ('connasse'), ('connasses'),
+  ('connard'), ('connards'), ('connasse'), ('connasses'), ('conne'), ('connes'),
+  ('enfoire'), ('enfoires'), ('petasse'), ('petasses'), ('chier'),
   ('encule'), ('encules'), ('enculer'),
   ('niquer'), ('nique'), ('foutre'), ('merdique'),
   ('couille'), ('couilles'),
