@@ -40,7 +40,8 @@ Future<RecipeDraft?> showVoiceRecipeSheet(BuildContext context) {
 
 enum _Phase { ready, recording, sending, failed }
 
-enum _Problem {
+/// Why a recording didn't become a recipe.
+enum VoiceProblem {
   micBlocked,
   micFailed,
   signedOut,
@@ -53,8 +54,14 @@ enum _Problem {
   network,
   unknown;
 
-  /// Sending the same recording again might work.
-  bool get canResend => this == service || this == network || this == unknown;
+  /// Sending the same recording again might work: after a fault on the way,
+  /// or, when nothing (or no recipe) was understood, once the recipe's
+  /// language has been changed (it may have been the wrong one).
+  bool canResend({required bool languageChanged}) => switch (this) {
+        service || network || unknown => true,
+        noSpeech || notARecipe => languageChanged,
+        _ => false,
+      };
 }
 
 class VoiceRecipeSheet extends StatefulWidget {
@@ -70,10 +77,13 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
   Timer? _ticker;
 
   _Phase _phase = _Phase.ready;
-  _Problem? _problem;
+  VoiceProblem? _problem;
 
   /// The language the recipe is spoken and written in; starts on the app's.
   String? _language;
+
+  /// The language of the last upload, to offer a resend once it changes.
+  String? _sentLanguage;
 
   /// The take in progress: a temporary file path (mobile) or '' (web).
   String? _takePath;
@@ -114,7 +124,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     _abort = null;
   }
 
-  void _fail(_Problem problem) {
+  void _fail(VoiceProblem problem) {
     _ticker?.cancel();
     _clock.stop();
     if (!mounted) return;
@@ -154,7 +164,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
       _audio = null;
     });
     try {
-      if (!await _recorder.hasPermission()) return _fail(_Problem.micBlocked);
+      if (!await _recorder.hasPermission()) return _fail(VoiceProblem.micBlocked);
       final (config, extension, type) = await _pickFormat();
       final path = await newRecordingPath(extension);
       await _recorder.start(config, path: path);
@@ -163,7 +173,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
       _audioType = type;
     } catch (e) {
       debugPrint('voice: could not start recording (${e.runtimeType})');
-      return _fail(_Problem.micFailed);
+      return _fail(VoiceProblem.micFailed);
     }
     if (!mounted) return;
     _clock
@@ -187,14 +197,14 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     try {
       final path = await _recorder.stop();
       _takePath = null;
-      if (path == null || path.isEmpty) return _fail(_Problem.noSpeech);
+      if (path == null || path.isEmpty) return _fail(VoiceProblem.noSpeech);
       final (bytes, type) = await takeRecording(path); // also deletes/releases it
-      if (bytes.isEmpty) return _fail(_Problem.noSpeech);
+      if (bytes.isEmpty) return _fail(VoiceProblem.noSpeech);
       _audio = bytes;
       if (type != null) _useBrowserType(type);
     } catch (e) {
       debugPrint('voice: could not finish recording (${e.runtimeType})');
-      return _fail(_Problem.micFailed);
+      return _fail(VoiceProblem.micFailed);
     }
     await _send();
   }
@@ -220,6 +230,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     final audio = _audio;
     if (audio == null) return;
     final attempt = ++_attempt;
+    _sentLanguage = _language;
     _abortUpload();
     final abort = _abort = Completer<void>();
     setState(() {
@@ -242,7 +253,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
       );
       if (!mounted || attempt != _attempt) return;
       final data = response.data;
-      if (data is! Map) return _fail(_Problem.unknown);
+      if (data is! Map) return _fail(VoiceProblem.unknown);
       _audio = null;
       Navigator.of(context).pop(RecipeDraft.fromJson(Map<String, dynamic>.from(data)));
     } on http.RequestAbortedException {
@@ -251,43 +262,43 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
       if (attempt == _attempt) _fail(_problemFor(e));
     } catch (e) {
       debugPrint('voice: upload failed (${e.runtimeType})');
-      if (attempt == _attempt) _fail(_Problem.unknown);
+      if (attempt == _attempt) _fail(VoiceProblem.unknown);
     }
   }
 
-  static _Problem _problemFor(FunctionException e) {
+  static VoiceProblem _problemFor(FunctionException e) {
     final details = e.details;
     final code = details is Map ? details['error'] : null;
     return switch (code) {
-      'unauthorized' => _Problem.signedOut,
-      'too_large' => _Problem.tooLong,
-      'no_audio' => _Problem.noAudio,
-      'no_speech' => _Problem.noSpeech,
-      'not_a_recipe' => _Problem.notARecipe,
-      'missing_key' => _Problem.notSetUp,
-      'provider_error' => _Problem.service,
+      'unauthorized' => VoiceProblem.signedOut,
+      'too_large' => VoiceProblem.tooLong,
+      'no_audio' => VoiceProblem.noAudio,
+      'no_speech' => VoiceProblem.noSpeech,
+      'not_a_recipe' => VoiceProblem.notARecipe,
+      'missing_key' => VoiceProblem.notSetUp,
+      'provider_error' => VoiceProblem.service,
       _ => switch (e.status) {
-          0 => _Problem.network,
-          401 => _Problem.signedOut,
-          404 => _Problem.notSetUp, // function not deployed
-          413 => _Problem.tooLong,
-          _ => _Problem.service,
+          0 => VoiceProblem.network,
+          401 => VoiceProblem.signedOut,
+          404 => VoiceProblem.notSetUp, // function not deployed
+          413 => VoiceProblem.tooLong,
+          _ => VoiceProblem.service,
         },
     };
   }
 
-  String _message(AppLocalizations l, _Problem p) => switch (p) {
-        _Problem.micBlocked => l.voiceErrMicBlocked,
-        _Problem.micFailed => l.voiceErrMicFailed,
-        _Problem.signedOut => l.voiceErrSignedOut,
-        _Problem.tooLong => l.voiceErrTooLong,
-        _Problem.noAudio => l.voiceErrNoAudio,
-        _Problem.noSpeech => l.voiceErrNoSpeech,
-        _Problem.notARecipe => l.voiceErrNotRecipe,
-        _Problem.service => l.voiceErrService,
-        _Problem.notSetUp => l.voiceErrNotSetUp,
-        _Problem.network => l.voiceErrNetwork,
-        _Problem.unknown => l.voiceErrUnknown,
+  String _message(AppLocalizations l, VoiceProblem p) => switch (p) {
+        VoiceProblem.micBlocked => l.voiceErrMicBlocked,
+        VoiceProblem.micFailed => l.voiceErrMicFailed,
+        VoiceProblem.signedOut => l.voiceErrSignedOut,
+        VoiceProblem.tooLong => l.voiceErrTooLong,
+        VoiceProblem.noAudio => l.voiceErrNoAudio,
+        VoiceProblem.noSpeech => l.voiceErrNoSpeech,
+        VoiceProblem.notARecipe => l.voiceErrNotRecipe,
+        VoiceProblem.service => l.voiceErrService,
+        VoiceProblem.notSetUp => l.voiceErrNotSetUp,
+        VoiceProblem.network => l.voiceErrNetwork,
+        VoiceProblem.unknown => l.voiceErrUnknown,
       };
 
   static String _clockText(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -365,7 +376,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
               Expanded(
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(_message(l, _problem ?? _Problem.unknown), style: theme.textTheme.bodyLarge),
+                  child: Text(_message(l, _problem ?? VoiceProblem.unknown), style: theme.textTheme.bodyLarge),
                 ),
               ),
             ],
@@ -373,7 +384,8 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
         ],
     };
 
-    final canResend = (_problem?.canResend ?? false) && _audio != null;
+    final canResend =
+        _audio != null && (_problem?.canResend(languageChanged: _language != _sentLanguage) ?? false);
     final actions = <Widget>[
       TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
       if (_phase == _Phase.recording)
@@ -383,7 +395,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
       if (_phase == _Phase.failed)
         FilledButton(
           onPressed: canResend ? _send : _start,
-          child: Text(canResend || _problem == _Problem.micBlocked ? l.voiceRetry : l.voiceRecordAgain),
+          child: Text(canResend || _problem == VoiceProblem.micBlocked ? l.voiceRetry : l.voiceRecordAgain),
         ),
     ];
 
