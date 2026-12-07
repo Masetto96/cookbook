@@ -1,7 +1,8 @@
 // voice-recipe: turns a short spoken recipe into a draft for the editor.
 //
-// POST multipart/form-data with one `audio` file (≤ 10 MB), as a logged-in
-// user. Audio -> Whisper (transcript) -> a chat model (JSON schema)
+// POST multipart/form-data with one `audio` file (≤ 10 MB) and an optional
+// `language` (it, en, es, fr: the recipe's language), as a logged-in user.
+// Without a language, Whisper detects it and the model keeps the speaker's. Audio -> Whisper (transcript) -> a chat model (JSON schema)
 // -> { title, kind, servings, description, ingredients, steps, utensils,
 // transcript }. The recipe icon is not guessed: the user picks it.
 //
@@ -20,7 +21,7 @@ import {
   type Provider,
   whisperFileName,
 } from "./schema.ts";
-import { systemPrompt, whisperPrompt } from "./prompts.ts";
+import { parseLanguage, systemPrompt, type VoiceLanguage, whisperPrompt } from "./prompts.ts";
 
 const PROVIDER_TIMEOUT_MS = 60_000;
 
@@ -62,7 +63,9 @@ async function requireUser(req: Request): Promise<void> {
   if (error || !data.user) throw new Fail(401, "unauthorized", "Please sign in.");
 }
 
-async function readAudio(req: Request): Promise<{ file: File; name: string }> {
+async function readAudio(
+  req: Request,
+): Promise<{ file: File; name: string; language: VoiceLanguage | null }> {
   // Cheap early refusal before buffering anything (multipart adds ~1 KB).
   const declared = Number(req.headers.get("Content-Length") ?? "0");
   if (declared > MAX_AUDIO_BYTES + 64 * 1024) {
@@ -86,7 +89,7 @@ async function readAudio(req: Request): Promise<{ file: File; name: string }> {
   }
   const name = whisperFileName(file.type, file.name);
   if (!name) throw new Fail(400, "no_audio", "Unsupported audio format.");
-  return { file, name };
+  return { file, name, language: parseLanguage(form.get("language")) };
 }
 
 async function call(p: Provider, path: string, body: BodyInit, isJson = false): Promise<unknown> {
@@ -120,17 +123,24 @@ async function call(p: Provider, path: string, body: BodyInit, isJson = false): 
   }
 }
 
-async function transcribe(file: File, name: string, p: Provider): Promise<string> {
+async function transcribe(
+  file: File,
+  name: string,
+  p: Provider,
+  language: VoiceLanguage | null,
+): Promise<string> {
   const form = new FormData();
   form.append("file", file, name);
   form.append("model", p.whisperModel);
   form.append("response_format", "json");
-  form.append("prompt", whisperPrompt(null));
+  if (language) form.append("language", language);
+  form.append("prompt", whisperPrompt(language));
   const out = await call(p, "/audio/transcriptions", form) as { text?: unknown };
   return typeof out.text === "string" ? out.text.trim() : "";
 }
 
-async function structure(transcript: string, p: Provider) {
+async function structure(transcript: string, p: Provider, language: VoiceLanguage | null) {
+  const system = systemPrompt(language);
   const ask = (strict: boolean) =>
     call(p, "/chat/completions", JSON.stringify({
       model: p.chatModel,
@@ -140,8 +150,8 @@ async function structure(transcript: string, p: Provider) {
           role: "system",
           // Without strict mode the model only sees the schema in the prompt.
           content: strict
-            ? systemPrompt(null)
-            : `${systemPrompt(null)}\n\nAnswer with one JSON object matching this JSON Schema:\n${JSON.stringify(draftSchema)}`,
+            ? system
+            : `${system}\n\nAnswer with one JSON object matching this JSON Schema:\n${JSON.stringify(draftSchema)}`,
         },
         { role: "user", content: `Transcript:\n"""\n${transcript}\n"""` },
       ],
@@ -179,14 +189,14 @@ Deno.serve(async (req) => {
       throw new Fail(500, "missing_key", "Set DEEPINFRA_API_KEY or GROQ_API_KEY for this function.");
     }
 
-    const { file, name } = await readAudio(req);
-    const transcript = await transcribe(file, name, provider);
+    const { file, name, language } = await readAudio(req);
+    const transcript = await transcribe(file, name, provider, language);
     // No letters or digits at all: silence, or only noise/punctuation.
     if (!/[\p{L}\p{N}]/u.test(transcript)) {
       throw new Fail(422, "no_speech", "No speech was heard in the recording.");
     }
 
-    const { is_recipe, ...draft } = await structure(transcript, provider);
+    const { is_recipe, ...draft } = await structure(transcript, provider, language);
     if (!is_recipe) throw new Fail(422, "not_a_recipe", "That didn't sound like a recipe.");
 
     return json(200, { ...draft, transcript });

@@ -161,10 +161,11 @@ export function pickProvider(env: (name: string) => string | undefined): Provide
       name: "deepinfra",
       baseUrl: "https://api.deepinfra.com/v1/openai",
       key: deepinfra,
-      // The cheapest models that handle Italian (DeepInfra prices, Dec 2026):
-      // Whisper turbo $0.0002/min; Mistral Nemo $0.029 in / $0.03 out per 1M tokens.
+      // Models that handle it/en/es/fr (DeepInfra prices, Dec 2026):
+      // Whisper turbo $0.0002/min; Mistral Small 3.2 $0.075 in / $0.20 out per
+      // 1M tokens (a recording is a few thousand tokens: well under a cent).
       whisperModel: "openai/whisper-large-v3-turbo",
-      chatModel: "mistralai/Mistral-Nemo-Instruct-2407",
+      chatModel: "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
     };
   }
   const groq = env("GROQ_API_KEY")?.trim();

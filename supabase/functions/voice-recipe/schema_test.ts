@@ -99,7 +99,7 @@ Deno.test("pickProvider prefers DeepInfra, then Groq, else null", () => {
     baseUrl: "https://api.deepinfra.com/v1/openai",
     key: "di",
     whisperModel: "openai/whisper-large-v3-turbo",
-    chatModel: "mistralai/Mistral-Nemo-Instruct-2407",
+    chatModel: "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
   });
 
   const groq = pickProvider(env({ GROQ_API_KEY: "gq" }));
