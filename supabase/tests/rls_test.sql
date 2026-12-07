@@ -560,6 +560,61 @@ select t.ok((select count(*) = 1 and bool_and(user_id = '00000000-0000-0000-0000
                from public.feedback), 'feedback stored once, under the sender');
 set role authenticated;
 
+-- Following ----------------------------------------------------------------------
+-- Bob (logged in above) follows Alice; Carol (c) follows nobody.
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 0 from public.following_recipes()), 'following nobody: no recipes');
+select t.ok((select count(*) = (select count(*) - 1 from public.profiles) and bool_and(not following)
+               and bool_and(id <> '00000000-0000-0000-0000-00000000000b') from public.list_people()),
+            'list_people: everyone but me, nobody followed yet');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a');
+select t.ok((select follower_id = '00000000-0000-0000-0000-00000000000b' from public.follows),
+            'follow: follower is me by default');
+select t.fails($$insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a')$$,
+               'cannot follow twice');
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a')
+on conflict do nothing;
+select t.ok((select count(*) = 1 from public.follows), 'follow again (as the app does) changes nothing');
+select t.fails($$insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000b')$$,
+               'cannot follow yourself');
+select t.fails($$insert into public.follows (follower_id, followee_id)
+                 values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a')$$,
+               'cannot follow on behalf of someone else');
+select t.ok((select count(*) > 0
+               and count(*) = (select count(*) from public.recipes
+                                where author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
+               and bool_and(author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
+               from public.following_recipes()),
+            'following_recipes: all published recipes of the people I follow, nothing else');
+select t.ok((select bool_and(kind = 'sweet') from public.following_recipes('sweet')),
+            'following_recipes: kind filter');
+select t.ok((select following from public.list_people() where id = '00000000-0000-0000-0000-00000000000a')
+             and (select not following from public.list_people() where id = '00000000-0000-0000-0000-00000000000c'),
+            'list_people: shows whom I follow');
+select t.ok((select recipe_count = (select count(*) from public.recipes
+                                     where author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
+               from public.list_people() where id = '00000000-0000-0000-0000-00000000000a'),
+            'list_people: counts published recipes only');
+
+select t.login('00000000-0000-0000-0000-00000000000c');
+select t.ok((select count(*) = 0 from public.follows), 'cannot see who others follow');
+select t.ok((select count(*) = 0 from public.following_recipes()), 'follows of others do not fill my recipes');
+select t.affects_none($$delete from public.follows$$, 'cannot remove follows of others');
+select t.fails($$update public.follows set followee_id = '00000000-0000-0000-0000-00000000000c'$$,
+               'follows cannot be edited');
+
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from public.follows), 'alice cannot see that bob follows her');
+
+select t.login('00000000-0000-0000-0000-00000000000b');
+delete from public.follows where followee_id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select count(*) = 0 from public.following_recipes()), 'unfollow: recipes gone from my list');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000c');
+reset role;
+select t.ok((select count(*) = 1 from public.follows), 'follow stored once');
+set role authenticated;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -575,6 +630,9 @@ select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read in
 select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
 select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
 select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
+select t.fails($$select * from public.follows$$, 'anon cannot read follows');
+select t.fails($$select public.following_recipes()$$, 'anon cannot call following_recipes');
+select t.fails($$select public.list_people()$$, 'anon cannot call list_people');
 
 reset role;
 \echo ALL RLS TESTS PASSED

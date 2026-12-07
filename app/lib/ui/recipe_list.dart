@@ -116,13 +116,15 @@ List<Widget> recipeLines(
   ];
 }
 
-/// Recipes from the database, a page of 20 at a time: the latest, or a
-/// search, of one kind or both.
+/// Recipes from the database, a page of 20 at a time: the latest, a
+/// search, or ([following]) the latest of the people I follow; of one kind
+/// or both.
 class RecipePager extends ChangeNotifier {
-  RecipePager({this.kind, this.query});
+  RecipePager({this.kind, this.query, this.following = false});
 
   String? kind;
   String? query;
+  final bool following;
 
   List<RecipeCard> items = const [];
   bool loading = false;
@@ -153,7 +155,10 @@ class RecipePager extends ChangeNotifier {
     loading = true;
     _notify();
     try {
-      final batch = await Repository.instance.recipes(query: query, kind: kind, page: _page);
+      final repo = Repository.instance;
+      final batch = following
+          ? await repo.followingRecipes(kind: kind, page: _page)
+          : await repo.recipes(query: query, kind: kind, page: _page);
       if (generation != _generation) return;
       items = [...items, ...batch];
       _page++;

@@ -98,7 +98,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       if (context.canPop()) {
         context.pop();
       } else {
-        context.go('/');
+        context.go('/recipes');
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -123,8 +123,11 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final card = recipe.card;
     final servings = _servings ?? card.servings;
 
+    final n = context.notebook;
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
+      if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      _actions(recipe),
       _ServingsLine(
         kind: card.kind,
         servings: servings,
@@ -143,37 +146,45 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final right = <Widget>[
       if (recipe.steps.isNotEmpty) ...[
         SectionHeading(l.steps),
-        for (final (i, s) in recipe.steps.indexed) _StepLine(number: i + 1, text: s.body),
-      ],
-      if (card.description?.isNotEmpty == true) ...[
-        const Gap(),
-        Lines(card.description!, style: context.notebook.bodyItalic),
+        for (final (i, s) in recipe.steps.indexed) ...[
+          if (i > 0) const Gap(),
+          _StepLine(number: i + 1, text: s.body),
+        ],
       ],
       if (card.forkNote?.isNotEmpty == true) ...[
         const Gap(),
         OnRules(
           child: Text.rich(
             TextSpan(children: [
-              TextSpan(text: '${l.whatChanged}: ', style: context.notebook.bodyStrong),
+              TextSpan(text: '${l.whatChanged}: ', style: n.bodyStrong),
               TextSpan(text: card.forkNote!),
             ]),
-            style: context.notebook.body,
-            strutStyle: strutFor(context.notebook.body),
+            style: n.body,
+            strutStyle: strutFor(n.body),
           ),
         ),
       ],
-      const Gap(),
-      _actions(recipe),
-      ..._variations(recipe),
-      if (card.isPublished) ...[
-        const Gap(),
-        _CommentsSection(
-          comments: _comments,
-          recipeAuthorId: card.authorId,
-          onAdd: (text) => _run(() => _repo.addComment(card.id, text)),
-          onDelete: (c) => _run(() => _repo.deleteComment(c.id)),
+      // What others did with it: folded away, under the method.
+      if (recipe.forks.isNotEmpty || card.isPublished) const Gap(2),
+      if (recipe.forks.isNotEmpty)
+        _Fold(
+          key: const ValueKey('variations'),
+          title: l.variations(recipe.forks.length),
+          children: [for (final f in recipe.forks) RecipeRow(recipe: f, onReturn: _load)],
         ),
-      ],
+      if (card.isPublished)
+        _Fold(
+          key: const ValueKey('comments'),
+          title: l.comments(_comments.length),
+          children: [
+            _CommentsSection(
+              comments: _comments,
+              recipeAuthorId: card.authorId,
+              onAdd: (text) => _run(() => _repo.addComment(card.id, text)),
+              onDelete: (c) => _run(() => _repo.deleteComment(c.id)),
+            ),
+          ],
+        ),
     ];
 
     return NotebookPages(
@@ -183,70 +194,125 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  /// What you do with a recipe, written as quiet ink words with small drawings.
+  /// What you do with a recipe: one quiet row of small drawings (their
+  /// names in tooltips), then how many people made it.
   Widget _actions(RecipeDetail recipe) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final card = recipe.card;
     final canFavorite = card.isPublished || _isMine;
+
+    Widget action(String label, IconData icon, VoidCallback onPressed, {bool? on, Color? color}) => Semantics(
+          toggled: on,
+          child: IconButton(
+            tooltip: label,
+            onPressed: onPressed,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(icon, size: 21, color: color ?? n.ink),
+          ),
+        );
+
     return Transform.translate(
-      // The first word lines up with the writing.
-      offset: const Offset(-10, 0),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 12,
+      // The first drawing lines up with the writing.
+      offset: const Offset(-8, 0),
+      child: Row(
         children: [
           if (canFavorite)
-            Semantics(
-              toggled: recipe.isFavorite,
-              child: TextButton.icon(
-                onPressed: () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
-                icon: Icon(recipe.isFavorite ? Icons.favorite : Icons.favorite_border, size: 20),
-                label: Text(l.favorite),
-              ),
+            action(
+              l.favorite,
+              recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
+              () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
+              on: recipe.isFavorite,
+              color: recipe.isFavorite ? n.margin : null,
             ),
           if (card.isPublished) ...[
-            Semantics(
-              toggled: recipe.cookedByMe,
-              child: TextButton.icon(
-                onPressed: () => _run(() => _repo.setCooked(card.id, !recipe.cookedByMe)),
-                icon: Icon(recipe.cookedByMe ? Icons.check_box : Icons.check_box_outline_blank, size: 20),
-                label: Text(recipe.cookedByMe ? l.cookedItDone : l.cookedIt),
-              ),
+            action(
+              recipe.cookedByMe ? l.cookedItDone : l.cookedIt,
+              recipe.cookedByMe ? Icons.check_box : Icons.check_box_outline_blank,
+              () => _run(() => _repo.setCooked(card.id, !recipe.cookedByMe)),
+              on: recipe.cookedByMe,
             ),
-            TextButton.icon(
-              onPressed: _fork,
-              icon: const Icon(Icons.call_split, size: 20),
-              label: Text(l.forkAction),
-            ),
+            action(l.forkAction, Icons.call_split, _fork),
           ],
           if (_isMine) ...[
-            TextButton.icon(onPressed: _edit, icon: const Icon(Icons.edit_outlined, size: 20), label: Text(l.edit)),
-            TextButton.icon(
-              onPressed: _delete,
-              style: TextButton.styleFrom(foregroundColor: n.error),
-              icon: const Icon(Icons.delete_outline, size: 20),
-              label: Text(l.delete),
+            action(l.edit, Icons.edit_outlined, _edit),
+            action(l.delete, Icons.delete_outline, _delete, color: n.pencil),
+          ],
+          if (card.isPublished) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l.cookedCount(card.cookedCount),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: n.small.copyWith(height: 1.3),
+              ),
             ),
           ],
-          if (card.isPublished)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(l.cookedCount(card.cookedCount), style: n.small.copyWith(height: 1.4)),
-            ),
         ],
       ),
     );
   }
+}
 
-  List<Widget> _variations(RecipeDetail recipe) {
-    if (recipe.forks.isEmpty) return const [];
+/// A section folded away under its heading ("3 comments ›"): closed at
+/// first, opened by tapping the heading.
+class _Fold extends StatefulWidget {
+  const _Fold({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  State<_Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<_Fold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return [
-      const Gap(),
-      SectionHeading(l.variations(recipe.forks.length)),
-      for (final f in recipe.forks) RecipeRow(recipe: f, onReturn: _load),
-    ];
+    final n = context.notebook;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: PaperTap(
+            onTap: () => setState(() => _open = !_open),
+            child: OnRules(
+              child: Row(
+                children: [
+                  Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _open ? 0.25 : 0,
+                    duration: still ? Duration.zero : const Duration(milliseconds: 160),
+                    child: Icon(Icons.chevron_right, size: 22, color: n.pencil),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(_open ? l.showLess : l.showMore, style: n.small.copyWith(height: 1.3)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: still ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [for (final c in widget.children) OnRules(child: c)],
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
   }
 }
 
@@ -388,8 +454,8 @@ class _IngredientLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 18, child: ExcludeSemantics(child: Lines('–', style: n.body.copyWith(color: n.pencil)))),
-        Expanded(child: Lines(text)),
+        SizedBox(width: 20, child: ExcludeSemantics(child: Lines('–', style: n.recipeText.copyWith(color: n.pencil)))),
+        Expanded(child: Lines(text, style: n.recipeText)),
       ],
     );
   }
@@ -434,8 +500,8 @@ class _StepLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 30, child: Lines('$number.', style: n.bodyStrong)),
-        Expanded(child: Lines(text)),
+        SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
+        Expanded(child: Lines(text, style: n.recipeText)),
       ],
     );
   }
@@ -489,7 +555,6 @@ class _CommentsSectionState extends State<_CommentsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(l.comments(widget.comments.length)),
         for (final c in widget.comments)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

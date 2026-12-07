@@ -75,6 +75,37 @@ class Repository {
     return _rows(data).map(PersonResult.fromMap).toList();
   }
 
+  /// The latest published recipes of the people I follow.
+  /// [kind] ('savoury'/'sweet') filters; null = both.
+  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async {
+    final data = await _db.rpc('following_recipes', params: {
+      'kind': kind,
+      'page_size': 20,
+      'page': page,
+    });
+    return _rows(data).map(RecipeCard.fromMap).toList();
+  }
+
+  /// Everyone in the cookbook but me, by name, with whether I follow them.
+  Future<List<PersonResult>> listPeople() async {
+    final data = await _db.rpc('list_people');
+    return _rows(data).map(PersonResult.fromMap).toList();
+  }
+
+  /// Whether I follow [userId] (I can only see whom I follow).
+  Future<bool> isFollowing(String userId) async {
+    final rows = await _db.from('follows').select('followee_id').eq('followee_id', userId);
+    return _rows(rows).isNotEmpty;
+  }
+
+  Future<void> setFollowing(String userId, bool follow) async {
+    if (follow) {
+      await _db.from('follows').upsert({'follower_id': myId, 'followee_id': userId}, ignoreDuplicates: true);
+    } else {
+      await _db.from('follows').delete().eq('followee_id', userId).eq('follower_id', myId);
+    }
+  }
+
   /// Recipes by one author. For your own profile this includes drafts
   /// (RLS only returns other people's published recipes).
   Future<List<RecipeCard>> recipesBy(String authorId) async {

@@ -595,7 +595,7 @@ class DottedLeaderRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          trailing,
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.3 - 6), child: trailing),
         ],
       ),
     );
