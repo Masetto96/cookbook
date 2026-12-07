@@ -49,6 +49,14 @@ void main() {
     expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.eggshell, BlendMode.srcIn));
   });
 
+  testWidgets('the coloured logo keeps its own colours', (tester) async {
+    await tester.pumpWidget(_app(const AppLogo.coloured(size: 120)));
+    expect(tester.takeException(), isNull);
+    expect(_asset(_svg(tester)), 'assets/logo_colour.svg');
+    expect(_svg(tester).colorFilter, isNull);
+    expect(tester.getSize(find.byType(AppLogo)), const Size.square(120));
+  });
+
   testWidgets('the picker reports each change and previews it', (tester) async {
     final changes = <(String, String)>[];
     await tester.pumpWidget(_app(AvatarPicker(

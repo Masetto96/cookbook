@@ -33,6 +33,9 @@ Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440,
   return router;
 }
 
+/// The front cover's label: the logo, which screen readers call by the app's name.
+final cover = find.bySemanticsLabel('Cookbook');
+
 /// A tab of the notebook, by its label.
 Finder tab(String label) => find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.button == true && w.properties.label == label,
@@ -53,9 +56,8 @@ void main() {
       final router = await pumpNotebook(tester, size: size);
       expect(tester.takeException(), isNull);
 
-      // The shut notebook: its label, the hint, no tab open.
-      expect(find.text('Cookbook'), findsOneWidget);
-      expect(find.text('Pick a bookmark to open the notebook.'), findsOneWidget);
+      // The shut notebook: the label with the logo, no tab open.
+      expect(cover, findsOneWidget);
       const labels = ['Search', 'Friends', 'Recipes', 'Favorites', '+ New recipe', 'Stefano', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
@@ -69,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/recipes');
       expect(isSelected(tester, tab('Recipes')), isTrue);
-      expect(find.text('Pick a bookmark to open the notebook.'), findsNothing);
+      expect(cover, findsNothing);
 
       await tester.tap(tab('Search'));
       await tester.pumpAndSettle();
@@ -101,13 +103,13 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Close the notebook'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/');
-      expect(find.text('Pick a bookmark to open the notebook.'), findsOneWidget);
+      expect(cover, findsOneWidget);
     });
   }
 
   testWidgets('a link to a recipe opens the notebook straight away', (tester) async {
     await pumpNotebook(tester, location: '/recipe/r1');
-    expect(find.text('Pick a bookmark to open the notebook.'), findsNothing);
+    expect(cover, findsNothing);
     expect(find.text('Tiramisù della zia Carla'), findsOneWidget);
   });
 

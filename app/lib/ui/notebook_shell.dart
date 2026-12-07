@@ -326,7 +326,7 @@ class _MarginMarks extends StatelessWidget {
 
 /// The shut notebook: a cloth cover with a darker spine, the pages' edges
 /// showing underneath and an elastic band. The front has a pasted label with
-/// the logo and the name; the back ([back]) has a ruled sheet pasted on it,
+/// the logo; the back ([back]) has a ruled sheet pasted on it,
 /// where [child] is written.
 class _Cover extends StatelessWidget {
   const _Cover({super.key, this.back = false, this.child});
@@ -353,26 +353,15 @@ class _Cover extends StatelessWidget {
   }
 
   Widget _front(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
     return LayoutBuilder(builder: (context, box) {
       final room = box.maxWidth - spine - bandRight - bandWidth;
-      final labelWidth = math.min(340.0, room - 40);
+      final logo = math.min(180.0, room - 80);
       return Padding(
         padding: const EdgeInsets.only(left: spine, right: bandRight + bandWidth),
         child: Column(
           children: [
             SizedBox(height: box.maxHeight * 0.16),
-            _Label(width: labelWidth),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
-              child: Text(
-                l.coverHint,
-                textAlign: TextAlign.center,
-                style: n.body.copyWith(color: n.onCover.withValues(alpha: 0.85), height: 1.4),
-              ),
-            ),
+            _Label(logoSize: logo),
           ],
         ),
       );
@@ -402,19 +391,18 @@ class _Cover extends StatelessWidget {
 }
 
 /// The label on the front cover, like the one on a school exercise book:
-/// paper with a double border, the drawing, the name in handwriting, a line.
+/// paper with a double border and the cookbook's drawing, which says the
+/// name ("cook book") itself; screen readers hear the app's name.
 class _Label extends StatelessWidget {
-  const _Label({required this.width});
+  const _Label({required this.logoSize});
 
-  final double width;
+  final double logoSize;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    final title = n.title(width < 260 ? 28 : 34, lines: 2).copyWith(height: 1.25);
     return Container(
-      width: width,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: n.paper,
@@ -424,29 +412,14 @@ class _Label extends StatelessWidget {
         ],
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           border: Border.all(color: n.ink.withValues(alpha: 0.55), width: 1.2),
           borderRadius: const BorderRadius.all(Radius.circular(6)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppLogo(size: 64, color: n.ink),
-            const SizedBox(height: 10),
-            Semantics(
-              header: true,
-              child: Text(l.appTitle, textAlign: TextAlign.center, style: title),
-            ),
-            const SizedBox(height: 10),
-            // A peach line, like the margin of the pages inside.
-            FractionallySizedBox(
-              widthFactor: 0.7,
-              child: Container(height: 2, color: n.margin),
-            ),
-            const SizedBox(height: 10),
-            Text(l.coverSubtitle, textAlign: TextAlign.center, style: n.small.copyWith(height: 1.4)),
-          ],
+        child: Semantics(
+          header: true,
+          child: AppLogo.coloured(size: logoSize, semanticLabel: l.appTitle),
         ),
       ),
     );
