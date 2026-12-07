@@ -404,6 +404,15 @@ select t.ok(public.find_banned_word('you @ssh0le') = 'asshole', 'leetspeak @ and
 select t.ok(public.find_banned_word('Pane, stronzo e fuck') = 'stronzo', 'first match in text order');
 select t.ok(public.find_banned_word('fuck-it') = 'fuck', 'punctuation separates words');
 select t.ok(public.find_banned_word(null) is null and public.find_banned_word('') is null, 'null / empty are clean');
+select t.ok(public.find_banned_word('qué mierda') = 'mierda', 'Spanish: mierda');
+select t.ok(public.find_banned_word('Gilipollas!') = 'gilipollas', 'Spanish: gilipollas');
+select t.ok(public.find_banned_word('cabrón') = 'cabron', 'Spanish, accent removed: cabrón');
+select t.ok(public.find_banned_word('putain de recette') = 'putain', 'French: putain');
+select t.ok(public.find_banned_word('enculé') = 'encule', 'French, accent removed: enculé');
+-- Cooking words that must never match (any of the four languages).
+select t.ok(public.find_banned_word(
+  'pollo con cono gelato, concha, bite-sized, coger la sartén, chatte, hostia, bordel, polla, cul de poule, chocolate negro, pain bâtard'
+) is null, 'cooking words are not banned (es/fr/it/en)');
 select t.ok(public.find_banned_word('Finocchio gratinato') is null, 'food word allowed: finocchio');
 select t.ok(public.find_banned_word('Fave e pecorino') is null, 'food word allowed: fave');
 select t.ok(public.find_banned_word('Fichi secchi, fico, fica') is null, 'food words allowed: fichi/fico/fica');
