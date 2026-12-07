@@ -4,18 +4,23 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repository.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/session.dart';
 import 'ui/theme.dart';
 
 /// App-wide UI language. null = follow the device.
 final appLocale = ValueNotifier<Locale?>(null);
 
 class CookbookApp extends StatefulWidget {
-  const CookbookApp({super.key});
+  const CookbookApp({super.key, this.router});
+
+  /// Defaults to the app's router (signed in = a Supabase session).
+  final GoRouter? router;
 
   @override
   State<CookbookApp> createState() => _CookbookAppState();
@@ -23,16 +28,24 @@ class CookbookApp extends StatefulWidget {
 
 class _CookbookAppState extends State<CookbookApp> {
   late final StreamSubscription<AuthState> _authSub;
-  final _router = buildRouter();
-  final _theme = buildPaperTheme();
+  late final _router = widget.router ?? buildRouter();
+  final _day = buildNotebookTheme(Brightness.light);
+  final _night = buildNotebookTheme(Brightness.dark);
 
   @override
   void initState() {
     super.initState();
+    themeMode.load();
     _loadLocale();
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn) _loadLocale();
-      if (state.event == AuthChangeEvent.signedOut) appLocale.value = null;
+      if (state.event == AuthChangeEvent.signedIn) {
+        _loadLocale();
+        reloadMyProfile();
+      }
+      if (state.event == AuthChangeEvent.signedOut) {
+        appLocale.value = null;
+        myProfile.value = null;
+      }
     });
   }
 
@@ -55,13 +68,15 @@ class _CookbookAppState extends State<CookbookApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale?>(
-      valueListenable: appLocale,
-      builder: (context, locale, _) => MaterialApp.router(
+    return ListenableBuilder(
+      listenable: Listenable.merge([appLocale, themeMode]),
+      builder: (context, _) => MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         debugShowCheckedModeBanner: false,
-        theme: _theme,
-        locale: locale,
+        theme: _day,
+        darkTheme: _night,
+        themeMode: themeMode.value,
+        locale: appLocale.value,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,

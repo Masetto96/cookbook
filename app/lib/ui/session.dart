@@ -1,0 +1,20 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/models.dart';
+import '../data/repository.dart';
+
+/// The signed-in person's profile, for the "Me" tab. Null until loaded.
+final myProfile = ValueNotifier<Profile?>(null);
+
+Future<void> reloadMyProfile() async {
+  try {
+    myProfile.value = await Repository.instance.profile(Repository.instance.myId);
+  } catch (e) {
+    debugPrint('Could not load my profile: $e');
+  }
+}
+
+/// Bumped whenever a recipe is saved or deleted, so lists can reload.
+final recipesChanged = ValueNotifier<int>(0);
+
+void notifyRecipesChanged() => recipesChanged.value++;

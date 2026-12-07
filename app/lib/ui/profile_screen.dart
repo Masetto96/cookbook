@@ -1,188 +1,181 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
-import 'widgets/dialogs.dart';
 import 'recipe_list.dart';
+import 'session.dart';
 import 'theme.dart';
+import 'widgets/cook_avatar.dart';
+import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
-import 'widgets/storage_image.dart';
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.userId});
-
-  final String userId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(), body: ProfileView(userId: userId));
-  }
-}
-
-/// Profile header + the person's recipes. On your own profile it also shows
-/// drafts and lets you edit your name, bio, photo and app language.
-class ProfileView extends StatefulWidget {
-  const ProfileView({super.key, required this.userId});
+/// Someone's page: their drawing, name and a few words on the left page,
+/// their recipes on the right. Your own ([isTab], the "Me" tab) also lists
+/// your drafts, and lets you change your page, the app's language, and
+/// sign out. Changes are written on the page itself, not in a dialog.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.userId, this.isTab = false});
 
   final String userId;
+  final bool isTab;
 
   @override
-  State<ProfileView> createState() => _ProfileViewState();
+  State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileViewState extends State<ProfileView> {
-  late Future<(Profile, List<RecipeCard>)> _data;
+class _ProfileScreenState extends State<ProfileScreen> {
+  Profile? _profile;
+  List<RecipeCard>? _recipes;
+  Object? _error;
+  bool _editing = false;
 
   bool get _isMe => widget.userId == Repository.instance.myId;
 
   @override
   void initState() {
     super.initState();
+    recipesChanged.addListener(_load);
     _load();
   }
 
-  void _load() {
-    setState(() {
-      _data = (
-        Repository.instance.profile(widget.userId),
-        Repository.instance.recipesBy(widget.userId),
-      ).wait;
-    });
+  @override
+  void didUpdateWidget(ProfileScreen old) {
+    super.didUpdateWidget(old);
+    if (old.userId != widget.userId) _load();
   }
 
-  Future<void> _edit(Profile p, {bool name = false, bool bio = false}) async {
-    final l = AppLocalizations.of(context);
-    final value = await askForText(
-      context,
-      name ? l.displayName : l.bio,
-      initial: (name ? p.displayName : p.bio) ?? '',
-    );
-    if (value == null) return;
-    if (name && value.isEmpty) return;
-    await Repository.instance.updateMyProfile(
-      displayName: name ? value : null,
-      bio: bio ? value : null,
-    );
-    _load();
+  @override
+  void dispose() {
+    recipesChanged.removeListener(_load);
+    super.dispose();
   }
 
-  Future<void> _changeAvatar() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      imageQuality: 85,
-    );
-    if (file == null) return;
-    final path = await Repository.instance.uploadPhoto(
-      await file.readAsBytes(),
-      folder: 'avatars',
-      extension: file.name.split('.').last,
-    );
-    await Repository.instance.updateMyProfile(avatarPath: path);
-    _load();
+  Future<void> _load() async {
+    try {
+      final (profile, recipes) =
+          await (Repository.instance.profile(widget.userId), Repository.instance.recipesBy(widget.userId)).wait;
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _recipes = recipes;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
   Future<void> _setLanguage(String code) async {
-    await Repository.instance.updateMyProfile(preferredLocale: code);
-    appLocale.value = Locale(code);
+    try {
+      await Repository.instance.updateMyProfile(preferredLocale: code);
+      appLocale.value = Locale(code);
+      _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return FutureBuilder(
-      future: _data,
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(l.genericError));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final (profile, recipes) = snap.data!;
-        final text = Theme.of(context).textTheme;
+    final profile = _profile;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: pageInsets(context, top: 20, bottom: 16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: _isMe ? _changeAvatar : null,
-                    child: Avatar(path: profile.avatarPath, name: profile.displayName, radius: 32),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        InkWell(
-                          onTap: _isMe ? () => _edit(profile, name: true) : null,
-                          child: Text(profile.displayName, style: text.headlineSmall),
-                        ),
-                        Text('@${profile.username}', style: text.bodySmall),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: _isMe ? () => _edit(profile, bio: true) : null,
-                          child: Text(
-                            profile.bio?.isNotEmpty == true
-                                ? profile.bio!
-                                : (_isMe ? l.addBio : ''),
-                            style: profile.bio?.isNotEmpty == true
-                                ? text.bodyMedium
-                                : PaperType.literata(
-                                    text.bodyMedium,
-                                    style: FontStyle.italic,
-                                    color: Paper.pencil,
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_isMe)
-                    PopupMenuButton<String>(
-                      onSelected: (v) async {
-                        if (v == 'logout') {
-                          await Supabase.instance.client.auth.signOut();
-                        } else {
-                          await _setLanguage(v);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        for (final loc in AppLocalizations.supportedLocales)
-                          CheckedPopupMenuItem(
-                            value: loc.languageCode,
-                            checked: profile.preferredLocale == loc.languageCode,
-                            child: Text(_languageName(loc.languageCode)),
-                          ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(value: 'logout', child: Text(l.signOut)),
-                      ],
-                    ),
-                ],
-              ),
+    if (profile == null) {
+      final line = _error != null ? PencilNote(l.genericError) : const LoadingLine();
+      return NotebookPages(
+        left: PageScroll(children: [line]),
+        right: const PageScroll(children: []),
+      );
+    }
+
+    final left = _editing
+        ? [
+            _ProfileEditor(
+              profile: profile,
+              onDone: (saved) {
+                setState(() => _editing = false);
+                if (saved) {
+                  reloadMyProfile();
+                  _load();
+                }
+              },
             ),
-            const Divider(),
-            Expanded(
-              child: RecipeList(
-                recipes: recipes,
-                emptyText: _isMe ? l.noOwnRecipes : l.noRecipes,
-                onReturn: _load,
-                // On the "Me" tab the list scrolls under the "new recipe" button.
-                bottomPadding: _isMe ? 96 : 32,
-              ),
-            ),
-          ],
-        );
-      },
+          ]
+        : _about(profile);
+
+    final recipes = [
+      SectionHeading(l.searchRecipes),
+      ...recipeLines(
+        context,
+        _recipes ?? const [],
+        emptyText: _isMe ? l.noOwnRecipes : l.noRecipes,
+        showAuthor: false,
+        onReturn: _load,
+      ),
+    ];
+
+    return NotebookPages(
+      left: PageScroll(onRefresh: _load, children: left),
+      right: PageScroll(children: [const Gap(3), ...recipes]),
+      phone: PageScroll(onRefresh: _load, children: [...left, const Gap(), ...recipes]),
     );
   }
 
-  static String _languageName(String code) => const {
+  List<Widget> _about(Profile profile) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    return [
+      SizedBox(
+        height: Rules.lines(3),
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: CookAvatar(avatarKey: profile.avatarKey, colorKey: profile.avatarColor, size: 76),
+          ),
+        ),
+      ),
+      PageTitle(profile.displayName),
+      Lines('@${profile.username}', style: n.small),
+      if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
+      if (_isMe) ...[
+        const Gap(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _editing = true),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(l.editProfile),
+          ),
+        ),
+        const Gap(),
+        SectionHeading(l.language),
+        WordChoice<String>(
+          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, _languageName(loc.languageCode))],
+          selected: profile.preferredLocale,
+          onSelected: _setLanguage,
+        ),
+        const Gap(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Transform.translate(
+            offset: const Offset(-10, 0),
+            child: TextButton.icon(
+              onPressed: () => Supabase.instance.client.auth.signOut(),
+              icon: const Icon(Icons.logout, size: 18),
+              label: Text(l.signOut),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  static String _languageName(String code) =>
+      const {
         'it': 'Italiano',
         'en': 'English',
         'es': 'Español',
@@ -191,4 +184,120 @@ class _ProfileViewState extends State<ProfileView> {
         'el': 'Ελληνικά',
       }[code] ??
       code;
+}
+
+/// Your drawing and ink, name and a few words about you, written on the page.
+class _ProfileEditor extends StatefulWidget {
+  const _ProfileEditor({required this.profile, required this.onDone});
+
+  final Profile profile;
+
+  /// Called with true when saved, false when cancelled.
+  final ValueChanged<bool> onDone;
+
+  @override
+  State<_ProfileEditor> createState() => _ProfileEditorState();
+}
+
+class _ProfileEditorState extends State<_ProfileEditor> {
+  late final _name = TextEditingController(text: widget.profile.displayName);
+  late final _bio = TextEditingController(text: widget.profile.bio ?? '');
+  late String _avatarKey = widget.profile.avatarKey;
+  late String _avatarColor = widget.profile.avatarColor;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final l = AppLocalizations.of(context);
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = l.required);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await Repository.instance.updateMyProfile(
+        displayName: name,
+        bio: _bio.text.trim(),
+        avatarKey: _avatarKey,
+        avatarColor: _avatarColor,
+      );
+      widget.onDone(true);
+    } catch (e) {
+      debugPrint('Saving the profile failed: $e');
+      if (mounted) setState(() => _error = errorMessage(l, e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageTitle(l.editProfile),
+        OnRules(
+          child: AvatarPicker(
+            initialKey: _avatarKey,
+            initialColor: _avatarColor,
+            onChanged: (key, color) {
+              _avatarKey = key;
+              _avatarColor = color;
+            },
+            drawingLabel: l.avatarDrawing,
+            colorLabel: l.avatarInk,
+            previewLabel: l.avatarPreview,
+            drawingNames: {
+              'spoon': l.avatarSpoon,
+              'whisk': l.avatarWhisk,
+              'moka': l.avatarMoka,
+              'lemon': l.avatarLemon,
+              'garlic': l.avatarGarlic,
+            },
+            colorNames: {
+              'ink': l.inkInk,
+              'tomato': l.inkTomato,
+              'basil': l.inkBasil,
+              'saffron': l.inkSaffron,
+              'plum': l.inkPlum,
+              'olive': l.inkOlive,
+            },
+          ),
+        ),
+        const Gap(),
+        RuledField(
+          controller: _name,
+          label: l.displayName,
+          textCapitalization: TextCapitalization.words,
+        ),
+        const Gap(),
+        RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
+        if (_error != null) Lines(_error!, style: n.body.copyWith(color: n.error)),
+        const Gap(),
+        OnRules(
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
+              OutlinedButton(onPressed: _saving ? null : () => widget.onDone(false), child: Text(l.cancel)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

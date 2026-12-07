@@ -1,0 +1,247 @@
+import 'package:cookbook/data/models.dart';
+import 'package:cookbook/data/repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// A family cookbook in memory: the backend for widget tests and for the
+/// screenshot preview. Nothing touches the network.
+class FakeRepository extends Repository {
+  FakeRepository() : super(SupabaseClient('http://localhost:1', 'fake-key', authOptions: const AuthClientOptions(autoRefreshToken: false)));
+
+  final feedback = <String>[];
+  final favorites = <String>{'r1', 'r3', 'r12'};
+  final cooked = <String>{'r1'};
+
+  static const me = Profile(
+    id: 'u1',
+    username: 'stefano',
+    displayName: 'Stefano',
+    bio: 'Risotto on Sundays, pizza on Fridays. From Bergamo.',
+    avatarKey: 'lemon',
+    avatarColor: 'saffron',
+    preferredLocale: 'en',
+  );
+
+  static const cooks = [
+    me,
+    Profile(id: 'u2', username: 'giulia', displayName: 'Giulia Rossi', avatarKey: 'moka', avatarColor: 'plum'),
+    Profile(id: 'u3', username: 'nonnalia', displayName: 'Nonna Lia', avatarKey: 'garlic', avatarColor: 'olive'),
+    Profile(id: 'u4', username: 'marco', displayName: 'Marco Bianchi', avatarKey: 'whisk', avatarColor: 'basil'),
+    Profile(id: 'u5', username: 'anna', displayName: 'Anna', avatarKey: 'spoon', avatarColor: 'tomato'),
+  ];
+
+  static RecipeCard _card(
+    String id,
+    String title,
+    String authorId,
+    String kind, {
+    String? icon,
+    int servings = 4,
+    List<String> utensils = const [],
+    bool published = true,
+    String? description,
+    String? parent,
+    String? forkNote,
+    int cookedCount = 0,
+  }) {
+    final a = cooks.firstWhere((p) => p.id == authorId);
+    return RecipeCard(
+      id: id,
+      authorId: a.id,
+      authorUsername: a.username,
+      authorDisplayName: a.displayName,
+      authorAvatarKey: a.avatarKey,
+      authorAvatarColor: a.avatarColor,
+      title: title,
+      kind: kind,
+      servings: servings,
+      icon: icon,
+      utensils: utensils,
+      isPublished: published,
+      description: description,
+      parentRecipeId: parent,
+      forkNote: forkNote,
+      cookedCount: cookedCount,
+      commentCount: 0,
+      forkCount: 0,
+    );
+  }
+
+  static const _s = RecipeKind.savoury, _d = RecipeKind.sweet;
+
+  static final cards = [
+    _card('r1', 'Tiramisù della zia Carla', 'u2', _d,
+        icon: 'cake',
+        servings: 6,
+        utensils: ['mixer', 'whisk', 'baking_tin'],
+        description: 'Every Sunday at my aunt\'s. Make it the day before: it is better cold.',
+        parent: 'r13',
+        cookedCount: 3),
+    _card('r2', 'Pasta e ceci della nonna', 'u3', _s,
+        icon: 'soup', utensils: ['pot', 'stove', 'blender'], description: 'Thick, with a ladle of the chickpea water.'),
+    _card('r3', 'Pizza del venerdì', 'u4', _s, icon: 'pizza', utensils: ['oven', 'scale']),
+    _card('r4', 'Biscotti al limone', 'u5', _d, icon: 'biscuits', servings: 20, utensils: ['oven', 'whisk']),
+    _card('r5', 'Ragù del giovedì', 'u1', _s, servings: 6, utensils: ['pot', 'stove']),
+    _card('r6', 'Crostata di albicocche', 'u3', _d, icon: 'tart', utensils: ['oven', 'rolling_pin']),
+    _card('r7', 'Branzino al forno', 'u2', _s, icon: 'fish', servings: 2, utensils: ['oven', 'baking_tin']),
+    _card('r8', 'Insalata di farro e pomodorini', 'u5', _s, icon: 'salad'),
+    _card('r9', 'Pane di casa', 'u4', _s, icon: 'bread', servings: 8, utensils: ['oven', 'scale', 'mixer']),
+    _card('r10', 'Polpette al sugo', 'u3', _s, icon: 'meat', utensils: ['pan']),
+    _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
+    _card('r12', 'Torta di mele', 'u1', _d, servings: 8, utensils: ['oven', 'baking_tin', 'whisk']),
+    _card('r13', 'Tiramisù classico', 'u4', _d, icon: 'cake', servings: 6),
+    _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', published: false, servings: 2),
+  ];
+
+  static const _ingredients = {
+    'r1': [
+      '6 tuorli',
+      '150 g zucchero',
+      '500 g mascarpone',
+      '300 g savoiardi',
+      '1 tazza grande di caffè della moka, freddo',
+      'cacao amaro q.b.',
+    ],
+    'r2': ['200 g ceci secchi', '250 g ditalini', '1 rametto di rosmarino', "2 spicchi d'aglio", 'olio, sale q.b.'],
+  };
+
+  static const _steps = {
+    'r1': [
+      'Beat the yolks with the sugar until pale and fluffy, about five minutes.',
+      'Fold in the mascarpone a spoonful at a time, slowly, so the cream stays light.',
+      'Dip the savoiardi quickly in the coffee and lay them in the tin. Cover with cream, then another layer.',
+      'Leave it in the fridge overnight. Dust with cocoa just before serving.',
+    ],
+    'r2': [
+      'Soak the chickpeas overnight.',
+      'Simmer them with the rosemary until soft. Keep a ladle of the water.',
+      'Fry the garlic in oil, add half the chickpeas and crush them.',
+      'Cook the pasta in the chickpea water.',
+    ],
+  };
+
+  @override
+  String get myId => me.id;
+
+  @override
+  Future<Profile> profile(String id) async => cooks.firstWhere((p) => p.id == id);
+
+  @override
+  Future<void> updateMyProfile({
+    String? displayName,
+    String? bio,
+    String? avatarKey,
+    String? avatarColor,
+    String? preferredLocale,
+  }) async {}
+
+  @override
+  Future<List<RecipeCard>> recipes({String? query, String? kind, int page = 0}) async {
+    if (page > 0) return [];
+    final q = query?.trim().toLowerCase() ?? '';
+    return [
+      for (final c in cards)
+        if (c.isPublished && (kind == null || c.kind == kind) && (q.isEmpty || c.title.toLowerCase().contains(q))) c
+    ];
+  }
+
+  @override
+  Future<List<PersonResult>> people(String query) async {
+    final q = query.trim().toLowerCase();
+    return [
+      for (final p in cooks)
+        if (p.displayName.toLowerCase().contains(q) || p.username.contains(q))
+          PersonResult(
+            id: p.id,
+            username: p.username,
+            displayName: p.displayName,
+            avatarKey: p.avatarKey,
+            avatarColor: p.avatarColor,
+            recipeCount: cards.where((c) => c.authorId == p.id && c.isPublished).length,
+          ),
+    ];
+  }
+
+  @override
+  Future<List<RecipeCard>> recipesBy(String authorId) async =>
+      [for (final c in cards) if (c.authorId == authorId && (c.isPublished || authorId == myId)) c];
+
+  @override
+  Future<RecipeDetail> recipe(String id) async {
+    final card = cards.firstWhere((c) => c.id == id);
+    return RecipeDetail(
+      card: card,
+      ingredients: [for (final l in _ingredients[id] ?? _ingredients['r2']!) Ingredient(l)],
+      steps: [for (final s in _steps[id] ?? _steps['r2']!) RecipeStep(s)],
+      parent: card.parentRecipeId == null ? null : cards.firstWhere((c) => c.id == card.parentRecipeId),
+      forks: [for (final c in cards) if (c.parentRecipeId == id) c],
+      isFavorite: favorites.contains(id),
+      cookedByMe: cooked.contains(id),
+    );
+  }
+
+  @override
+  Future<List<Comment>> comments(String recipeId) async => recipeId != 'r1'
+      ? []
+      : [
+          Comment(
+            id: 'c1',
+            authorId: 'u3',
+            authorDisplayName: 'Nonna Lia',
+            authorAvatarKey: 'garlic',
+            authorAvatarColor: 'olive',
+            body: 'Brava! I add a drop of Marsala to the coffee.',
+            createdAt: DateTime(2026, 12, 1),
+          ),
+          Comment(
+            id: 'c2',
+            authorId: 'u1',
+            authorDisplayName: 'Stefano',
+            authorAvatarKey: 'lemon',
+            authorAvatarColor: 'saffron',
+            body: 'Made it for Christmas, gone in ten minutes.',
+            createdAt: DateTime(2026, 12, 3),
+          ),
+        ];
+
+  @override
+  Future<String> saveRecipe({
+    String? id,
+    required String title,
+    String? description,
+    required String kind,
+    required int servings,
+    String? icon,
+    required bool publish,
+    String? forkNote,
+    required List<Ingredient> ingredients,
+    required List<RecipeStep> steps,
+    List<String> utensils = const [],
+  }) async =>
+      id ?? 'new';
+
+  @override
+  Future<void> deleteRecipe(String id) async {}
+
+  @override
+  Future<String> forkRecipe(String sourceId) async => 'fork';
+
+  @override
+  Future<void> addComment(String recipeId, String body) async {}
+
+  @override
+  Future<void> deleteComment(String id) async {}
+
+  @override
+  Future<void> sendFeedback(String body) async => feedback.add(body.trim());
+
+  @override
+  Future<void> setCooked(String recipeId, bool cooked) async =>
+      cooked ? this.cooked.add(recipeId) : this.cooked.remove(recipeId);
+
+  @override
+  Future<void> setFavorite(String recipeId, bool favorite) async =>
+      favorite ? favorites.add(recipeId) : favorites.remove(recipeId);
+
+  @override
+  Future<List<RecipeCard>> favoriteRecipes() async => [for (final c in cards) if (favorites.contains(c.id)) c];
+}

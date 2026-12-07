@@ -1,28 +1,610 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
-/// Width of the single text column, on every screen.
-const double maxColumnWidth = 680;
+// ---------------------------------------------------------------- the grid
 
-/// Horizontal padding that keeps content in a centred column of at most
-/// [maxColumnWidth], with 16–24 px margins on narrower screens.
-///
-/// Used as the padding of scroll views (rather than wrapping them in a
-/// narrow box) so the whole window scrolls, not just the column.
-EdgeInsets pageInsets(BuildContext context, {double top = 0, double bottom = 0}) {
-  final width = MediaQuery.sizeOf(context).width;
-  final margin = width < 400 ? 16.0 : (width < 600 ? 20.0 : 24.0);
-  final side = math.max(margin, (width - maxColumnWidth) / 2);
-  return EdgeInsets.fromLTRB(side, top, side, bottom);
+/// The page's ruled lines. Every line of text is [pitch] tall, and its
+/// baseline sits [baseline] below the top of its line; the rule is drawn
+/// [rule] below the top, so letters stand on it and descenders cross it.
+abstract final class Rules {
+  static const double pitch = Notebook.pitch;
+  static const double baseline = 20;
+  static const double rule = 21;
+
+  /// [n] lines, in pixels.
+  static double lines(num n) => n * pitch;
 }
 
-// ------------------------------------------------------------------ rulings
+/// How the open notebook is laid out on this screen: a two-page spread on
+/// wide screens, one page on phones. Provided by the notebook shell; without
+/// it (login, tests) a single page.
+class NotebookLayout extends InheritedWidget {
+  const NotebookLayout({super.key, required this.wide, required super.child});
 
-/// Geometry of text written on ruled lines: every line box is exactly
-/// [pitch] tall (forced strut), and the rule sits just under the baseline.
+  final bool wide;
+
+  /// Where the margin line is drawn, from the page's left edge.
+  double get marginX => wide ? 56 : 40;
+
+  /// Where writing starts, and how far it keeps from the page's right edge.
+  double get textLeft => wide ? 76 : 54;
+  double get textRight => wide ? 40 : 16;
+
+  static NotebookLayout? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<NotebookLayout>();
+
+  static bool isWide(BuildContext context) => maybeOf(context)?.wide ?? false;
+
+  @override
+  bool updateShouldNotify(NotebookLayout old) => old.wide != wide;
+}
+
+/// Puts [child] on the page's ruled lines: shifts it down so its first
+/// baseline stands on a rule, and rounds its height up to whole lines, so
+/// whatever comes next starts on a line too.
+///
+/// A child without a baseline (a drawing, a field of icons), or any child
+/// when [centre] is set, is centred in the lines it needs instead.
+///
+/// Assumes it starts at the top of a line: inside a [PageScroll], or after
+/// other [OnRules] in a column. Wrapping something twice changes nothing.
+class OnRules extends SingleChildRenderObjectWidget {
+  const OnRules({super.key, this.centre = false, super.child});
+
+  final bool centre;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => RenderOnRules(centre);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderOnRules renderObject) => renderObject.centre = centre;
+}
+
+class RenderOnRules extends RenderShiftedBox {
+  RenderOnRules(this._centre) : super(null);
+
+  bool _centre;
+  set centre(bool v) {
+    if (v == _centre) return;
+    _centre = v;
+    markNeedsLayout();
+  }
+
+  static const _p = Rules.pitch;
+
+  static double _roundUp(double h) => h <= 0.01 ? 0 : (h / _p - 0.001).ceilToDouble() * _p;
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.constrain(Size.zero);
+      return;
+    }
+    child.layout(constraints.copyWith(minHeight: 0, maxHeight: double.infinity), parentUsesSize: true);
+    final h = child.size.height;
+    final b = _centre ? null : child.getDistanceToBaseline(TextBaseline.alphabetic, onlyReal: true);
+    double dy;
+    if (b != null) {
+      dy = (Rules.baseline - b) % _p;
+      // A button or a row of them (up to ~1.8 lines tall) is pulled up so
+      // its label stands on the nearer rule, hanging a little into the
+      // lines around it, instead of taking an extra line.
+      if (dy > _p / 2 && h <= _p * 1.8 && dy - _p >= -10) dy -= _p;
+    } else {
+      dy = (_roundUp(h) - h) / 2;
+    }
+    (child.parentData! as BoxParentData).offset = Offset(0, dy);
+    // Text may hang a little into the next line (the strut's lower leading,
+    // descenders): it still takes the lines its baseline needs, no more.
+    final lines = b == null ? _roundUp(dy + h) : math.max(_roundUp(dy + h - _p * 0.4), _roundUp(dy + b + 1));
+    assert(lines >= 0);
+    size = constraints.constrain(Size(child.size.width, lines));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final child = this.child;
+    if (child == null) return constraints.constrain(Size.zero);
+    final s = child.getDryLayout(constraints.copyWith(minHeight: 0, maxHeight: double.infinity));
+    return constraints.constrain(Size(s.width, _roundUp(s.height + (_centre ? 0 : _p / 2))));
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final child = this.child;
+    if (child == null) return null;
+    final b = child.getDistanceToActualBaseline(baseline);
+    return b == null ? null : b + (child.parentData! as BoxParentData).offset.dy;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _roundUp(super.computeMinIntrinsicHeight(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _roundUp(super.computeMaxIntrinsicHeight(width));
+}
+
+/// [lines] empty lines of the page.
+class Gap extends StatelessWidget {
+  const Gap([this.lines = 1, Key? key]) : super(key: key);
+
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: Rules.lines(lines));
+}
+
+// ---------------------------------------------------------------- the page
+
+/// The notebook's paper on the table: a soft shadow, the pages underneath
+/// peeking out at the edges, and the page itself. The child is clipped to it.
+class PaperSheet extends StatelessWidget {
+  const PaperSheet({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: PaperSheetPainter(context.notebook),
+        child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(3)), child: child),
+      );
+}
+
+/// Paints a [PaperSheet].
+class PaperSheetPainter extends CustomPainter {
+  const PaperSheetPainter(this.n);
+
+  final Notebook n;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final page = Offset.zero & size;
+    // A soft shadow on the table.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(page.translate(0, 6).inflate(3), const Radius.circular(6)),
+      Paint()
+        ..color = n.shadow.withValues(alpha: n.isNight ? 0.35 : 0.10)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    // The pages underneath: each a little bigger and lower than the next.
+    final edge = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final (i, color) in n.sheets.indexed) {
+      final d = (n.sheets.length - i) * 2.0;
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTRB(page.left - d, page.top + d, page.right + d, page.bottom + d * 1.3),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(r, Paint()..color = color);
+      canvas.drawLine(r.outerRect.bottomLeft + const Offset(2, -0.5), r.outerRect.bottomRight + const Offset(-2, -0.5), edge);
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(page, const Radius.circular(3)), Paint()..color = n.paper);
+  }
+
+  @override
+  bool shouldRepaint(PaperSheetPainter old) => old.n != n;
+}
+
+
+/// A sheet of the notebook: ruled lines that move with whatever scrolls on
+/// it, and the margin line. The paper itself is painted by the notebook.
+class RuledPaper extends StatefulWidget {
+  const RuledPaper({super.key, required this.child, this.margin = true});
+
+  final Widget child;
+
+  /// Draw the margin line.
+  final bool margin;
+
+  @override
+  State<RuledPaper> createState() => _RuledPaperState();
+}
+
+class _RuledPaperState extends State<RuledPaper> {
+  final _offset = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _offset.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollMetricsNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _offset.value = n.metrics.pixels;
+    return false;
+  }
+
+  bool _onUpdate(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _offset.value = n.metrics.pixels;
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    final layout = NotebookLayout.maybeOf(context);
+    return CustomPaint(
+      painter: _RulesPainter(
+        offset: _offset,
+        rule: n.rule,
+        margin: widget.margin ? n.margin : null,
+        marginX: layout?.marginX ?? 40,
+      ),
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onScroll,
+        child: NotificationListener<ScrollNotification>(onNotification: _onUpdate, child: widget.child),
+      ),
+    );
+  }
+}
+
+class _RulesPainter extends CustomPainter {
+  _RulesPainter({required this.offset, required this.rule, required this.margin, required this.marginX})
+      : super(repaint: offset);
+
+  final ValueNotifier<double> offset;
+  final Color rule;
+  final Color? margin;
+  final double marginX;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = rule
+      ..strokeWidth = 1;
+    final first = (Rules.rule - offset.value) % Rules.pitch;
+    for (var y = first; y < size.height; y += Rules.pitch) {
+      final yy = y.floorToDouble() + 0.5;
+      canvas.drawLine(Offset(0, yy), Offset(size.width, yy), paint);
+    }
+    if (margin != null) {
+      final x = marginX.floorToDouble() + 0.75;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        Paint()
+          ..color = margin!
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RulesPainter old) =>
+      old.offset != offset || old.rule != rule || old.margin != margin || old.marginX != marginX;
+}
+
+/// What is written on one page: a scrolling column, starting two lines down,
+/// between the margin and the page's edge. Every child is put [OnRules].
+class PageScroll extends StatelessWidget {
+  const PageScroll({
+    super.key,
+    required this.children,
+    this.onNearEnd,
+    this.onRefresh,
+    this.controller,
+    this.maxWidth = 640,
+  });
+
+  final List<Widget> children;
+
+  /// Called when the reader gets near the end (to load more).
+  final VoidCallback? onNearEnd;
+
+  /// Pull down to reload (phones).
+  final Future<void> Function()? onRefresh;
+  final ScrollController? controller;
+
+  /// The longest line, so text stays readable on very wide pages.
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = NotebookLayout.maybeOf(context);
+    final left = layout?.textLeft ?? 54;
+    final right = layout?.textRight ?? 16;
+    Widget list = LayoutBuilder(
+      builder: (context, box) {
+        final extra = math.max(0.0, box.maxWidth - left - right - maxWidth);
+        // Not lazy: forms keep every field alive (for validation).
+        return SingleChildScrollView(
+          controller: controller,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(left, Rules.lines(2), right + extra, Rules.lines(4)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final c in children) OnRules(child: c)],
+          ),
+        );
+      },
+    );
+    if (onNearEnd != null) {
+      list = NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.depth == 0 && n.metrics.extentAfter < 600) onNearEnd!();
+          return false;
+        },
+        child: list,
+      );
+    }
+    if (onRefresh != null) {
+      list = RefreshIndicator(onRefresh: onRefresh!, child: list);
+    }
+    return list;
+  }
+}
+
+/// The open notebook's pages for one screen: on wide screens [left] and
+/// [right] side by side (a spread), on phones [phone] (by default both,
+/// one after the other). Each is usually a [PageScroll].
+class NotebookPages extends StatelessWidget {
+  const NotebookPages({super.key, required this.left, required this.right, this.phone});
+
+  final Widget left;
+  final Widget right;
+  final Widget? phone;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NotebookLayout.isWide(context)) return RuledPaper(child: phone ?? left);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: RuledPaper(child: left)),
+        Expanded(child: RuledPaper(child: right)),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------ writing
+
+/// A page's title, in handwriting, on two lines of the page, then a blank line.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: OnRules(
+              child: Text(text, style: context.notebook.pageTitle, strutStyle: strutFor(context.notebook.pageTitle)),
+            ),
+          ),
+          const Gap(),
+        ],
+      );
+}
+
+/// Forces every line of [style] to the same height, whatever the glyphs.
+StrutStyle strutFor(TextStyle style) => StrutStyle.fromTextStyle(
+      style,
+      forceStrutHeight: true,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+/// Text written on the lines: [style] (body text by default), every line
+/// one rule tall.
+class Lines extends StatelessWidget {
+  const Lines(this.text, {super.key, this.style, this.maxLines, this.overflow, this.semanticsLabel});
+
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = style ?? context.notebook.body;
+    return OnRules(
+      child: Text(
+        text,
+        style: s,
+        strutStyle: strutFor(s),
+        maxLines: maxLines,
+        overflow: overflow,
+        semanticsLabel: semanticsLabel,
+      ),
+    );
+  }
+}
+
+/// A heading on the page ("Ingredients", "Method", "3 comments").
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.text, {super.key, this.trailing});
+
+  final String text;
+
+  /// Quiet words after the heading, on the same line.
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Semantics(
+      header: true,
+      child: OnRules(
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: text),
+            if (trailing != null) TextSpan(text: '   $trailing', style: n.small),
+          ]),
+          style: n.heading,
+          strutStyle: strutFor(n.heading),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tappable part of the page (a list entry) with a clear ink outline under
+/// keyboard focus. No ripple: paper doesn't splash.
+class PaperTap extends StatefulWidget {
+  const PaperTap({super.key, required this.onTap, required this.child, this.semanticLabel});
+
+  final VoidCallback? onTap;
+  final Widget child;
+  final String? semanticLabel;
+
+  @override
+  State<PaperTap> createState() => _PaperTapState();
+}
+
+class _PaperTapState extends State<PaperTap> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Semantics(
+      label: widget.semanticLabel,
+      button: true,
+      child: InkWell(
+        onTap: widget.onTap,
+        onFocusChange: (f) => setState(() => _focused = f),
+        borderRadius: const BorderRadius.all(Radius.circular(4)),
+        hoverColor: n.highlight.withValues(alpha: n.isNight ? 0.18 : 0.28),
+        child: Container(
+          foregroundDecoration: showRing
+              ? BoxDecoration(
+                  border: Border.all(color: n.ink, width: 2),
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                )
+              : null,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of words to choose one from ("All  Savoury  Sweet"); the chosen
+/// one is in ink with a highlighter stroke under it. [selected] may be null
+/// (nothing chosen yet).
+class WordChoice<T> extends StatelessWidget {
+  const WordChoice({super.key, required this.options, required this.selected, required this.onSelected});
+
+  final List<(T, String)> options;
+  final T? selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Transform.translate(
+      // The first word lines up with the writing.
+      offset: const Offset(-8, 0),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          for (final (value, label) in options)
+            Semantics(
+              selected: value == selected,
+              inMutuallyExclusiveGroup: true,
+              child: TextButton(
+                onPressed: () {
+                  if (value != selected) onSelected(value);
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: value == selected ? n.ink : n.pencil,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Highlighted(
+                  on: value == selected,
+                  child: Text(
+                    label,
+                    style: value == selected ? n.bodyStrong.copyWith(height: 1.3) : n.body.copyWith(color: n.pencil, height: 1.3),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A highlighter stroke behind the lower half of [child] when [on].
+class Highlighted extends StatelessWidget {
+  const Highlighted({super.key, required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    return CustomPaint(painter: _HighlightPainter(context.notebook.highlight), child: child);
+  }
+}
+
+class _HighlightPainter extends CustomPainter {
+  const _HighlightPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTRB(-3, size.height * 0.45, size.width + 3, size.height * 0.95);
+    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_HighlightPainter old) => old.color != color;
+}
+
+/// "Name . . . . . 12 recipes": the dotted leader of an address book.
+class DottedLeaderRow extends StatelessWidget {
+  const DottedLeaderRow({super.key, required this.leading, required this.trailing});
+
+  final Widget leading;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.7), child: leading),
+          Expanded(
+            child: ExcludeSemantics(
+              child: Text(
+                ' .' * 120,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.clip,
+                style: n.small.copyWith(color: n.pencil.withValues(alpha: 0.5)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ fields
+
+/// Geometry of text written on ruled lines, for [RuledInputBorder].
 abstract final class Ruling {
   static final _offsets = <TextStyle, double>{};
   static bool _listening = false;
@@ -31,11 +613,7 @@ abstract final class Ruling {
   static double pitch(TextStyle style) => style.fontSize! * style.height!;
 
   /// Forces every line of [style] to the same height, whatever the glyphs.
-  static StrutStyle strut(TextStyle style) => StrutStyle.fromTextStyle(
-        style,
-        forceStrutHeight: true,
-        leadingDistribution: TextLeadingDistribution.even,
-      );
+  static StrutStyle strut(TextStyle style) => strutFor(style);
 
   /// Distance from the top of a line box to the alphabetic baseline.
   static double baseline(TextStyle style) {
@@ -56,9 +634,8 @@ abstract final class Ruling {
     });
   }
 
-  /// Distance from the top of a line box to its rule: letters sit on the
-  /// line, descenders cross it, as on a real card.
-  static double ruleOffset(TextStyle style) => baseline(style) + style.fontSize! * 0.1;
+  /// Distance from the top of a line box to its rule, as on the page.
+  static double ruleOffset(TextStyle style) => baseline(style) + (Rules.rule - Rules.baseline);
 
   /// The y positions of the rules for text starting at [top] and ending at
   /// [bottom]. Snapped to half pixels so 1 px lines stay crisp.
@@ -70,97 +647,45 @@ abstract final class Ruling {
   }
 }
 
-/// Paints blue rules under each line of [child], whose text must use
-/// [style] with [Ruling.strut] (see [RuledText]). The rules run [bleed]
-/// beyond the child on both sides, to the edges of the card.
-class RuledLines extends StatelessWidget {
-  const RuledLines({super.key, required this.style, required this.child, this.bleed = 0});
-
-  final TextStyle style;
-  final double bleed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _RulesPainter(style: style, bleed: bleed),
-      child: child,
-    );
-  }
-}
-
-class _RulesPainter extends CustomPainter {
-  _RulesPainter({required this.style, required this.bleed})
-      : super(repaint: PaintingBinding.instance.systemFonts);
-
-  final TextStyle style;
-  final double bleed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Paper.ruleBlue
-      ..strokeWidth = 1;
-    for (final y in Ruling.rules(style, 0, size.height)) {
-      canvas.drawLine(Offset(-bleed, y), Offset(size.width + bleed, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RulesPainter old) => old.style != style || old.bleed != bleed;
-}
-
-/// A line of text that keeps to the rules: every line box is one pitch tall.
-class RuledText extends StatelessWidget {
-  const RuledText(this.text, {super.key, required this.style});
-
-  final String text;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) => Text(text, style: style, strutStyle: Ruling.strut(style));
-}
-
-/// The input border of a text area written on ruled lines: one blue rule
-/// under every line (also under empty ones, down to the field's bottom).
-/// The rules darken to ink while the field has focus, and turn red on error.
-///
-/// [textTop] is where the first line starts, from the top of the field's
-/// container (the decoration's top content padding).
+/// The border of a field written on the page's lines: a rule under every
+/// line of the field (also under empty ones). Quiet pencil until the field
+/// has focus, then ink; error colour on error.
 class RuledInputBorder extends InputBorder {
   const RuledInputBorder({
     required this.style,
     this.textTop = 0,
     this.bleed = 0,
-    super.borderSide = const BorderSide(color: Paper.ruleBlue),
+    super.borderSide = const BorderSide(),
   });
 
   final TextStyle style;
   final double textTop;
   final double bleed;
 
-  /// The four borders an [InputDecoration] needs, for one ruled field.
+  /// The decoration of one ruled field, in the colours of [notebook].
   static InputDecoration decoration({
     required TextStyle style,
+    Notebook? notebook,
     double bleed = 0,
     String? hintText,
     String? helperText,
   }) {
+    final n = notebook ?? Notebook.day();
     RuledInputBorder border(Color color, [double width = 1]) =>
         RuledInputBorder(style: style, bleed: bleed, borderSide: BorderSide(color: color, width: width));
     return InputDecoration(
       hintText: hintText,
-      hintStyle: style.copyWith(color: Paper.pencil),
+      hintStyle: style.copyWith(color: n.pencil),
       hintMaxLines: 20,
       helperText: helperText,
       isDense: true,
-      contentPadding: const EdgeInsets.only(bottom: 6),
-      border: border(Paper.ruleBlue),
-      enabledBorder: border(Paper.ruleBlue),
-      disabledBorder: border(Paper.hairline),
-      focusedBorder: border(Paper.ruleFocused),
-      errorBorder: border(Paper.error.withValues(alpha: 0.5)),
-      focusedErrorBorder: border(Paper.error),
+      contentPadding: EdgeInsets.zero,
+      border: border(n.pencil.withValues(alpha: 0.45)),
+      enabledBorder: border(n.pencil.withValues(alpha: 0.45)),
+      disabledBorder: border(n.rule),
+      focusedBorder: border(n.ink, 1.5),
+      errorBorder: border(n.error.withValues(alpha: 0.6)),
+      focusedErrorBorder: border(n.error, 1.5),
     );
   }
 
@@ -171,8 +696,8 @@ class RuledInputBorder extends InputBorder {
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  RuledInputBorder copyWith({BorderSide? borderSide}) => RuledInputBorder(
-      style: style, textTop: textTop, bleed: bleed, borderSide: borderSide ?? this.borderSide);
+  RuledInputBorder copyWith({BorderSide? borderSide}) =>
+      RuledInputBorder(style: style, textTop: textTop, bleed: bleed, borderSide: borderSide ?? this.borderSide);
 
   @override
   RuledInputBorder scale(double t) => copyWith(borderSide: borderSide.scale(t));
@@ -204,7 +729,7 @@ class RuledInputBorder extends InputBorder {
     double gapPercentage = 0.0,
     TextDirection? textDirection,
   }) {
-    final paint = borderSide.toPaint()..strokeWidth = 1;
+    final paint = borderSide.toPaint()..strokeWidth = borderSide.width;
     for (final y in Ruling.rules(style, rect.top + textTop, rect.bottom)) {
       canvas.drawLine(Offset(rect.left - bleed, y), Offset(rect.right + bleed, y), paint);
     }
@@ -222,240 +747,97 @@ class RuledInputBorder extends InputBorder {
   int get hashCode => Object.hash(style, textTop, bleed, borderSide);
 }
 
-// --------------------------------------------------------------- the card
+/// A field written on the page's lines: an optional quiet label on the line
+/// above, the field (one or more lines), and an optional note below.
+class RuledField extends StatelessWidget {
+  const RuledField({
+    super.key,
+    required this.controller,
+    this.label,
+    this.hint,
+    this.note,
+    this.style,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.maxLength,
+    this.validator,
+    this.onChanged,
+    this.onSubmitted,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization = TextCapitalization.sentences,
+    this.autofillHints,
+    this.obscureText = false,
+    this.autofocus = false,
+    this.enabled = true,
+    this.prefix,
+  });
 
-/// The recipe as an index card: the title written above one margin-red
-/// line, the rest below it. Flat: a hairline edge, no shadow.
-class IndexCard extends StatelessWidget {
-  const IndexCard({super.key, required this.heading, required this.children, this.headingGap = 10});
+  final TextEditingController controller;
+  final String? label;
+  final String? hint;
+  final String? note;
+  final TextStyle? style;
+  final int minLines;
 
-  /// Written above the red line (the recipe title, or the title field).
-  final Widget heading;
+  /// null = grows with the text.
+  final int? maxLines;
+  final int? maxLength;
+  final FormFieldValidator<String>? validator;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
+  final Iterable<String>? autofillHints;
+  final bool obscureText;
+  final bool autofocus;
+  final bool enabled;
 
-  /// Space between [heading] and the red line.
-  final double headingGap;
-
-  final List<Widget> children;
-
-  /// Horizontal padding inside the card: ruled lines bleed this far.
-  static double insetOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_CardInset>()?.inset ?? 0;
-
-  /// Phones get a tighter card and a smaller title.
-  static bool isCompact(BuildContext context) => MediaQuery.sizeOf(context).width < 520;
+  /// A small drawing before the text (e.g. a magnifying glass).
+  final Widget? prefix;
 
   @override
   Widget build(BuildContext context) {
-    final compact = isCompact(context);
-    final inset = compact ? 20.0 : 36.0;
-    return _CardInset(
-      inset: inset,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Paper.card,
-          border: Border.all(color: Paper.edge),
-          borderRadius: const BorderRadius.all(Radius.circular(2)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(inset, compact ? 18 : 28, inset, headingGap),
-              child: heading,
-            ),
-            const SizedBox(height: 1.5, child: ColoredBox(color: Paper.marginRed)),
-            Padding(
-              padding: EdgeInsets.fromLTRB(inset, 16, inset, compact ? 24 : 36),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-            ),
-          ],
-        ),
+    final n = context.notebook;
+    final s = style ?? n.body;
+    final multi = maxLines != 1;
+    final field = TextFormField(
+      controller: controller,
+      style: s,
+      strutStyle: strutFor(s),
+      minLines: minLines,
+      maxLines: maxLines,
+      maxLength: maxLength,
+      buildCounter: maxLength == null
+          ? null
+          : (context, {required currentLength, required isFocused, maxLength}) =>
+              currentLength > maxLength! * 0.9 ? Text('$currentLength / $maxLength', style: n.small) : null,
+      keyboardType: keyboardType ?? (multi ? TextInputType.multiline : null),
+      textInputAction: textInputAction,
+      textCapitalization: textCapitalization,
+      autofillHints: autofillHints,
+      obscureText: obscureText,
+      autofocus: autofocus,
+      enabled: enabled,
+      validator: validator,
+      onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
+      decoration: RuledInputBorder.decoration(style: s, notebook: n, hintText: hint).copyWith(
+        labelText: null,
+        semanticCounterText: '',
+        prefixIcon: prefix,
+        prefixIconConstraints: prefix == null ? null : const BoxConstraints(minWidth: 30, minHeight: 20, maxHeight: 24),
       ),
     );
-  }
-}
-
-class _CardInset extends InheritedWidget {
-  const _CardInset({required this.inset, required super.child});
-
-  final double inset;
-
-  @override
-  bool updateShouldNotify(_CardInset old) => old.inset != inset;
-}
-
-// ------------------------------------------------------------ small parts
-
-/// A tappable row (a list entry) with a clear ink outline under keyboard
-/// focus. No ripple: paper doesn't splash.
-class PaperTap extends StatefulWidget {
-  const PaperTap({super.key, required this.onTap, required this.child});
-
-  final VoidCallback? onTap;
-  final Widget child;
-
-  @override
-  State<PaperTap> createState() => _PaperTapState();
-}
-
-class _PaperTapState extends State<PaperTap> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    return InkWell(
-      onTap: widget.onTap,
-      onFocusChange: (f) => setState(() => _focused = f),
-      borderRadius: const BorderRadius.all(Radius.circular(4)),
-      child: Container(
-        foregroundDecoration: showRing
-            ? BoxDecoration(
-                border: Border.all(color: Paper.ink, width: 2),
-                borderRadius: const BorderRadius.all(Radius.circular(4)),
-              )
-            : null,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-/// A row of words to choose one from ("All  Savoury  Sweet"); the chosen
-/// one is in ink and underlined, like a word circled on a page.
-class WordChoice<T> extends StatelessWidget {
-  const WordChoice({super.key, required this.options, required this.selected, required this.onSelected});
-
-  final List<(T, String)> options;
-  final T selected;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = Theme.of(context).textTheme.bodyLarge!;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (i, (value, label)) in options.indexed) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Semantics(
-            selected: value == selected,
-            inMutuallyExclusiveGroup: true,
-            child: TextButton(
-              onPressed: () {
-                if (value != selected) onSelected(value);
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: value == selected ? Paper.ink : Paper.pencil,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(
-                label,
-                style: value == selected
-                    ? PaperType.literata(base, weight: FontWeight.w600, color: Paper.ink).copyWith(
-                        decoration: TextDecoration.underline,
-                        decorationColor: Paper.ink,
-                        decorationThickness: 1.5,
-                      )
-                    : base.copyWith(color: Paper.pencil),
-              ),
-            ),
-          ),
-        ],
+        if (label != null) Lines(label!, style: n.small),
+        OnRules(child: Semantics(label: label ?? hint, child: field)),
+        if (note != null) Lines(note!, style: n.small),
       ],
-    );
-  }
-}
-
-/// "Name . . . . . 12 recipes": the dotted leader of an address book or a
-/// table of contents. Aligned on the text baseline.
-class DottedLeaderRow extends StatelessWidget {
-  const DottedLeaderRow({super.key, required this.leading, required this.trailing, this.dotStyle});
-
-  final Widget leading;
-  final Widget trailing;
-  final TextStyle? dotStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = dotStyle ?? Theme.of(context).textTheme.bodySmall!;
-    // The name keeps its natural width (up to 70%); the dots fill the rest.
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.7),
-            child: leading,
-          ),
-          Expanded(
-            child: ExcludeSemantics(
-              child: Text(
-                ' .' * 120,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.clip,
-                style: style.copyWith(color: Paper.edge),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          trailing,
-        ],
-      ),
-    );
-  }
-}
-
-/// A dashed outline: an empty spot on the page where a photo can go.
-class DashedOutline extends StatelessWidget {
-  const DashedOutline({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _DashPainter(), child: child);
-}
-
-class _DashPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Paper.pencil.withValues(alpha: 0.6)
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-    const dash = 6.0, gap = 5.0;
-    final rect = (Offset.zero & size).deflate(0.5);
-    void line(Offset a, Offset b) {
-      final length = (b - a).distance;
-      final dir = (b - a) / length;
-      for (var d = 0.0; d < length; d += dash + gap) {
-        canvas.drawLine(a + dir * d, a + dir * math.min(d + dash, length), paint);
-      }
-    }
-
-    line(rect.topLeft, rect.topRight);
-    line(rect.topRight, rect.bottomRight);
-    line(rect.bottomRight, rect.bottomLeft);
-    line(rect.bottomLeft, rect.topLeft);
-  }
-
-  @override
-  bool shouldRepaint(_DashPainter old) => false;
-}
-
-/// A heading inside the page or the card ("Ingredients", "Method", "3 comments").
-class SectionHeading extends StatelessWidget {
-  const SectionHeading(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 }

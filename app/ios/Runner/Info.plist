@@ -66,5 +66,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Per dettare una ricetta a voce. La voce non viene salvata. / To dictate a recipe by voice. Your voice is not saved.</string>
 </dict>
 </plist>

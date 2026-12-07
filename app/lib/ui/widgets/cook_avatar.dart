@@ -1,0 +1,391 @@
+import 'dart:math' as math;
+
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+
+/// The drawings a cook can pick as their avatar (`profiles.avatar_key`).
+const avatarKeys = ['spoon', 'whisk', 'moka', 'lemon', 'garlic'];
+
+/// The inks an avatar can be drawn in (`profiles.avatar_color`), on the day
+/// notebook. Every ink is text-safe on the paper (WCAG contrast on eggshell):
+/// ink 8.9, tomato 5.5, basil 5.6, saffron 4.7, plum 6.9, olive 5.1.
+const avatarColors = <String, Color>{
+  'ink': Palette.indigo,
+  'tomato': Color(0xFFA83C2C),
+  'basil': Color(0xFF2F6A4F),
+  'saffron': Color(0xFF96600C),
+  'plum': Color(0xFF73416B),
+  'olive': Color(0xFF646A2A),
+};
+
+/// The same inks on the night notebook: lighter, so they read on the dark
+/// paper (contrast on it: ink 10.9, tomato 6.2, basil 7.2, saffron 7.3,
+/// plum 6.5, olive 7.8).
+const avatarColorsNight = <String, Color>{
+  'ink': Palette.nightInk,
+  'tomato': Color(0xFFEF9A85),
+  'basil': Color(0xFF8FC9A9),
+  'saffron': Color(0xFFE3B866),
+  'plum': Color(0xFFD9A2CF),
+  'olive': Color(0xFFC5C97F),
+};
+
+/// The colour of the ink [key] on the current notebook (day or night).
+Color avatarInk(BuildContext context, String key) {
+  final inks = context.notebook.isNight ? avatarColorsNight : avatarColors;
+  return inks[_knownColor(key)]!;
+}
+
+const _fallbackKey = 'spoon';
+const _fallbackColor = 'ink';
+
+String _knownKey(String key) => avatarKeys.contains(key) ? key : _fallbackKey;
+String _knownColor(String key) => avatarColors.containsKey(key) ? key : _fallbackColor;
+
+// The drawings are 48 units wide with 2.5-unit strokes; the ring is drawn
+// with (a touch less than) the same pen, whatever the size.
+const _drawingShare = 0.8;
+const _strokeShare = 2.5 / 48 * _drawingShare;
+
+ColorFilter _tint(Color color) => ColorFilter.mode(color, BlendMode.srcIn);
+
+/// A cook's avatar: a pen drawing (spoon, whisk, moka pot, lemon, garlic)
+/// circled by hand, both in one ink, on the card colour.
+///
+/// Unknown keys fall back to the wooden spoon in blue-black ink.
+class CookAvatar extends StatelessWidget {
+  const CookAvatar({
+    super.key,
+    required this.avatarKey,
+    required this.colorKey,
+    this.size = 40,
+    this.semanticLabel,
+  });
+
+  final String avatarKey;
+  final String colorKey;
+  final double size;
+
+  /// Read out by screen readers; without it the avatar is decoration (it
+  /// usually sits next to the cook's name).
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = _knownKey(avatarKey);
+    final color = avatarInk(context, colorKey);
+    final avatar = SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: HandRing(color: color, seed: avatarKeys.indexOf(key), fill: context.notebook.paper),
+        child: Center(
+          child: SvgPicture.asset(
+            'assets/avatars/$key.svg',
+            // Small avatars give the drawing a little more of the circle.
+            width: size * (size < 32 ? 0.86 : _drawingShare),
+            height: size * (size < 32 ? 0.86 : _drawingShare),
+            colorFilter: _tint(color),
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    );
+    if (semanticLabel == null) return ExcludeSemantics(child: avatar);
+    return Semantics(image: true, label: semanticLabel, child: ExcludeSemantics(child: avatar));
+  }
+}
+
+/// The cookbook's mark: a small notebook with a wooden spoon for a bookmark.
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel});
+
+  final double size;
+
+  /// Defaults to the notebook's ink.
+  final Color? color;
+
+  /// Usually the app's name; without it the logo is decoration.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        'assets/logo.svg',
+        width: size,
+        height: size,
+        colorFilter: _tint(color ?? context.notebook.ink),
+        semanticsLabel: semanticLabel,
+        excludeFromSemantics: semanticLabel == null,
+      );
+}
+
+/// Pick a drawing and an ink: a live preview, the five drawings and the six
+/// inks. The chosen drawing and ink are circled, as if by pen.
+///
+/// Labels default to English; pass translated ones in.
+class AvatarPicker extends StatefulWidget {
+  const AvatarPicker({
+    super.key,
+    this.initialKey = _fallbackKey,
+    this.initialColor = _fallbackColor,
+    required this.onChanged,
+    this.drawingLabel = 'Drawing',
+    this.colorLabel = 'Color',
+    this.previewLabel = 'Your avatar',
+    this.drawingNames = defaultDrawingNames,
+    this.colorNames = defaultColorNames,
+  });
+
+  final String initialKey;
+  final String initialColor;
+  final void Function(String key, String color) onChanged;
+
+  final String drawingLabel;
+  final String colorLabel;
+
+  /// Read out with the current drawing and ink, e.g. "Your avatar: Lemon, Basil".
+  final String previewLabel;
+
+  /// Names of the drawings, by key (missing names fall back to the key).
+  final Map<String, String> drawingNames;
+
+  /// Names of the inks, by key (missing names fall back to the key).
+  final Map<String, String> colorNames;
+
+  static const defaultDrawingNames = {
+    'spoon': 'Wooden spoon',
+    'whisk': 'Whisk',
+    'moka': 'Moka pot',
+    'lemon': 'Lemon',
+    'garlic': 'Garlic',
+  };
+
+  static const defaultColorNames = {
+    'ink': 'Ink',
+    'tomato': 'Tomato',
+    'basil': 'Basil',
+    'saffron': 'Saffron',
+    'plum': 'Plum',
+    'olive': 'Olive',
+  };
+
+  @override
+  State<AvatarPicker> createState() => _AvatarPickerState();
+}
+
+class _AvatarPickerState extends State<AvatarPicker> {
+  late String _key = _knownKey(widget.initialKey);
+  late String _color = _knownColor(widget.initialColor);
+
+  void _set({String? key, String? color}) {
+    final k = key ?? _key, c = color ?? _color;
+    if (k == _key && c == _color) return;
+    setState(() {
+      _key = k;
+      _color = c;
+    });
+    widget.onChanged(k, c);
+  }
+
+  String _drawingName(String k) => widget.drawingNames[k] ?? k;
+  String _colorName(String c) => widget.colorNames[c] ?? c;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ink = avatarInk(context, _color);
+    final heading = text.titleSmall;
+
+    final drawings = Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final k in avatarKeys)
+          _Choice(
+            label: _drawingName(k),
+            selected: k == _key,
+            ringColor: ink,
+            seed: avatarKeys.indexOf(k),
+            onTap: () => _set(key: k),
+            child: SvgPicture.asset(
+              'assets/avatars/$k.svg',
+              width: 34,
+              height: 34,
+              colorFilter: _tint(ink),
+              excludeFromSemantics: true,
+            ),
+          ),
+      ],
+    );
+
+    final inks = Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final c in avatarColors.keys)
+          _Choice(
+            label: _colorName(c),
+            selected: c == _color,
+            ringColor: avatarInk(context, c),
+            seed: avatarColors.keys.toList().indexOf(c) + 7,
+            onTap: () => _set(color: c),
+            child: SizedBox.square(
+              dimension: 22,
+              child: CustomPaint(
+                painter: HandRing(color: avatarInk(context, c), seed: c.length, fill: avatarInk(context, c)),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          liveRegion: true,
+          label: '${widget.previewLabel}: ${_drawingName(_key)}, ${_colorName(_color)}',
+          child: CookAvatar(avatarKey: _key, colorKey: _color, size: 96),
+        ),
+        const SizedBox(height: 20),
+        Text(widget.drawingLabel, style: heading),
+        const SizedBox(height: 6),
+        drawings,
+        const SizedBox(height: 16),
+        Text(widget.colorLabel, style: heading),
+        const SizedBox(height: 6),
+        inks,
+      ],
+    );
+  }
+}
+
+/// One option of the picker: 52 px to tap, circled by pen when [selected],
+/// an ink-blue focus outline for the keyboard.
+class _Choice extends StatefulWidget {
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.ringColor,
+    required this.seed,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final bool selected;
+  final Color ringColor;
+  final int seed;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Choice> createState() => _ChoiceState();
+}
+
+class _ChoiceState extends State<_Choice> {
+  static const _size = 52.0;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: widget.selected,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: widget.onTap,
+          onFocusChange: (f) => setState(() => _focused = f),
+          customBorder: const CircleBorder(),
+          child: ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: CircleBorder(
+                  side: _focused ? BorderSide(color: context.notebook.ink, width: 2) : BorderSide.none,
+                ),
+              ),
+              child: SizedBox.square(
+                dimension: _size,
+                child: CustomPaint(
+                  painter: widget.selected
+                      ? HandRing(color: widget.ringColor, seed: widget.seed, inset: 3)
+                      : null,
+                  child: Center(child: widget.child),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A circle drawn by hand: slightly out of round, the pen overshooting where
+/// it started. [seed] varies the wobble so no two rings are the same.
+class HandRing extends CustomPainter {
+  const HandRing({required this.color, required this.seed, this.fill, this.inset = 0});
+
+  final Color color;
+  final int seed;
+  final Color? fill;
+  final double inset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    // A touch lighter than the drawing, so the drawing leads.
+    final stroke = math.max(1.0, side * _strokeShare * 0.85);
+    final c = size.center(Offset.zero);
+    final r = side / 2 - stroke * 1.6 - inset;
+    final phase = seed * 1.7;
+    final start = -math.pi * 0.62 + seed * 0.9;
+    const sweep = math.pi * 2.07; // past the start, so the two ends cross
+    const steps = 80;
+
+    double ease(double t) => t * t * (3 - 2 * t);
+
+    Offset at(double t) {
+      final a = start + sweep * t;
+      final wobble = 1 + 0.016 * math.sin(2 * a + phase) + 0.008 * math.sin(3 * a - phase);
+      // The pen sets down a little inside the line and lifts off a little
+      // outside it: the ends cross instead of meeting.
+      final drift = t < 0.12
+          ? -stroke * 0.5 * (1 - ease(t / 0.12))
+          : t > 0.9
+              ? stroke * 0.7 * ease((t - 0.9) / 0.1)
+              : 0.0;
+      return c + Offset(math.cos(a), math.sin(a)) * (r * wobble + drift);
+    }
+
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i <= steps; i++) {
+      final p = at(i / steps);
+      path.lineTo(p.dx, p.dy);
+    }
+
+    if (fill != null) {
+      canvas.drawCircle(c, r * 0.99, Paint()..color = fill!);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(HandRing old) =>
+      old.color != color || old.seed != seed || old.fill != fill || old.inset != inset;
+}

@@ -1,11 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/repository.dart';
+import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/login_screen.dart';
+import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
 import 'ui/recipe_detail_screen.dart';
 import 'ui/recipe_editor_screen.dart';
@@ -24,33 +27,65 @@ class _AuthRefresh extends ChangeNotifier {
   }
 }
 
-GoRouter buildRouter() => GoRouter(
-      refreshListenable: _AuthRefresh(),
-      redirect: (context, state) {
-        final signedIn = Supabase.instance.client.auth.currentSession != null;
-        final atLogin = state.matchedLocation == '/login';
-        if (!signedIn) return atLogin ? null : '/login';
-        if (atLogin) return '/';
-        return null;
-      },
-      routes: [
-        GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-        GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
-        GoRoute(path: '/new', builder: (_, __) => const RecipeEditorScreen()),
-        GoRoute(
-          path: '/recipe/:id',
-          builder: (_, s) => RecipeDetailScreen(recipeId: s.pathParameters['id']!),
-        ),
-        GoRoute(
-          path: '/recipe/:id/edit',
-          builder: (_, s) => RecipeEditorScreen(
-            recipeId: s.pathParameters['id'],
-            openAfterSave: s.uri.queryParameters['fork'] == '1',
-          ),
-        ),
-        GoRoute(
-          path: '/user/:id',
-          builder: (_, s) => ProfileScreen(userId: s.pathParameters['id']!),
-        ),
-      ],
+/// Turning to another page of the notebook: a short fade, no sliding.
+Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 160),
+      reverseTransitionDuration: const Duration(milliseconds: 120),
+      transitionsBuilder: (context, animation, _, child) => MediaQuery.disableAnimationsOf(context)
+          ? child
+          : FadeTransition(opacity: CurveTween(curve: Curves.easeOut).animate(animation), child: child),
     );
+
+/// All pages but the login live inside the notebook (its tabs and page).
+///
+/// [signedIn] and [refresh] default to Supabase's session; tests pass their own.
+GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String initialLocation = '/'}) {
+  final isSignedIn = signedIn ?? () => Supabase.instance.client.auth.currentSession != null;
+  return GoRouter(
+    initialLocation: initialLocation,
+    refreshListenable: refresh ?? _AuthRefresh(),
+    redirect: (context, state) {
+      final atLogin = state.matchedLocation == '/login';
+      if (!isSignedIn()) return atLogin ? null : '/login';
+      if (atLogin) return '/';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      ShellRoute(
+        builder: (_, __, child) => NotebookShell(child: child),
+        routes: [
+          GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
+          GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
+          GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
+          GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
+          GoRoute(
+            path: '/me',
+            pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId, isTab: true)),
+          ),
+          GoRoute(path: '/new', pageBuilder: (_, s) => _page(s, const RecipeEditorScreen())),
+          GoRoute(
+            path: '/recipe/:id',
+            pageBuilder: (_, s) => _page(s, RecipeDetailScreen(recipeId: s.pathParameters['id']!)),
+          ),
+          GoRoute(
+            path: '/recipe/:id/edit',
+            pageBuilder: (_, s) => _page(
+              s,
+              RecipeEditorScreen(
+                recipeId: s.pathParameters['id'],
+                openAfterSave: s.uri.queryParameters['fork'] == '1',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/user/:id',
+            pageBuilder: (_, s) => _page(s, ProfileScreen(userId: s.pathParameters['id']!)),
+          ),
+        ],
+      ),
+    ],
+  );
+}

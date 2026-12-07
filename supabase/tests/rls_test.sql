@@ -32,6 +32,23 @@ begin
   raise notice 'ok - %', msg;
 end $$;
 
+-- Runs a statement that must be refused by the word filter with exactly this word.
+create function t.banned(stmt text, word text, msg text) returns void language plpgsql as $$
+declare st text; m text; d text;
+begin
+  begin
+    execute stmt;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, m = message_text, d = pg_exception_detail;
+    if st = 'P0001' and m = 'banned_word' and d = word then
+      raise notice 'ok - % (banned_word: %)', msg, d;
+      return;
+    end if;
+    raise exception 'FAIL: % (got % / % / %)', msg, st, m, d;
+  end;
+  raise exception 'FAIL: expected banned_word: %', msg;
+end $$;
+
 grant execute on all functions in schema t to anon, authenticated;
 
 create function t.login(uid uuid) returns void language sql as $$
@@ -182,8 +199,8 @@ select t.ok((select count(*) = 2 from public.recipe_steps s join fork_id f on f.
 select t.ok((select array_agg(line order by position) = array['320 g spaghetti','150 g guanciale','pepe nero q.b.']
                from public.recipe_ingredients i join fork_id f on f.id = i.recipe_id),
             'fork copied ingredient lines in order');
-select t.ok((select r.title = 'Carbonara' and r.servings = 4 and r.cover_photo_path is null and r.published_at is null
-               from public.recipes r join fork_id f on f.id = r.id), 'fork copied recipe fields');
+select t.ok((select r.title = 'Carbonara' and r.servings = 4 and r.icon is null and r.published_at is null
+               from public.recipes r join fork_id f on f.id = r.id), 'fork copied recipe fields (null icon stays null)');
 select t.ok((select count(*) = 1 from public.search_people('bob') where recipe_count = 0),
             'search_people: bob draft fork not counted');
 
@@ -192,12 +209,19 @@ insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-000000
 select t.fails($$insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
                'cannot favorite a hidden draft');
 
--- Storage
+-- Storage: photos are gone (migration 004 drops the bucket's policies)
+reset role;
 insert into storage.objects (bucket_id, name)
-values ('photos', '00000000-0000-0000-0000-00000000000b/recipes/x.jpg');
+values ('photos', '00000000-0000-0000-0000-00000000000b/recipes/old.jpg');
+set role authenticated;
+select t.fails($$insert into storage.objects (bucket_id, name)
+                 values ('photos', '00000000-0000-0000-0000-00000000000b/recipes/x.jpg')$$,
+               'cannot upload photos any more, not even into own folder');
 select t.fails($$insert into storage.objects (bucket_id, name)
                  values ('photos', '00000000-0000-0000-0000-00000000000a/evil.jpg')$$,
                'cannot upload into another user folder');
+select t.ok((select count(*) = 0 from storage.objects), 'cannot read photos any more, not even own');
+select t.affects_none($$delete from storage.objects$$, 'cannot delete own old photos');
 
 -- Alice again: sees counts, moderates comment, private data of bob hidden ------
 select t.login('00000000-0000-0000-0000-00000000000a');
@@ -215,8 +239,10 @@ select t.ok((select count(*) = 0 from information_schema.columns where table_sch
               and table_name = 'recipe_cards'
               and column_name in ('tags','language','prep_minutes','cook_minutes','total_minutes')),
             'recipe_cards has no dropped columns');
-select t.ok((select count(*) = 1 from storage.objects), 'members can read photos');
+select t.ok((select count(*) = 0 from storage.objects), 'members cannot read photos');
 select t.affects_none($$delete from storage.objects$$, 'cannot delete others photos');
+select t.ok((select count(*) = 0 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+              and policyname like 'photos:%'), 'photo storage policies dropped');
 
 -- Categories (kind)
 select t.ok((select kind = 'savoury' from public.recipes
@@ -249,6 +275,291 @@ create temp table fork2_id as select public.fork_recipe('10000000-0000-0000-0000
 select t.ok((select r.kind = 'sweet' from public.recipes r join fork2_id f on f.id = r.id),
             'fork copies kind');
 
+-- =================================================================================
+-- Notebook batch (migration 004): avatars, utensils, word filter
+-- =================================================================================
+
+-- Avatars ---------------------------------------------------------------------------
+reset role;
+select t.ok((select bool_and(avatar_key = 'spoon' and avatar_color = 'ink') from public.profiles),
+            'avatar defaults: spoon / ink');
+select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
+              and table_name = 'profiles' and column_name = 'avatar_path'), 'profiles.avatar_path dropped');
+
+-- A new user whose invite display name trips the filter still gets a profile.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000d', 'zed@example.com', '{"display_name":"Che cazzo"}'),
+  ('00000000-0000-0000-0000-00000000000e', 'merda@example.com', '{}');
+select t.ok((select display_name = 'zed' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000d'),
+            'banned invite display name falls back to the username');
+select t.ok((select username = 'merda' and display_name = 'Cook' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000e'),
+            'banned e-mail name and username fall back to "Cook"');
+
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+
+update public.profiles set avatar_key = 'whisk', avatar_color = 'basil'
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select avatar_key = 'whisk' and avatar_color = 'basil' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'), 'user picks avatar + colour');
+select t.fails($$update public.profiles set avatar_key = 'fork'
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'invalid avatar key rejected');
+select t.fails($$update public.profiles set avatar_color = 'red'
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'invalid avatar colour rejected');
+select t.fails($$update public.profiles set avatar_key = 'Moka'
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'avatar key is case-sensitive');
+select t.fails($$update public.profiles set avatar_key = null
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'avatar key cannot be null');
+select t.affects_none($$update public.profiles set avatar_key = 'lemon'
+                        where id = '00000000-0000-0000-0000-00000000000b'$$,
+               'cannot change someone else avatar');
+
+select t.ok((select author_avatar_key = 'whisk' and author_avatar_color = 'basil' from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000001'), 'recipe_cards exposes author avatar key + colour');
+select t.ok((select count(*) = 3 from information_schema.columns where table_schema = 'public'
+              and table_name = 'recipe_cards'
+              and column_name in ('author_avatar_key', 'author_avatar_color', 'utensils')),
+            'recipe_cards has author_avatar_key, author_avatar_color, utensils');
+select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
+              and table_name = 'recipe_cards' and column_name like '%avatar_path%'),
+            'recipe_cards has no avatar_path');
+select t.ok((select avatar_key = 'whisk' and avatar_color = 'basil'
+               from public.search_people('alice')
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'search_people exposes avatar key + colour');
+select t.ok((select 'avatar_key' = any(proargnames) and 'avatar_color' = any(proargnames)
+                    and not ('avatar_path' = any(proargnames))
+               from pg_proc where oid = 'public.search_people(text)'::regprocedure),
+            'search_people has no avatar_path column');
+select t.ok((select count(*) = 1 from public.search_recipes('carbo')), 'search_recipes still works after recreate');
+
+-- Utensils ----------------------------------------------------------------------------
+select t.ok((select utensils = '{}' from public.recipes
+              where id = '10000000-0000-0000-0000-000000000001'), 'utensils default to empty');
+insert into public.recipes (id, title, status, utensils)
+values ('10000000-0000-0000-0000-000000000004', 'Pizza', 'published',
+        array['whisk','oven','whisk','scale','rolling_pin','oven']);
+select t.ok((select utensils = array['oven','whisk','rolling_pin','scale'] from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'),
+            'utensils deduped and kept in the fixed order');
+select t.fails($$insert into public.recipes (title, utensils) values ('x', array['oven','microwave'])$$,
+               'unknown utensil rejected');
+select t.fails($$insert into public.recipes (title, utensils) values ('x', array['Oven'])$$,
+               'utensil keys are case-sensitive');
+select t.fails($$insert into public.recipes (title, utensils) values ('x', array['oven', null])$$,
+               'null utensil rejected');
+select t.fails($$update public.recipes set utensils = array['spoon']
+                  where id = '10000000-0000-0000-0000-000000000004'$$, 'unknown utensil rejected on update');
+update public.recipes set utensils = array['pan','stove','pan','pot','mixer','blender','baking_tin']
+ where id = '10000000-0000-0000-0000-000000000004';
+select t.ok((select utensils = array['stove','pot','pan','baking_tin','mixer','blender'] from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'), 'utensils normalised on update, all keys valid');
+select t.ok((select published_at is not null from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'), 'before-write trigger still sets published_at');
+select t.ok((select utensils = array['stove','pot','pan','baking_tin','mixer','blender'] from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes utensils');
+
+-- Icons ---------------------------------------------------------------------------------
+select t.ok((select icon is null from public.recipes
+              where id = '10000000-0000-0000-0000-000000000001'), 'icon defaults to null (app chooses)');
+update public.recipes set icon = 'pizza' where id = '10000000-0000-0000-0000-000000000004';
+select t.ok((select icon = 'pizza' from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'), 'valid icon saved');
+insert into public.recipes (id, title, kind, icon) values
+  ('10000000-0000-0000-0000-00000000000a', 'Crostata', 'sweet', 'tart');
+select t.ok((select icon = 'tart' from public.recipes
+              where id = '10000000-0000-0000-0000-00000000000a'), 'icon set on insert');
+update public.recipes set icon = null where id = '10000000-0000-0000-0000-00000000000a';
+select t.ok((select icon is null from public.recipes
+              where id = '10000000-0000-0000-0000-00000000000a'), 'icon can be set back to null');
+delete from public.recipes where id = '10000000-0000-0000-0000-00000000000a';
+select t.fails($$insert into public.recipes (title, icon) values ('x', 'burger')$$, 'unknown icon rejected');
+select t.fails($$insert into public.recipes (title, icon) values ('x', 'Pizza')$$, 'icon keys are case-sensitive');
+select t.fails($$insert into public.recipes (title, icon) values ('x', '')$$, 'empty icon rejected');
+select t.fails($$update public.recipes set icon = 'spoon'
+                  where id = '10000000-0000-0000-0000-000000000004'$$, 'unknown icon rejected on update');
+insert into public.recipes (title, icon)
+select 'Icon test ' || k, k
+  from unnest(array['pot','pasta','soup','bread','pizza','fish','meat',
+                    'salad','cake','biscuits','tart','jar']) k;
+select t.ok((select count(distinct icon) = 12 from public.recipes where title like 'Icon test %'),
+            'all 12 icon keys accepted');
+delete from public.recipes where title like 'Icon test %';
+select t.ok((select icon = 'pizza' from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon');
+select t.ok((select icon = 'pizza' from public.search_recipes('pizza')), 'search_recipes returns icon');
+select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
+              and table_name in ('recipes', 'recipe_cards') and column_name = 'cover_photo_path'),
+            'cover_photo_path dropped from recipes and recipe_cards');
+
+-- Word filter (as alice, an ordinary member) -------------------------------------------
+select t.ok(public.find_banned_word('che cazzo dici') = 'cazzo', 'authenticated can call find_banned_word');
+select t.ok(public.find_banned_word('C4ZZO') = 'cazzo', 'leetspeak + upper case: C4ZZO');
+select t.ok(public.find_banned_word('Cazzò!') = 'cazzo', 'accents removed: Cazzò');
+select t.ok(public.find_banned_word('MERDÀ') = 'merda', 'upper-case accented letter: MERDÀ');
+select t.ok(public.find_banned_word('what a $H1T show') = 'shit', 'leetspeak $ and 1: $H1T');
+select t.ok(public.find_banned_word('you @ssh0le') = 'asshole', 'leetspeak @ and 0: @ssh0le');
+select t.ok(public.find_banned_word('Pane, stronzo e fuck') = 'stronzo', 'first match in text order');
+select t.ok(public.find_banned_word('fuck-it') = 'fuck', 'punctuation separates words');
+select t.ok(public.find_banned_word(null) is null and public.find_banned_word('') is null, 'null / empty are clean');
+select t.ok(public.find_banned_word('Finocchio gratinato') is null, 'food word allowed: finocchio');
+select t.ok(public.find_banned_word('Fave e pecorino') is null, 'food word allowed: fave');
+select t.ok(public.find_banned_word('Fichi secchi, fico, fica') is null, 'food words allowed: fichi/fico/fica');
+select t.ok(public.find_banned_word('Passera di mare, piselli, patate, salsiccia') is null,
+            'food words allowed: passera, piselli, patate, salsiccia');
+select t.ok(public.find_banned_word('Spotted dick e faggots and peas, cock-a-leekie') is null,
+            'English food names allowed: spotted dick, faggots, cock-a-leekie');
+select t.ok(public.find_banned_word('Retard the dough overnight; il culo del pane') is null,
+            'kitchen words allowed: retard (dough), culo del pane');
+select t.ok(public.find_banned_word('Spaghetti alla puttanesca') is null,
+            'substring not blocked (IT): puttanesca contains "puttane"');
+select t.ok(public.find_banned_word('Le nozze di Figaro') is null,
+            'substring not blocked (IT): Figaro contains "figa"');
+select t.ok(public.find_banned_word('Scunthorpe sausage roll') is null,
+            'substring not blocked (EN): Scunthorpe contains "cunt"');
+select t.ok(public.find_banned_word('Shiitake and pissaladière') is null,
+            'substring not blocked (EN/FR): pissaladière contains "piss"');
+
+-- Recipes
+select t.banned($$insert into public.recipes (title) values ('Torta di merda')$$, 'merda',
+                'banned word blocks a new recipe title');
+select t.banned($$insert into public.recipes (title) values ('C4ZZO di nonna')$$, 'cazzo',
+                'leetspeak title blocked');
+select t.banned($$update public.recipes set title = 'Carbonara del Cazzò'
+                   where id = '10000000-0000-0000-0000-000000000001'$$, 'cazzo',
+                'banned word blocks a title change');
+select t.ok((select title = 'Carbonara' from public.recipes
+              where id = '10000000-0000-0000-0000-000000000001'), 'title unchanged after refused update');
+select t.banned($$update public.recipes set description = 'Fucking good'
+                   where id = '10000000-0000-0000-0000-000000000001'$$, 'fucking',
+                'banned word blocks description');
+select t.banned($$insert into public.recipes (title, fork_note) values ('Pasta', 'less shit salt')$$, 'shit',
+                'banned word blocks fork note');
+insert into public.recipes (id, title, status) values
+  ('10000000-0000-0000-0000-000000000005', 'Finocchio gratinato', 'published'),
+  ('10000000-0000-0000-0000-000000000006', 'Fave e pecorino', 'draft'),
+  ('10000000-0000-0000-0000-000000000007', 'Fichi secchi', 'draft'),
+  ('10000000-0000-0000-0000-000000000008', 'Spaghetti alla puttanesca', 'draft');
+select t.ok((select count(*) = 4 from public.recipes where id in (
+               '10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000006',
+               '10000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000008')),
+            'food titles saved (finocchio, fave, fichi, puttanesca)');
+
+-- Ingredients and steps via save_recipe_content: all-or-nothing
+select t.banned($$select public.save_recipe_content('10000000-0000-0000-0000-000000000001',
+                   '[{"line":"320 g spaghetti"},{"line":"un po'' di stronzate"}]',
+                   '[{"body":"Boil the pasta"}]')$$, 'stronzate',
+                'banned word in an ingredient line refused by save_recipe_content');
+select t.ok((select array_agg(line order by position) = array['320 g spaghetti','150 g guanciale','pepe nero q.b.']
+               from public.recipe_ingredients where recipe_id = '10000000-0000-0000-0000-000000000001'),
+            'refused save leaves old ingredients intact');
+select t.ok((select array_agg(body order by position) = array['Boil the pasta', E'Crisp the guanciale\nthen mix']
+               from public.recipe_steps where recipe_id = '10000000-0000-0000-0000-000000000001'),
+            'refused save leaves old steps intact');
+select t.banned($$select public.save_recipe_content('10000000-0000-0000-0000-000000000001',
+                   '[{"line":"320 g spaghetti"}]',
+                   '[{"body":"Mix, porcodio, and serve"}]')$$, 'porcodio',
+                'banned word in a step refused by save_recipe_content');
+select t.ok((select count(*) = 3 from public.recipe_ingredients
+              where recipe_id = '10000000-0000-0000-0000-000000000001'),
+            'refused step leaves ingredients intact too');
+select t.banned($$insert into public.recipe_steps (recipe_id, position, body)
+                   values ('10000000-0000-0000-0000-000000000001', 9, 'Serve, bitches')$$, 'bitches',
+                'banned word blocks a step insert');
+select t.banned($$update public.recipe_ingredients set line = 'minchia di sale'
+                   where recipe_id = '10000000-0000-0000-0000-000000000001' and position = 2$$, 'minchia',
+                'banned word blocks an ingredient update');
+select public.save_recipe_content('10000000-0000-0000-0000-000000000005',
+  '[{"line":"2 finocchi"},{"line":"fave fresche"},{"line":"4 fichi secchi"}]',
+  '[{"body":"Gratinare il finocchio"}]');
+select t.ok((select count(*) = 3 from public.recipe_ingredients
+              where recipe_id = '10000000-0000-0000-0000-000000000005'), 'food ingredient lines saved');
+
+-- Comments and profiles
+select t.banned($$insert into public.comments (recipe_id, body)
+                   values ('10000000-0000-0000-0000-000000000004', 'Che schifo, stronzata')$$, 'stronzata',
+                'banned word blocks a comment');
+insert into public.comments (recipe_id, body)
+values ('10000000-0000-0000-0000-000000000004', 'Buona anche con i fichi secchi!');
+select t.ok((select count(*) = 1 from public.comments
+              where recipe_id = '10000000-0000-0000-0000-000000000004'), 'clean comment saved');
+select t.banned($$update public.comments set body = 'cunt'
+                   where recipe_id = '10000000-0000-0000-0000-000000000004'$$, 'cunt',
+                'banned word blocks a comment edit');
+select t.banned($$update public.profiles set display_name = 'Stronzo'
+                   where id = '00000000-0000-0000-0000-00000000000a'$$, 'stronzo',
+                'banned word blocks a display name');
+select t.banned($$update public.profiles set bio = 'I cook, motherfucker'
+                   where id = '00000000-0000-0000-0000-00000000000a'$$, 'motherfucker',
+                'banned word blocks a bio');
+update public.profiles set bio = 'Amo il finocchio e le fave'
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select display_name = 'Alice' and bio = 'Amo il finocchio e le fave' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'), 'clean bio saved, name unchanged');
+
+-- Older content (written before the filter) can still be edited elsewhere:
+-- on update only the columns that change are checked.
+reset role;
+alter table public.recipes disable trigger recipes_word_filter;
+insert into public.recipes (id, author_id, title)
+values ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-00000000000a', 'Vecchia merda');
+alter table public.recipes enable trigger recipes_word_filter;
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+update public.recipes set servings = 2 where id = '10000000-0000-0000-0000-000000000009';
+select t.ok((select servings = 2 from public.recipes where id = '10000000-0000-0000-0000-000000000009'),
+            'unchanged legacy title does not block other edits');
+select t.banned($$update public.recipes set title = 'Merda nuova'
+                   where id = '10000000-0000-0000-0000-000000000009'$$, 'merda',
+                'changing the legacy title is checked');
+delete from public.recipes where id = '10000000-0000-0000-0000-000000000009';
+
+-- The word list is private
+select t.fails($$select * from private.banned_words$$, 'authenticated cannot read the word list');
+select t.fails($$insert into private.banned_words values ('pasta')$$, 'authenticated cannot change the word list');
+-- (looked up by oid: resolving the name would itself need usage on the schema)
+create temp table word_tbl as
+  select c.oid from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'private' and c.relname = 'banned_words';
+select t.ok((select not has_table_privilege('authenticated', oid, 'select')
+                    and not has_table_privilege('anon', oid, 'select')
+                    and not has_table_privilege('authenticated', oid, 'insert')
+               from word_tbl)
+            and not has_schema_privilege('authenticated', 'private', 'usage')
+            and not has_schema_privilege('anon', 'private', 'usage'),
+            'no API role has privileges on the word list');
+select t.ok((select relrowsecurity from pg_class where oid = (select oid from word_tbl)),
+            'word list has RLS enabled');
+select t.ok((select count(*) = 0 from pg_policies where schemaname = 'private'), 'word list has no policies');
+select t.fails($$select public.reject_banned_words()$$, 'trigger function not callable');
+
+-- Bob forks the recipe with utensils: utensils copied --------------------------------
+select t.login('00000000-0000-0000-0000-00000000000b');
+create temp table fork3_id as select public.fork_recipe('10000000-0000-0000-0000-000000000004') as id;
+select t.ok((select r.utensils = array['stove','pot','pan','baking_tin','mixer','blender']
+               from public.recipes r join fork3_id f on f.id = r.id), 'fork copies utensils');
+select t.ok((select r.icon = 'pizza' from public.recipes r join fork3_id f on f.id = r.id), 'fork copies icon');
+select t.ok((select author_avatar_key = 'whisk' from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000004'), 'other members see the author avatar');
+
+-- Feedback: members can send, nobody can read it through the API ------------------
+insert into public.feedback (body) values ('Bella app, ma il timer è piccolo.');
+select t.ok(true, 'member sends feedback');
+select t.fails($$select * from public.feedback$$, 'members cannot read feedback');
+select t.fails($$insert into public.feedback (body) values ('   ')$$, 'empty feedback refused');
+select t.fails($$insert into public.feedback (body) values (repeat('a', 2001))$$, 'over-long feedback refused');
+select t.fails($$insert into public.feedback (user_id, body)
+                 values ('00000000-0000-0000-0000-00000000000a', 'pretending to be Alice')$$,
+               'cannot send feedback as someone else');
+select t.fails($$update public.feedback set body = 'x'$$, 'cannot edit feedback');
+select t.fails($$delete from public.feedback$$, 'cannot delete feedback');
+reset role;
+select t.ok((select count(*) = 1 and bool_and(user_id = '00000000-0000-0000-0000-00000000000b')
+               from public.feedback), 'feedback stored once, under the sender');
+set role authenticated;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -261,6 +572,9 @@ select t.fails($$select public.search_people('ali')$$, 'anon cannot call search_
 select t.fails($$select public.save_recipe_content('10000000-0000-0000-0000-000000000001', '[]', '[]')$$,
                'anon cannot call save_recipe_content');
 select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read ingredients');
+select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
+select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
+select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
 
 reset role;
 \echo ALL RLS TESTS PASSED

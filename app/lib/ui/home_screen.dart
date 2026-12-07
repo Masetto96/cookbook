@@ -1,146 +1,202 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
-import 'profile_screen.dart';
 import 'recipe_list.dart';
+import 'session.dart';
 import 'theme.dart';
+import 'widgets/cook_avatar.dart';
 import 'widgets/paper.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+/// "All  Savoury  Sweet": which recipes to show (null = all).
+class KindChoice extends StatelessWidget {
+  const KindChoice({super.key, required this.kind, required this.onChanged});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0;
-  // Bumped after creating a recipe so the tabs reload.
-  int _generation = 0;
+  final String? kind;
+  final ValueChanged<String?> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final tabs = [
-      _RecentTab(key: ValueKey('recent$_generation')),
-      _SavedTab(key: ValueKey('saved$_generation')),
-      ProfileView(key: ValueKey('me$_generation'), userId: Repository.instance.myId),
-    ];
+    return WordChoice<String>(
+      options: [
+        ('', l.filterAll),
+        (RecipeKind.savoury, l.filterSavoury),
+        (RecipeKind.sweet, l.filterSweet),
+      ],
+      selected: kind ?? '',
+      onSelected: (v) => onChanged(v.isEmpty ? null : v),
+    );
+  }
+}
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: pageInsets(context).left, // in line with the page column
-        // The first tab is the cookbook itself: its name, in handwriting.
-        title: _tab == 0
-            ? Text(l.appTitle, style: PaperType.appName.copyWith(fontSize: 30))
-            : Text([l.tabRecent, l.tabSaved, l.tabMe][_tab]),
-      ),
-      body: IndexedStack(index: _tab, children: tabs),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final created = await context.push<String>('/new');
-          if (created != null && context.mounted) {
-            setState(() => _generation++);
-            context.push('/recipe/$created');
-          }
-        },
-        icon: const Icon(Icons.add),
-        label: Text(l.newRecipe),
-      ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Paper.hairline))),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.menu_book_outlined),
-              selectedIcon: const Icon(Icons.menu_book),
-              label: l.tabRecent,
+/// The "Recipes" tab: the latest recipes. On a spread, savoury ones on the
+/// left page and sweet ones on the right, like the two halves of a family
+/// cookbook; on a phone one list with the All / Savoury / Sweet switch.
+class RecipesScreen extends StatefulWidget {
+  const RecipesScreen({super.key});
+
+  @override
+  State<RecipesScreen> createState() => _RecipesScreenState();
+}
+
+class _RecipesScreenState extends State<RecipesScreen> {
+  final _savoury = RecipePager(kind: RecipeKind.savoury);
+  final _sweet = RecipePager(kind: RecipeKind.sweet);
+  final _all = RecipePager();
+
+  List<RecipePager> get _pagers => [_savoury, _sweet, _all];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final p in _pagers) {
+      p.addListener(_changed);
+    }
+    recipesChanged.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    recipesChanged.removeListener(_reload);
+    for (final p in _pagers) {
+      p.dispose();
+    }
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  void _reload() {
+    for (final p in _pagers) {
+      if (p.started) p.reset();
+    }
+  }
+
+  Future<void> _refresh() => Future.wait([for (final p in _pagers) if (p.started) p.reset()]);
+
+  /// Starts loading what this layout shows, the first time it is shown.
+  void _ensure(List<RecipePager> pagers) {
+    for (final p in pagers) {
+      if (!p.started) {
+        p.started = true;
+        scheduleMicrotask(p.loadMore);
+      }
+    }
+  }
+
+  List<Widget> _list(RecipePager p, String empty) =>
+      recipeLines(context, p.items, emptyText: empty, loading: p.loading, error: p.error);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final wide = NotebookLayout.isWide(context);
+    _ensure(wide ? [_savoury, _sweet] : [_all]);
+
+    if (!wide) {
+      final kind = _all.kind;
+      return NotebookPages(
+        left: const SizedBox(),
+        right: const SizedBox(),
+        phone: PageScroll(
+          onNearEnd: _all.loadMore,
+          onRefresh: _refresh,
+          children: [
+            PageTitle(l.tabRecent),
+            KindChoice(
+              kind: kind,
+              onChanged: (k) {
+                _all.kind = k;
+                _all.reset();
+              },
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.bookmark_border),
-              selectedIcon: const Icon(Icons.bookmark),
-              label: l.tabSaved,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.person_outline),
-              selectedIcon: const Icon(Icons.person),
-              label: l.tabMe,
+            const Gap(),
+            ..._list(
+              _all,
+              switch (kind) {
+                RecipeKind.savoury => l.noSavouryYet,
+                RecipeKind.sweet => l.noSweetYet,
+                _ => l.noRecipesYet,
+              },
             ),
           ],
         ),
+      );
+    }
+
+    return NotebookPages(
+      left: PageScroll(
+        onNearEnd: _savoury.loadMore,
+        children: [
+          PageTitle(l.tabRecent),
+          SectionHeading(l.kindSavoury),
+          ..._list(_savoury, l.noSavouryYet),
+        ],
+      ),
+      right: PageScroll(
+        onNearEnd: _sweet.loadMore,
+        children: [
+          const Gap(3),
+          SectionHeading(l.kindSweet),
+          ..._list(_sweet, l.noSweetYet),
+        ],
       ),
     );
   }
 }
 
-// ------------------------------------------------------------------ Recent
-
-class _RecentTab extends StatefulWidget {
-  const _RecentTab({super.key});
+/// The "Search" tab: people and recipes (by title, description or ingredient).
+/// On a spread: the search and the people on the left, recipes on the right.
+class SearchScreen extends StatefulWidget {
+  const SearchScreen({super.key});
 
   @override
-  State<_RecentTab> createState() => _RecentTabState();
+  State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _RecentTabState extends State<_RecentTab> {
+class _SearchScreenState extends State<SearchScreen> {
   final _search = TextEditingController();
-  final _scroll = ScrollController();
+  final _recipes = RecipePager();
   Timer? _debounce;
-
-  String? _kind; // null = all; filters recipes only, not people
   List<PersonResult> _people = [];
-  List<RecipeCard> _recipes = [];
-  int _page = 0;
-  bool _loading = false;
-  bool _hasMore = true;
-  Object? _error;
+
+  /// Nothing is listed until something is typed.
+  bool get _idle => _search.text.trim().isEmpty;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() {
-      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _loadMore();
-    });
-    _reload();
+    _recipes.addListener(_changed);
+    recipesChanged.addListener(_reload);
   }
 
   @override
   void dispose() {
+    recipesChanged.removeListener(_reload);
+    _recipes.dispose();
     _debounce?.cancel();
     _search.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
+  void _changed() => setState(() {});
+
   Future<void> _reload() async {
-    _people = [];
-    await Future.wait([_reloadRecipes(), _loadPeople()]);
-  }
-
-  Future<void> _reloadRecipes() async {
-    _page = 0;
-    _hasMore = true;
-    _recipes = [];
-    await _loadMore();
-  }
-
-  void _onKindChanged(String? kind) {
-    setState(() => _kind = kind);
-    _loading = false; // let the new search through
-    _reloadRecipes();
-  }
-
-  /// People only show up while searching; the first page of recipes comes with them.
-  Future<void> _loadPeople() async {
     final query = _search.text;
-    if (query.trim().isEmpty) return;
+    if (query.trim().isEmpty) {
+      setState(() => _people = []);
+      return;
+    }
+    _recipes.query = query;
+    await Future.wait([_recipes.reset(), _loadPeople(query)]);
+  }
+
+  Future<void> _loadPeople(String query) async {
     try {
       final people = await Repository.instance.people(query);
       if (!mounted || query != _search.text) return; // a newer search started
@@ -151,184 +207,207 @@ class _RecentTabState extends State<_RecentTab> {
     }
   }
 
-  Future<void> _loadMore() async {
-    if (_loading || !_hasMore) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final query = _search.text;
-      final kind = _kind;
-      final batch = await Repository.instance.recipes(query: query, kind: kind, page: _page);
-      if (!mounted || query != _search.text || kind != _kind) return; // a newer search started
-      setState(() {
-        _recipes = [..._recipes, ...batch];
-        _page++;
-        _hasMore = batch.length == 20;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   void _onSearchChanged(String _) {
+    setState(() {});
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
-      _loading = false; // let the new search through
-      _reload();
-    });
-  }
-
-  /// People found by the search, written like entries in an address book:
-  /// name, a dotted leader, how many recipes; the username underneath.
-  List<Widget> _peopleSlivers(AppLocalizations l) {
-    if (_search.text.trim().isEmpty || _people.isEmpty) return const [];
-    final text = Theme.of(context).textTheme;
-    Widget heading(String label, {double top = 20}) => SliverPadding(
-          padding: pageInsets(context, top: top, bottom: 2),
-          sliver: SliverToBoxAdapter(child: SectionHeading(label)),
-        );
-    return [
-      heading(l.searchPeople),
-      SliverPadding(
-        padding: pageInsets(context),
-        sliver: SliverList.separated(
-          itemCount: _people.length,
-          separatorBuilder: (_, __) => const Divider(),
-          itemBuilder: (context, i) {
-            final p = _people[i];
-            return PaperTap(
-              onTap: () => context.push('/user/${p.id}'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DottedLeaderRow(
-                      leading: Text(
-                        p.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: PaperType.literata(text.bodyLarge, weight: FontWeight.w600),
-                      ),
-                      trailing: Text(l.recipeCount(p.recipeCount), style: text.bodySmall),
-                    ),
-                    Text('@${p.username}', style: text.bodySmall),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      if (_recipes.isNotEmpty) heading(l.searchRecipes, top: 28),
-    ];
+    _debounce = Timer(const Duration(milliseconds: 350), _reload);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: pageInsets(context, top: 8),
-          child: TextField(
-            controller: _search,
-            onChanged: _onSearchChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: l.searchHint,
-              prefixIcon: const Icon(Icons.search, size: 22),
-              prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 44),
-            ),
-          ),
-        ),
-        Padding(
-          padding: pageInsets(context, top: 4, bottom: 4),
-          child: Transform.translate(
-            // Align the first word with the column's edge.
-            offset: const Offset(-8, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: WordChoice<String>(
-                options: [
-                  ('', l.filterAll),
-                  (RecipeKind.savoury, l.filterSavoury),
-                  (RecipeKind.sweet, l.filterSweet),
-                ],
-                selected: _kind ?? '',
-                onSelected: (v) => _onKindChanged(v.isEmpty ? null : v),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _reload,
-            child: _error != null && _recipes.isEmpty
-                ? ListView(padding: pageInsets(context, top: 40), children: [Text(l.genericError)])
-                : (_recipes.isEmpty && _loading)
-                    ? const Center(child: CircularProgressIndicator())
-                    : RecipeList(
-                        recipes: _recipes,
-                        bottomPadding: 96, // clear the "new recipe" button
-                        controller: _scroll,
-                        headerSlivers: _peopleSlivers(l),
-                        emptyText: (_search.text.isEmpty && _kind == null)
-                            ? l.noRecipesYet
-                            : l.noSearchResults,
-                        onReturn: _reload,
-                      ),
-          ),
-        ),
+    final n = context.notebook;
+    final wide = NotebookLayout.isWide(context);
+
+    final search = [
+      PageTitle(l.tabSearch),
+      RuledField(
+        controller: _search,
+        hint: l.searchHint,
+        autofocus: true,
+        onChanged: _onSearchChanged,
+        textInputAction: TextInputAction.search,
+        textCapitalization: TextCapitalization.none,
+        prefix: Icon(Icons.search, size: 20, color: n.pencil),
+      ),
+      const Gap(),
+      KindChoice(
+        kind: _recipes.kind,
+        onChanged: (k) {
+          _recipes.kind = k;
+          if (!_idle) _recipes.reset();
+          setState(() {});
+        },
+      ),
+    ];
+
+    final people = [
+      if (!_idle && _people.isNotEmpty) ...[
+        const Gap(),
+        SectionHeading(l.searchPeople),
+        for (final p in _people) _PersonRow(person: p),
       ],
+    ];
+
+    final recipes = _idle
+        ? [if (wide) PencilNote(l.searchStart)]
+        : [
+            SectionHeading(l.searchRecipes),
+            ...recipeLines(
+              context,
+              _recipes.items,
+              emptyText: l.noSearchResults,
+              loading: _recipes.loading,
+              error: _recipes.error,
+            ),
+          ];
+
+    if (!wide) {
+      return NotebookPages(
+        left: const SizedBox(),
+        right: const SizedBox(),
+        phone: PageScroll(
+          onNearEnd: _idle ? null : _recipes.loadMore,
+          children: [
+            ...search,
+            if (_idle) PencilNote(l.searchStart),
+            ...people,
+            if (!_idle) const Gap(),
+            ...recipes,
+          ],
+        ),
+      );
+    }
+
+    return NotebookPages(
+      left: PageScroll(children: [...search, ...people]),
+      right: PageScroll(
+        onNearEnd: _idle ? null : _recipes.loadMore,
+        children: [const Gap(3), ...recipes],
+      ),
     );
   }
 }
 
-// ------------------------------------------------------------------- Saved
+/// Someone found by the search, written like an entry in an address book:
+/// their drawing, name, a dotted leader, how many recipes.
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({required this.person});
 
-class _SavedTab extends StatefulWidget {
-  const _SavedTab({super.key});
+  final PersonResult person;
 
   @override
-  State<_SavedTab> createState() => _SavedTabState();
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final p = person;
+    return PaperTap(
+      onTap: () => context.push('/user/${p.id}'),
+      child: SizedBox(
+        height: Rules.lines(2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 36),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Baseline(
+                baseline: Rules.pitch + Rules.baseline,
+                baselineType: TextBaseline.alphabetic,
+                child: DottedLeaderRow(
+                  leading: Text(
+                    p.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: n.bodyStrong,
+                  ),
+                  trailing: Text(l.recipeCount(p.recipeCount), style: n.small),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _SavedTabState extends State<_SavedTab> {
-  late Future<List<RecipeCard>> _favorites;
+/// The "Favorites" tab. On a spread, savoury on the left, sweet on the right.
+class FavoritesScreen extends StatefulWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  List<RecipeCard>? _favorites;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
+    recipesChanged.addListener(_load);
     _load();
   }
 
-  void _load() {
-    setState(() {
-      _favorites = Repository.instance.favoriteRecipes();
-    });
+  @override
+  void dispose() {
+    recipesChanged.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final favorites = await Repository.instance.favoriteRecipes();
+      if (mounted) setState(() => _favorites = favorites);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return FutureBuilder(
-      future: _favorites,
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(l.genericError));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        return RecipeList(
-          recipes: snap.data!,
-          emptyText: l.noFavorites,
-          onReturn: _load,
-          bottomPadding: 96,
-        );
-      },
+    final all = _favorites ?? const <RecipeCard>[];
+    final loading = _favorites == null && _error == null;
+
+    List<Widget> list(Iterable<RecipeCard> recipes, String empty) =>
+        recipeLines(context, recipes.toList(), emptyText: empty, loading: loading, error: _error, onReturn: _load);
+
+    if (!NotebookLayout.isWide(context)) {
+      return NotebookPages(
+        left: const SizedBox(),
+        right: const SizedBox(),
+        phone: PageScroll(
+          onRefresh: _load,
+          children: [PageTitle(l.tabSaved), ...list(all, l.noFavorites)],
+        ),
+      );
+    }
+
+    final savoury = all.where((r) => r.kind != RecipeKind.sweet);
+    final sweet = all.where((r) => r.kind == RecipeKind.sweet);
+    return NotebookPages(
+      left: PageScroll(children: [
+        PageTitle(l.tabSaved),
+        if (all.isEmpty && !loading)
+          PencilNote(l.noFavorites)
+        else ...[
+          SectionHeading(l.kindSavoury),
+          ...list(savoury, '–'),
+        ],
+      ]),
+      right: PageScroll(children: [
+        const Gap(3),
+        if (all.isNotEmpty || loading) ...[
+          SectionHeading(l.kindSweet),
+          ...list(sweet, '–'),
+        ],
+      ]),
     );
   }
 }

@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
+import 'widgets/cook_avatar.dart';
 import 'widgets/paper.dart';
 
-/// Email + password login. Accounts are created by hand in the Supabase
-/// dashboard (sign-ups are off), so no email is ever sent.
+/// Email + password login, on the notebook's first page. Accounts are created
+/// by hand in the Supabase dashboard (sign-ups are off), so no email is sent.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -55,54 +58,58 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
+    final n = context.notebook;
     return Scaffold(
+      backgroundColor: n.table,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: pageInsets(context, top: 32, bottom: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(header: true, child: Text(l.appTitle, style: PaperType.appName)),
-                  const SizedBox(height: 6),
-                  Text(l.loginSubtitle, style: text.bodyLarge),
-                  const SizedBox(height: 36),
-                  AutofillGroup(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(labelText: l.email),
+        child: LayoutBuilder(
+          builder: (context, box) => Center(
+            child: SizedBox(
+              width: math.min(460, box.maxWidth - 24),
+              height: math.min(640, box.maxHeight - 32),
+              child: PaperSheet(
+                child: RuledPaper(
+                  child: PageScroll(
+                    children: [
+                      SizedBox(
+                        height: Rules.lines(2),
+                        child: Align(alignment: Alignment.bottomLeft, child: AppLogo(size: 48, color: n.ink)),
+                      ),
+                      PageTitle(l.appTitle),
+                      Lines(l.loginSubtitle, style: n.small.copyWith(fontSize: 15)),
+                      const Gap(),
+                      AutofillGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RuledField(
+                              controller: _email,
+                              label: l.email,
+                              keyboardType: TextInputType.emailAddress,
+                              textCapitalization: TextCapitalization.none,
+                              autofillHints: const [AutofillHints.email],
+                              textInputAction: TextInputAction.next,
+                            ),
+                            RuledField(
+                              controller: _password,
+                              label: l.password,
+                              obscureText: true,
+                              textCapitalization: TextCapitalization.none,
+                              autofillHints: const [AutofillHints.password],
+                              onSubmitted: (_) => _signIn(),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 20),
-                        TextField(
-                          controller: _password,
-                          obscureText: true,
-                          autofillHints: const [AutofillHints.password],
-                          decoration: InputDecoration(labelText: l.password),
-                          onSubmitted: (_) => _signIn(),
-                        ),
-                      ],
-                    ),
+                      ),
+                      if (_error != null) Lines(_error!, style: n.body.copyWith(color: n.error)),
+                      const Gap(),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton(onPressed: _busy ? null : _signIn, child: Text(l.loginSignIn)),
+                      ),
+                    ],
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 14),
-                    Text(_error!, style: text.bodyMedium!.copyWith(color: Paper.error)),
-                  ],
-                  const SizedBox(height: 28),
-                  FilledButton(
-                    onPressed: _busy ? null : _signIn,
-                    child: Text(l.loginSignIn),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

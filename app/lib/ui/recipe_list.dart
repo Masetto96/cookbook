@@ -1,127 +1,180 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
 import 'widgets/paper.dart';
-import 'widgets/storage_image.dart';
+import 'widgets/recipe_icon.dart';
 
-/// Recipes as a calm list in the page column, entries separated by thin
-/// rules: handwritten title, author in pencil, the photo (if any) on the right.
-class RecipeList extends StatelessWidget {
-  const RecipeList({
-    super.key,
-    required this.recipes,
-    this.emptyText,
-    this.onReturn,
-    this.controller,
-    this.headerSlivers = const [],
-    this.bottomPadding = 32,
-  });
-
-  final List<RecipeCard> recipes;
-  final ScrollController? controller;
-  final String? emptyText;
-
-  /// Scrolled together with the list, above it (e.g. search results for people).
-  final List<Widget> headerSlivers;
-
-  /// Room below the last entry (e.g. to clear a floating button).
-  final double bottomPadding;
-
-  /// Called after coming back from a recipe page (to refresh lists).
-  final VoidCallback? onReturn;
-
-  @override
-  Widget build(BuildContext context) {
-    if (recipes.isEmpty && headerSlivers.isEmpty) {
-      return Align(
-        alignment: Alignment.topLeft,
-        child: Padding(
-          padding: pageInsets(context, top: 40),
-          child: Text(
-            emptyText ?? AppLocalizations.of(context).noRecipes,
-            style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: Paper.pencil),
-          ),
-        ),
-      );
-    }
-    return CustomScrollView(
-      controller: controller,
-      slivers: [
-        ...headerSlivers,
-        SliverPadding(
-          padding: pageInsets(context, top: 4, bottom: bottomPadding),
-          sliver: SliverList.separated(
-            itemCount: recipes.length,
-            itemBuilder: (context, i) => RecipeTile(recipe: recipes[i], onReturn: onReturn),
-            separatorBuilder: (_, __) => const Divider(),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class RecipeTile extends StatelessWidget {
-  const RecipeTile({super.key, required this.recipe, this.onReturn});
+/// One recipe in a list, written across two lines of the page: its drawing
+/// standing on the rule, the title in handwriting, the author in pencil.
+class RecipeRow extends StatelessWidget {
+  const RecipeRow({super.key, required this.recipe, this.showAuthor = true, this.onReturn});
 
   final RecipeCard recipe;
+  final bool showAuthor;
+
+  /// Called after coming back from the recipe's page (to refresh lists).
   final VoidCallback? onReturn;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final small = Theme.of(context).textTheme.bodySmall!;
-    final wide = MediaQuery.sizeOf(context).width >= 520;
+    final n = context.notebook;
+    final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
+    final meta = [
+      showAuthor ? recipe.authorDisplayName : kind,
+      if (!recipe.isPublished) l.draft,
+    ].join(', ');
+
+    Widget line(Widget child) => SizedBox(
+          height: Rules.pitch,
+          child: Baseline(baseline: Rules.baseline, baselineType: TextBaseline.alphabetic, child: child),
+        );
 
     return PaperTap(
       onTap: () async {
         await context.push('/recipe/${recipe.id}');
         onReturn?.call();
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+      child: SizedBox(
+        height: Rules.lines(2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The drawing spans both lines, standing on the second rule.
+            Padding(
+              padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
+              child: RecipeIcon(recipe.iconKey, size: 32),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    recipe.title,
-                    maxLines: 2,
+                  line(Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle)),
+                  line(Text(
+                    meta,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: PaperType.recipeTitleInList,
-                  ),
-                  const SizedBox(height: 2),
-                  Wrap(
-                    spacing: 14,
-                    children: [
-                      Text(recipe.authorDisplayName, style: small),
-                      if (!recipe.isPublished)
-                        Text(l.draft, style: PaperType.literata(small, style: FontStyle.italic)),
-                    ],
-                  ),
+                    style: n.small.copyWith(fontStyle: recipe.isPublished ? null : FontStyle.italic),
+                  )),
                 ],
               ),
             ),
-            if (recipe.coverPhotoPath != null) ...[
-              const SizedBox(width: 16),
-              ClipRRect(
-                borderRadius: const BorderRadius.all(Radius.circular(2)),
-                child: SizedBox(
-                  width: wide ? 128 : 96,
-                  height: wide ? 96 : 72,
-                  child: StorageImage(recipe.coverPhotoPath),
-                ),
-              ),
-            ],
           ],
         ),
       ),
     );
+  }
+}
+
+/// A quiet line on the page (an empty list, a hint).
+class PencilNote extends StatelessWidget {
+  const PencilNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Lines(text, style: context.notebook.small.copyWith(fontSize: 15));
+}
+
+/// "Still loading": a small pen circle on the line.
+class LoadingLine extends StatelessWidget {
+  const LoadingLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => const OnRules(
+        centre: true,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox.square(dimension: 18, child: CircularProgressIndicator()),
+        ),
+      );
+}
+
+/// The rows of a list of recipes, with its empty, loading and error lines.
+List<Widget> recipeLines(
+  BuildContext context,
+  List<RecipeCard> recipes, {
+  required String emptyText,
+  bool loading = false,
+  Object? error,
+  bool showAuthor = true,
+  VoidCallback? onReturn,
+}) {
+  if (recipes.isEmpty) {
+    if (loading) return const [LoadingLine()];
+    if (error != null) return [PencilNote(AppLocalizations.of(context).genericError)];
+    return [PencilNote(emptyText)];
+  }
+  return [
+    for (final r in recipes) RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, onReturn: onReturn),
+    if (loading) const LoadingLine(),
+  ];
+}
+
+/// Recipes from the database, a page of 20 at a time: the latest, or a
+/// search, of one kind or both.
+class RecipePager extends ChangeNotifier {
+  RecipePager({this.kind, this.query});
+
+  String? kind;
+  String? query;
+
+  List<RecipeCard> items = const [];
+  bool loading = false;
+  bool hasMore = true;
+  bool started = false;
+  Object? error;
+
+  int _page = 0;
+  int _generation = 0;
+  bool _disposed = false;
+
+  /// Starts again from the first page (with a new [kind] or [query]).
+  Future<void> reset() {
+    _generation++;
+    items = const [];
+    _page = 0;
+    hasMore = true;
+    loading = false;
+    error = null;
+    return loadMore();
+  }
+
+  /// Loads the next page, unless one is loading or there are no more.
+  Future<void> loadMore() async {
+    if (loading || !hasMore) return;
+    started = true;
+    final generation = _generation;
+    loading = true;
+    _notify();
+    try {
+      final batch = await Repository.instance.recipes(query: query, kind: kind, page: _page);
+      if (generation != _generation) return;
+      items = [...items, ...batch];
+      _page++;
+      hasMore = batch.length == 20;
+    } catch (e) {
+      if (generation == _generation) error = e;
+    } finally {
+      if (generation == _generation) {
+        loading = false;
+        _notify();
+      }
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

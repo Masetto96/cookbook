@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/repository.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Small reusable text prompt dialog.
@@ -42,9 +43,17 @@ Future<bool> confirm(BuildContext context, String title, {String? confirmLabel})
   return ok == true;
 }
 
+/// What to tell the person about [error], in plain words.
+/// A word refused by the database's word filter is named.
+String errorMessage(AppLocalizations l, Object? error) {
+  final word = error == null ? null : bannedWordOf(error);
+  if (word == null) return l.genericError;
+  return word.isEmpty ? l.bannedWordGeneric : l.bannedWord(word);
+}
+
 void showError(BuildContext context, [Object? error]) {
   if (error != null) debugPrint('Error: $error');
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(AppLocalizations.of(context).genericError)),
+    SnackBar(content: Text(errorMessage(AppLocalizations.of(context), error))),
   );
 }

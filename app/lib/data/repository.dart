@@ -1,9 +1,16 @@
-import 'dart:typed_data';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../config.dart';
 import 'models.dart';
+
+/// The word the database refused, when [error] is its word filter
+/// (`raise ... using message = 'banned_word', detail = <word>`); else null.
+String? bannedWordOf(Object error) {
+  if (error is PostgrestException && error.message == 'banned_word') {
+    final word = error.details?.toString().trim();
+    return (word == null || word.isEmpty) ? '' : word;
+  }
+  return null;
+}
 
 /// All database access goes through here. Access control lives in the
 /// database (RLS), so this class never has to filter for permissions.
@@ -12,7 +19,8 @@ class Repository {
 
   final SupabaseClient _db;
 
-  static final instance = Repository(Supabase.instance.client);
+  /// The app-wide repository. Replaceable in tests (a fake backend).
+  static Repository instance = Repository(Supabase.instance.client);
 
   String get myId => _db.auth.currentUser!.id;
 
@@ -26,16 +34,19 @@ class Repository {
     return Profile.fromMap(row);
   }
 
+  /// Changes only the fields that are given. An empty [bio] clears it.
   Future<void> updateMyProfile({
     String? displayName,
     String? bio,
-    String? avatarPath,
+    String? avatarKey,
+    String? avatarColor,
     String? preferredLocale,
   }) async {
     await _db.from('profiles').update({
       if (displayName != null) 'display_name': displayName,
-      if (bio != null) 'bio': bio,
-      if (avatarPath != null) 'avatar_path': avatarPath,
+      if (bio != null) 'bio': bio.isEmpty ? null : bio,
+      if (avatarKey != null) 'avatar_key': avatarKey,
+      if (avatarColor != null) 'avatar_color': avatarColor,
       if (preferredLocale != null) 'preferred_locale': preferredLocale,
     }).eq('id', myId);
   }
@@ -44,7 +55,8 @@ class Repository {
 
   /// Recently published, or a search (title, description, ingredient) when
   /// [query] is given. [kind] ('savoury'/'sweet') filters; null = both.
-  Future<List<RecipeCard>> recipes({String? query, String? kind, int page = 0}) async {
+  Future<List<RecipeCard>> recipes(
+      {String? query, String? kind, int page = 0}) async {
     final data = await _db.rpc('search_recipes', params: {
       'q': (query == null || query.trim().isEmpty) ? null : query.trim(),
       'kind': kind,
@@ -77,8 +89,11 @@ class Repository {
   Future<RecipeDetail> recipe(String id) async {
     final Future<Map<String, dynamic>> cardF =
         _db.from('recipe_cards').select().eq('id', id).single();
-    final Future<List<Map<String, dynamic>>> ingredientsF =
-        _db.from('recipe_ingredients').select().eq('recipe_id', id).order('position');
+    final Future<List<Map<String, dynamic>>> ingredientsF = _db
+        .from('recipe_ingredients')
+        .select()
+        .eq('recipe_id', id)
+        .order('position');
     final Future<List<Map<String, dynamic>>> stepsF =
         _db.from('recipe_steps').select().eq('recipe_id', id).order('position');
     final Future<List<Map<String, dynamic>>> forksF = _db
@@ -87,10 +102,16 @@ class Repository {
         .eq('parent_recipe_id', id)
         .eq('status', 'published')
         .order('published_at', ascending: false);
-    final Future<List<Map<String, dynamic>>> favF =
-        _db.from('favorites').select('recipe_id').eq('recipe_id', id).eq('user_id', myId);
-    final Future<List<Map<String, dynamic>>> cookedF =
-        _db.from('cooked_it').select('recipe_id').eq('recipe_id', id).eq('user_id', myId);
+    final Future<List<Map<String, dynamic>>> favF = _db
+        .from('favorites')
+        .select('recipe_id')
+        .eq('recipe_id', id)
+        .eq('user_id', myId);
+    final Future<List<Map<String, dynamic>>> cookedF = _db
+        .from('cooked_it')
+        .select('recipe_id')
+        .eq('recipe_id', id)
+        .eq('user_id', myId);
 
     final (cardRow, ingredientRows, stepRows, forkRows, favRows, cookedRows) =
         await (cardF, ingredientsF, stepsF, forksF, favF, cookedF).wait;
@@ -125,25 +146,28 @@ class Repository {
     String? description,
     required String kind,
     required int servings,
-    String? coverPhotoPath,
+    String? icon,
     required bool publish,
     String? forkNote,
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
+    List<String> utensils = const [],
   }) async {
     final fields = {
       'title': title,
       'description': description,
       'kind': kind,
       'servings': servings,
-      'cover_photo_path': coverPhotoPath,
+      'utensils': utensils,
+      'icon': icon,
       'status': publish ? 'published' : 'draft',
       'fork_note': forkNote,
     };
 
     final String recipeId;
     if (id == null) {
-      final row = await _db.from('recipes').insert(fields).select('id').single();
+      final row =
+          await _db.from('recipes').insert(fields).select('id').single();
       recipeId = row['id'] as String;
     } else {
       await _db.from('recipes').update(fields).eq('id', id);
@@ -172,7 +196,8 @@ class Repository {
   Future<List<Comment>> comments(String recipeId) async {
     final data = await _db
         .from('comments')
-        .select('id, author_id, body, created_at, profiles(display_name)')
+        .select(
+            'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
         .order('created_at');
     return _rows(data).map(Comment.fromMap).toList();
@@ -184,11 +209,21 @@ class Repository {
   Future<void> deleteComment(String id) =>
       _db.from('comments').delete().eq('id', id);
 
+  /// Sends private feedback about the app (only the developer can read it).
+  Future<void> sendFeedback(String body) =>
+      _db.from('feedback').insert({'body': body.trim()});
+
   Future<void> setCooked(String recipeId, bool cooked) async {
     if (cooked) {
-      await _db.from('cooked_it').upsert({'recipe_id': recipeId, 'user_id': myId}, ignoreDuplicates: true);
+      await _db.from('cooked_it').upsert(
+          {'recipe_id': recipeId, 'user_id': myId},
+          ignoreDuplicates: true);
     } else {
-      await _db.from('cooked_it').delete().eq('recipe_id', recipeId).eq('user_id', myId);
+      await _db
+          .from('cooked_it')
+          .delete()
+          .eq('recipe_id', recipeId)
+          .eq('user_id', myId);
     }
   }
 
@@ -196,9 +231,15 @@ class Repository {
 
   Future<void> setFavorite(String recipeId, bool favorite) async {
     if (favorite) {
-      await _db.from('favorites').upsert({'recipe_id': recipeId, 'user_id': myId}, ignoreDuplicates: true);
+      await _db.from('favorites').upsert(
+          {'recipe_id': recipeId, 'user_id': myId},
+          ignoreDuplicates: true);
     } else {
-      await _db.from('favorites').delete().eq('recipe_id', recipeId).eq('user_id', myId);
+      await _db
+          .from('favorites')
+          .delete()
+          .eq('recipe_id', recipeId)
+          .eq('user_id', myId);
     }
   }
 
@@ -219,36 +260,9 @@ class Repository {
       for (final c in _rows(data).map(RecipeCard.fromMap)) c.id: c,
     };
     // A recipe can disappear (author unpublished it); skip those.
-    return [for (final id in ids) if (byId[id] != null) byId[id]!];
-  }
-
-  // ------------------------------------------------------------------ photos
-
-  /// Uploads into `<my id>/<folder>/...` (the only place I'm allowed to write).
-  Future<String> uploadPhoto(Uint8List bytes, {required String folder, required String extension}) async {
-    final ext = extension.toLowerCase().replaceAll('.', '');
-    final contentType = switch (ext) {
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      _ => 'image/jpeg',
-    };
-    final path = '$myId/$folder/${DateTime.now().millisecondsSinceEpoch}.${ext.isEmpty ? 'jpg' : ext}';
-    await _db.storage.from(AppConfig.photosBucket).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: true),
-        );
-    return path;
-  }
-
-  final _signedUrls = <String, (String, DateTime)>{};
-
-  /// The bucket is private, so photos are shown through short-lived signed URLs.
-  Future<String> photoUrl(String path) async {
-    final cached = _signedUrls[path];
-    if (cached != null && cached.$2.isAfter(DateTime.now())) return cached.$1;
-    final url = await _db.storage.from(AppConfig.photosBucket).createSignedUrl(path, 3600);
-    _signedUrls[path] = (url, DateTime.now().add(const Duration(minutes: 55)));
-    return url;
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!
+    ];
   }
 }

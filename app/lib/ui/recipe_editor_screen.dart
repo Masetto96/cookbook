@@ -1,16 +1,17 @@
-import 'dart:math' as math;
-
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'recipe_list.dart';
+import 'session.dart';
 import 'theme.dart';
+import 'voice/voice_recipe_sheet.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
-import 'widgets/storage_image.dart';
+import 'widgets/recipe_icon.dart';
+import 'widgets/utensil_icon.dart';
 
 /// Must match the CHECK constraint on recipe_ingredients.line.
 const _maxIngredientLine = 200;
@@ -27,7 +28,10 @@ List<String> splitSteps(String text) => text
     .where((s) => s.isNotEmpty)
     .toList();
 
-/// Create a recipe (recipeId == null) or edit one of mine (including a fresh fork).
+/// Create a recipe (recipeId == null) or edit one of mine (including a fresh
+/// fork). Laid out like the recipe page it becomes, and written straight on
+/// the page's lines: drawing, title and ingredients on the left page; the
+/// method, a few words and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
   const RecipeEditorScreen({super.key, this.recipeId, this.openAfterSave = false});
 
@@ -51,15 +55,17 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   final _description = TextEditingController();
   final _forkNote = TextEditingController();
 
+  final _kindField = GlobalKey<FormFieldState<String>>();
+  final _utensils = <String>{};
+
   String? _kind; // nothing preselected for a new recipe
+  String? _icon; // null = the kind's default drawing
   int _servings = 4;
-  String? _coverPath;
   bool _wasPublished = false;
   bool _isFork = false;
 
   bool _loading = true;
   bool _saving = false;
-  bool _uploading = false;
 
   @override
   void initState() {
@@ -69,7 +75,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Future<void> _init() async {
     if (widget.recipeId == null) {
-      _loading = false;
+      setState(() => _loading = false);
       return;
     }
 
@@ -80,10 +86,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _description.text = c.description ?? '';
       _forkNote.text = c.forkNote ?? '';
       _kind = c.kind;
+      _icon = c.icon;
       _servings = c.servings;
-      _coverPath = c.coverPhotoPath;
       _wasPublished = c.isPublished;
       _isFork = c.parentRecipeId != null;
+      _utensils.addAll(c.utensils);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
     } catch (e) {
@@ -100,26 +107,25 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     super.dispose();
   }
 
-  Future<void> _pickCover() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      imageQuality: 82,
-    );
-    if (file == null) return;
-    setState(() => _uploading = true);
-    try {
-      final path = await _repo.uploadPhoto(
-        await file.readAsBytes(),
-        folder: 'recipes',
-        extension: file.name.split('.').last,
-      );
-      setState(() => _coverPath = path);
-    } catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
+  /// Records the recipe by voice, then fills the page with what was heard.
+  /// Nothing is saved: the person checks it and saves as usual.
+  Future<void> _recordByVoice() async {
+    final l = AppLocalizations.of(context);
+    final draft = await showVoiceRecipeSheet(context);
+    if (draft == null || !mounted) return;
+    setState(() {
+      if (draft.title.isNotEmpty) _title.text = draft.title;
+      if (draft.description.isNotEmpty) _description.text = draft.description;
+      if (draft.ingredients.isNotEmpty) _ingredients.text = draft.ingredients.join('\n');
+      if (draft.steps.isNotEmpty) _method.text = draft.steps.join('\n\n');
+      _kind = draft.kind;
+      _servings = draft.servings;
+      _utensils
+        ..clear()
+        ..addAll(draft.utensils.where(Utensil.all.contains));
+    });
+    _kindField.currentState?.didChange(draft.kind);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorVoiceFilled)));
   }
 
   Future<void> _save({required bool publish}) async {
@@ -135,14 +141,20 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         description: optional(_description),
         kind: _kind!,
         servings: _servings,
-        coverPhotoPath: _coverPath,
+        icon: _icon,
         publish: publish,
         forkNote: _isFork ? optional(_forkNote) : null,
         ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
         steps: splitSteps(_method.text).map(RecipeStep.new).toList(),
+        utensils: [
+          for (final u in Utensil.all)
+            if (_utensils.contains(u)) u
+        ],
       );
+      notifyRecipesChanged();
       if (!mounted) return;
-      if (widget.openAfterSave) {
+      // A new recipe (or a fresh fork) opens in place of the editor.
+      if (widget.recipeId == null || widget.openAfterSave || !context.canPop()) {
         context.pushReplacement('/recipe/$id');
       } else {
         context.pop(id);
@@ -167,154 +179,189 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final busy = _saving || _uploading || _loading;
+    final n = context.notebook;
+    final wide = NotebookLayout.isWide(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        // Line the title up with the page column (after the back button).
-        titleSpacing: math.max(16, pageInsets(context).left - kToolbarHeight),
-        title: Text(widget.recipeId == null ? l.newRecipe : l.editRecipe),
+    if (_loading) {
+      return const NotebookPages(
+        left: PageScroll(children: [LoadingLine()]),
+        right: PageScroll(children: []),
+      );
+    }
+
+    final heading = PageTitle(widget.recipeId == null ? l.newRecipe : l.editRecipe);
+    final fallback = RecipeIcons.fallback(_kind ?? RecipeKind.savoury);
+
+    final top = <Widget>[
+      // The drawing, big; faint while it is the automatic one.
+      SizedBox(
+        height: Rules.lines(3),
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: Rules.pitch - Rules.rule),
+            child: RecipeIcon(
+              _icon ?? fallback,
+              size: 72,
+              color: _icon == null ? n.ink.withValues(alpha: 0.35) : n.ink,
+            ),
+          ),
+        ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _form,
-              child: ListView(
-                padding: pageInsets(context, top: 16, bottom: 56),
-                children: [
-                  _coverPicker(l),
-                  const SizedBox(height: 20),
-                  // Writing on the card: the title goes above the red line,
-                  // ingredients and method on the blue rules.
-                  IndexCard(
-                    headingGap: 0,
-                    heading: _titleField(l),
+      RuledField(
+        controller: _title,
+        hint: l.titleHint,
+        style: n.title(wide ? 24 : 21),
+        maxLines: null,
+        validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
+      ),
+      const Gap(),
+      SectionHeading(l.recipeIconHeading),
+      PencilNote(l.recipeIconHelper),
+      RecipeIconPicker(
+        selected: _icon,
+        fallback: fallback,
+        onChanged: (key) => setState(() => _icon = key),
+      ),
+      const Gap(),
+      _kindPicker(l),
+      const Gap(),
+      _servingsRow(l),
+    ];
+
+    final ingredients = <Widget>[
+      const Gap(),
+      SectionHeading(l.ingredients),
+      RuledField(
+        controller: _ingredients,
+        minLines: 5,
+        maxLines: null,
+        hint: l.ingredientsHint,
+        note: l.ingredientsHelper,
+        validator: _validateIngredients,
+      ),
+      const Gap(),
+      SectionHeading(l.utensils),
+      PencilNote(l.utensilsHelper),
+      _utensilChoices(l),
+    ];
+
+    final method = <Widget>[
+      SectionHeading(l.steps),
+      RuledField(
+        controller: _method,
+        minLines: 8,
+        maxLines: null,
+        hint: l.methodHint,
+        note: l.methodHelper,
+      ),
+      const Gap(),
+      SectionHeading(l.aboutRecipe),
+      RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
+      if (_isFork) ...[
+        const Gap(),
+        SectionHeading(l.whatChanged),
+        RuledField(controller: _forkNote, minLines: 2, maxLines: null, hint: l.whatChangedHint),
+      ],
+      const Gap(),
+      PencilNote(l.draftHint),
+      const Gap(),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          FilledButton(
+            onPressed: _saving ? null : () => _save(publish: true),
+            child: Text(_wasPublished ? l.save : l.publish),
+          ),
+          OutlinedButton(
+            onPressed: _saving ? null : () => _save(publish: false),
+            child: Text(l.saveDraft),
+          ),
+        ],
+      ),
+    ];
+
+    final voice = widget.recipeId == null ? _voiceAction(l) : null;
+
+    return Form(
+      key: _form,
+      child: NotebookPages(
+        left: PageScroll(children: [heading, ...top, ...ingredients]),
+        right: PageScroll(children: [if (voice != null) ...[voice, const Gap(2)] else const Gap(3), ...method]),
+        phone: PageScroll(children: [
+          heading,
+          if (voice != null) ...[voice, const Gap()],
+          ...top,
+          ...ingredients,
+          const Gap(),
+          ...method,
+        ]),
+      ),
+    );
+  }
+
+  /// "Record by voice", with a plain note on what happens to the recording.
+  Widget _voiceAction(AppLocalizations l) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PencilNote(l.editorVoiceNote),
+        const Gap(),
+        OnRules(
+          child: OutlinedButton.icon(
+            onPressed: _saving ? null : _recordByVoice,
+            icon: const Icon(Icons.mic_none, size: 20),
+            label: Text(l.editorVoiceButton),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The utensils as words with their drawings; the chosen ones highlighted.
+  Widget _utensilChoices(AppLocalizations l) {
+    final n = context.notebook;
+    return Transform.translate(
+      offset: const Offset(-8, 0),
+      child: Wrap(
+        spacing: 2,
+        runSpacing: 12,
+        children: [
+          for (final u in Utensil.all)
+            Semantics(
+              toggled: _utensils.contains(u),
+              child: TextButton(
+                onPressed: () => setState(() => _utensils.contains(u) ? _utensils.remove(u) : _utensils.add(u)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  foregroundColor: _utensils.contains(u) ? n.ink : n.pencil,
+                ),
+                child: Highlighted(
+                  on: _utensils.contains(u),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _kindPicker(l),
-                      _servingsRow(l),
-                      const SizedBox(height: 20),
-                      SectionHeading(l.ingredients),
-                      const SizedBox(height: 6),
-                      _ruledField(
-                        controller: _ingredients,
-                        minLines: 5,
-                        hint: l.ingredientsHint,
-                        helper: l.ingredientsHelper,
-                        validator: _validateIngredients,
+                      UtensilIcon(u, size: 20, color: _utensils.contains(u) ? n.ink : n.pencil),
+                      const SizedBox(width: 6),
+                      Text(
+                        utensilLabel(l, u),
+                        style: (_utensils.contains(u) ? n.bodyStrong : n.body.copyWith(color: n.pencil))
+                            .copyWith(height: 1.3),
                       ),
-                      const SizedBox(height: 28),
-                      SectionHeading(l.steps),
-                      const SizedBox(height: 6),
-                      _ruledField(
-                        controller: _method,
-                        minLines: 6,
-                        hint: l.methodHint,
-                        helper: l.methodHelper,
-                      ),
-                      const SizedBox(height: 28),
-                      TextFormField(
-                        controller: _description,
-                        minLines: 2,
-                        maxLines: 6,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          labelText: l.aboutRecipe,
-                          hintText: l.descriptionHint,
-                        ),
-                      ),
-                      if (_isFork) ...[
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _forkNote,
-                          maxLines: 3,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: InputDecoration(
-                            labelText: l.whatChanged,
-                            hintText: l.whatChangedHint,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
-                  const SizedBox(height: 28),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: busy ? null : () => _save(publish: false),
-                        child: Text(l.saveDraft),
-                      ),
-                      FilledButton(
-                        onPressed: busy ? null : () => _save(publish: true),
-                        child: Text(_wasPublished ? l.save : l.publish),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(l.draftHint, textAlign: TextAlign.end, style: text.bodySmall),
-                ],
+                ),
               ),
             ),
-    );
-  }
-
-  /// The title, in handwriting, written straight onto the card's red line.
-  Widget _titleField(AppLocalizations l) {
-    final style = PaperType.recipeTitle(compact: IndexCard.isCompact(context));
-    const none = UnderlineInputBorder(borderSide: BorderSide.none);
-    return TextFormField(
-      controller: _title,
-      textCapitalization: TextCapitalization.sentences,
-      style: style,
-      decoration: InputDecoration(
-        labelText: l.title,
-        contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
-        border: none,
-        enabledBorder: none,
-        errorBorder: none,
-        focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Paper.ink, width: 2)),
-        focusedErrorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Paper.error, width: 2)),
-      ),
-      validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
-    );
-  }
-
-  /// A multi-line field written on the card's blue rules.
-  Widget _ruledField({
-    required TextEditingController controller,
-    required int minLines,
-    required String hint,
-    required String helper,
-    FormFieldValidator<String>? validator,
-  }) {
-    final style = PaperType.ruled;
-    // A Builder, so the rules can find the card they are written on.
-    return Builder(
-      builder: (context) => TextFormField(
-        controller: controller,
-        minLines: minLines,
-        maxLines: null,
-        keyboardType: TextInputType.multiline,
-        textCapitalization: TextCapitalization.sentences,
-        style: style,
-        strutStyle: Ruling.strut(style),
-        decoration: RuledInputBorder.decoration(
-          style: style,
-          bleed: IndexCard.insetOf(context),
-          hintText: hint,
-          helperText: helper,
-        ),
-        validator: validator,
+        ],
       ),
     );
   }
 
   Widget _servingsRow(AppLocalizations l) {
     return Row(children: [
-      Text(l.forPeople(_servings), style: Theme.of(context).textTheme.bodyLarge),
+      Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3)),
       const SizedBox(width: 4),
       IconButton(
         tooltip: l.fewerPeople,
@@ -329,104 +376,28 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ]);
   }
 
-  /// Savoury or sweet: required, with nothing selected for a new recipe.
+  /// Savoury or sweet: required, with nothing chosen for a new recipe.
   Widget _kindPicker(AppLocalizations l) {
-    final body = Theme.of(context).textTheme.bodyLarge;
+    final n = context.notebook;
     return FormField<String>(
+      key: _kindField,
       initialValue: _kind,
       validator: (v) => v == null ? l.kindRequired : null,
-      builder: (field) {
-        void choose(String? v) {
-          if (v == null) return; // keep a choice once made
-          setState(() => _kind = v);
-          field.didChange(v);
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RadioGroup<String>(
-              groupValue: field.value,
-              onChanged: choose,
-              child: Transform.translate(
-                // Line the radio circles up with the card's text edge.
-                offset: const Offset(-14, 0),
-                child: Wrap(
-                  spacing: 16,
-                  children: [
-                    for (final (value, label) in [
-                      (RecipeKind.savoury, l.kindSavoury),
-                      (RecipeKind.sweet, l.kindSweet),
-                    ])
-                      MergeSemantics(
-                        child: InkWell(
-                          canRequestFocus: false, // the radio itself takes focus
-                          borderRadius: const BorderRadius.all(Radius.circular(4)),
-                          onTap: () => choose(value),
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 10),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Radio<String>(value: value),
-                              Text(label, style: body),
-                            ]),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+      builder: (field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OnRules(
+            child: WordChoice<String>(
+              options: [(RecipeKind.savoury, l.kindSavoury), (RecipeKind.sweet, l.kindSweet)],
+              selected: field.value,
+              onSelected: (v) {
+                setState(() => _kind = v);
+                field.didChange(v);
+              },
             ),
-            if (field.hasError)
-              Text(
-                field.errorText!,
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Paper.error),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _coverPicker(AppLocalizations l) {
-    // An empty spot for a photo, or the photo itself.
-    final empty = _coverPath == null && !_uploading;
-    return SizedBox(
-      height: empty ? 120 : null,
-      child: AspectRatio(
-        aspectRatio: empty ? 3 : 4 / 3,
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(2)),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (empty)
-                const DashedOutline(
-                  child: Center(child: Icon(Icons.add_a_photo_outlined, size: 28, color: Paper.pencil)),
-                )
-              else
-                StorageImage(_coverPath, placeholderIcon: Icons.add_a_photo_outlined),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(onTap: _uploading ? null : _pickCover),
-              ),
-              if (_uploading) const Center(child: CircularProgressIndicator()),
-              if (_coverPath != null && !_uploading)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: IconButton(
-                    tooltip: l.removePhoto,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Paper.card,
-                      foregroundColor: Paper.graphite,
-                    ),
-                    onPressed: () => setState(() => _coverPath = null),
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-            ],
           ),
-        ),
+          if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
+        ],
       ),
     );
   }

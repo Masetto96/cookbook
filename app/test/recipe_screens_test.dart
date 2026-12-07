@@ -1,0 +1,181 @@
+import 'package:cookbook/ui/about_screen.dart';
+import 'package:cookbook/data/models.dart';
+import 'package:cookbook/data/repository.dart';
+import 'package:cookbook/l10n/app_localizations.dart';
+import 'package:cookbook/ui/session.dart';
+import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/recipe_icon.dart';
+import 'package:cookbook/ui/widgets/utensil_icon.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_repository.dart';
+import 'shell_test.dart' show pumpNotebook;
+
+String _asset(SvgPicture svg) => (svg.bytesLoader as SvgAssetLoader).assetName;
+
+Widget _app(Widget child) => MaterialApp(
+      theme: buildNotebookTheme(Brightness.light),
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: SingleChildScrollView(child: child)),
+    );
+
+Finder _choice(String label) =>
+    find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
+
+void main() {
+  late FakeRepository repo;
+  setUp(() {
+    repo = FakeRepository();
+    Repository.instance = repo;
+    myProfile.value = null;
+    themeMode.value = ThemeMode.light;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('every recipe drawing has a name, in English and Italian', (tester) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      final names = {for (final k in RecipeIcons.all) recipeIconLabel(l, k)};
+      expect(names, hasLength(RecipeIcons.all.length), reason: '${locale.languageCode}: 12 different names');
+      expect(names.intersection(RecipeIcons.all.toSet()), isEmpty, reason: 'no raw keys');
+    }
+  });
+
+  testWidgets('the icon picker: choose, choose another, tap again for automatic', (tester) async {
+    String? selected;
+    final changes = <String?>[];
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeIconPicker(
+        selected: selected,
+        fallback: RecipeIcons.fallback(RecipeKind.sweet),
+        onChanged: (key) {
+          changes.add(key);
+          setState(() => selected = key);
+        },
+      ),
+    )));
+
+    // Nothing chosen: the kind's drawing is the automatic one.
+    expect(_choice('Cake (automatic)'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsNWidgets(12));
+
+    await tester.tap(_choice('Tart'));
+    await tester.pump();
+    expect(changes, ['tart']);
+    expect(tester.widget<Semantics>(_choice('Tart')).properties.selected, isTrue);
+    expect(_choice('Cake'), findsOneWidget, reason: 'no longer marked automatic');
+
+    await tester.tap(_choice('Jar'));
+    await tester.pump();
+    expect(changes, ['tart', 'jar']);
+    expect(tester.widget<Semantics>(_choice('Tart')).properties.selected, isFalse);
+
+    // The chosen one again: back to automatic.
+    await tester.tap(_choice('Jar'));
+    await tester.pump();
+    expect(changes, ['tart', 'jar', null]);
+    expect(_choice('Cake (automatic)'), findsOneWidget);
+
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the recipe page shows its drawing and the utensils with theirs', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipe/r1');
+      expect(tester.takeException(), isNull);
+
+      expect(find.text('Tiramisù della zia Carla'), findsOneWidget);
+      final svgs = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).map(_asset).toList();
+      expect(svgs, contains('assets/recipe_icons/cake.svg'));
+      expect(find.bySemanticsLabel('Cake'), findsOneWidget);
+
+      // Mixer, whisk and baking tin, each with its drawing.
+      final utensils = tester.widgetList<UtensilIcon>(find.byType(UtensilIcon)).map((u) => u.utensil).toList();
+      expect(utensils, ['mixer', 'whisk', 'baking_tin']);
+      for (final label in ['Mixer', 'Whisk', 'Baking tin']) {
+        expect(find.text(label), findsOneWidget);
+      }
+
+      // The ingredients and the method, numbered.
+      expect(find.text('500 g mascarpone'), findsOneWidget);
+      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('4.'), findsOneWidget);
+    });
+  }
+
+  testWidgets('lists show each recipe with its drawing', (tester) async {
+    await pumpNotebook(tester, location: '/');
+    final svgs = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).map(_asset).toList();
+    expect(svgs, containsAll(['assets/recipe_icons/pizza.svg', 'assets/recipe_icons/fish.svg']));
+    // "Ragù del giovedì" has no drawing chosen: the savoury default.
+    expect(svgs, contains('assets/recipe_icons/pot.svg'));
+  });
+
+  testWidgets('the editor starts on the automatic drawing and picks one', (tester) async {
+    await pumpNotebook(tester, location: '/new');
+    expect(find.text('Record by voice'), findsOneWidget);
+    expect(find.textContaining('Your voice is not saved'), findsOneWidget);
+    expect(_choice('Pot (automatic)'), findsOneWidget);
+
+    await tester.ensureVisible(_choice('Fish'));
+    await tester.tap(_choice('Fish'));
+    await tester.pump();
+    expect(tester.widget<Semantics>(_choice('Fish')).properties.selected, isTrue);
+  });
+
+  testWidgets('feedback: send is off until something is written, then thanks in place', (tester) async {
+    final sent = <String>[];
+    await tester.pumpWidget(_app(FeedbackNote(send: (body) async => sent.add(body))));
+
+    FilledButton send() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send'));
+    expect(find.text('Tell us what you think'), findsOneWidget);
+    expect(find.text('Only the person who made the app reads it.'), findsOneWidget);
+    expect(send().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(send().onPressed, isNull, reason: 'only spaces');
+
+    await tester.enterText(find.byType(TextField), '  More cake recipes, please!  ');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+
+    expect(sent, ['More cake recipes, please!']);
+    expect(find.text('Thanks, sent.'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(send().onPressed, isNull);
+
+    // Writing again takes the thanks away.
+    await tester.enterText(find.byType(TextField), 'One more thing');
+    await tester.pump();
+    expect(find.text('Thanks, sent.'), findsNothing);
+  });
+
+  testWidgets('feedback: an error is shown and the text is kept', (tester) async {
+    await tester.pumpWidget(_app(FeedbackNote(send: (_) async => throw StateError('offline'))));
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+    expect(find.text('Thanks, sent.'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Hello');
+  });
+
+  testWidgets('the About page sends feedback through the repository', (tester) async {
+    await pumpNotebook(tester, location: '/about');
+    await tester.enterText(find.byType(TextField), 'Lovely notebook');
+    await tester.pump();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Send'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+    expect(repo.feedback, ['Lovely notebook']);
+  });
+}

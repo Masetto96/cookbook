@@ -8,7 +8,10 @@ class Profile {
   final String username;
   final String displayName;
   final String? bio;
-  final String? avatarPath;
+
+  /// Which drawing the person picked ('spoon', 'whisk', ...), and its ink colour.
+  final String avatarKey;
+  final String avatarColor;
   final String preferredLocale;
 
   const Profile({
@@ -16,7 +19,8 @@ class Profile {
     required this.username,
     required this.displayName,
     this.bio,
-    this.avatarPath,
+    this.avatarKey = 'spoon',
+    this.avatarColor = 'ink',
     this.preferredLocale = 'it',
   });
 
@@ -25,7 +29,8 @@ class Profile {
         username: m['username'] as String,
         displayName: m['display_name'] as String,
         bio: m['bio'] as String?,
-        avatarPath: m['avatar_path'] as String?,
+        avatarKey: (m['avatar_key'] as String?) ?? 'spoon',
+        avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         preferredLocale: (m['preferred_locale'] as String?) ?? 'it',
       );
 }
@@ -36,13 +41,41 @@ abstract final class RecipeKind {
   static const sweet = 'sweet';
 }
 
+/// Values of recipes.icon: drawn dish icons in `assets/recipe_icons/<key>.svg`.
+/// A recipe without one shows [RecipeIcons.fallback] for its kind.
+abstract final class RecipeIcons {
+  static const all = [
+    'pot', 'pasta', 'soup', 'bread', 'pizza', 'fish', //
+    'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar',
+  ];
+
+  static String fallback(String kind) => kind == RecipeKind.sweet ? 'cake' : 'pot';
+}
+
+/// Values of recipes.utensils: a fixed set (checked by the database).
+abstract final class Utensil {
+  static const all = [
+    'oven',
+    'stove',
+    'pot',
+    'pan',
+    'baking_tin',
+    'mixer',
+    'blender',
+    'whisk',
+    'rolling_pin',
+    'scale',
+  ];
+}
+
 /// A row of the `recipe_cards` view: recipe header + author + counts.
 class RecipeCard {
   final String id;
   final String authorId;
   final String authorUsername;
   final String authorDisplayName;
-  final String? authorAvatarPath;
+  final String authorAvatarKey;
+  final String authorAvatarColor;
   final String? parentRecipeId;
   final String? forkNote;
   final String title;
@@ -51,7 +84,12 @@ class RecipeCard {
   /// 'savoury' or 'sweet' (see [RecipeKind]).
   final String kind;
   final int servings;
-  final String? coverPhotoPath;
+
+  /// A key from [RecipeIcons.all], or null to use the kind's default.
+  final String? icon;
+
+  /// Keys from [Utensil.all], in the author's order.
+  final List<String> utensils;
   final bool isPublished;
   final DateTime? publishedAt;
   final int cookedCount;
@@ -63,14 +101,16 @@ class RecipeCard {
     required this.authorId,
     required this.authorUsername,
     required this.authorDisplayName,
-    this.authorAvatarPath,
+    this.authorAvatarKey = 'spoon',
+    this.authorAvatarColor = 'ink',
     this.parentRecipeId,
     this.forkNote,
     required this.title,
     this.description,
     required this.kind,
     required this.servings,
-    this.coverPhotoPath,
+    this.icon,
+    this.utensils = const [],
     required this.isPublished,
     this.publishedAt,
     required this.cookedCount,
@@ -83,20 +123,28 @@ class RecipeCard {
         authorId: m['author_id'] as String,
         authorUsername: m['author_username'] as String,
         authorDisplayName: m['author_display_name'] as String,
-        authorAvatarPath: m['author_avatar_path'] as String?,
+        authorAvatarKey: (m['author_avatar_key'] as String?) ?? 'spoon',
+        authorAvatarColor: (m['author_avatar_color'] as String?) ?? 'ink',
         parentRecipeId: m['parent_recipe_id'] as String?,
         forkNote: m['fork_note'] as String?,
         title: m['title'] as String,
         description: m['description'] as String?,
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
-        coverPhotoPath: m['cover_photo_path'] as String?,
+        icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
+        utensils: [
+          for (final u in (m['utensils'] as List?) ?? const [])
+            if (Utensil.all.contains(u)) u as String,
+        ],
         isPublished: m['status'] == 'published',
         publishedAt: _date(m['published_at']),
         cookedCount: _int(m['cooked_count']) ?? 0,
         commentCount: _int(m['comment_count']) ?? 0,
         forkCount: _int(m['fork_count']) ?? 0,
       );
+
+  /// The icon to draw: the chosen one, or the default for the kind.
+  String get iconKey => icon ?? RecipeIcons.fallback(kind);
 }
 
 /// One free-text ingredient line, e.g. "200 g farina" or "sale q.b.".
@@ -145,6 +193,8 @@ class Comment {
   final String id;
   final String authorId;
   final String authorDisplayName;
+  final String authorAvatarKey;
+  final String authorAvatarColor;
   final String body;
   final DateTime createdAt;
 
@@ -152,18 +202,24 @@ class Comment {
     required this.id,
     required this.authorId,
     required this.authorDisplayName,
+    this.authorAvatarKey = 'spoon',
+    this.authorAvatarColor = 'ink',
     required this.body,
     required this.createdAt,
   });
 
-  factory Comment.fromMap(Map<String, dynamic> m) => Comment(
-        id: m['id'] as String,
-        authorId: m['author_id'] as String,
-        authorDisplayName:
-            ((m['profiles'] as Map<String, dynamic>?)?['display_name'] as String?) ?? '?',
-        body: m['body'] as String,
-        createdAt: DateTime.parse(m['created_at'] as String),
-      );
+  factory Comment.fromMap(Map<String, dynamic> m) {
+    final author = m['profiles'] as Map<String, dynamic>?;
+    return Comment(
+      id: m['id'] as String,
+      authorId: m['author_id'] as String,
+      authorDisplayName: (author?['display_name'] as String?) ?? '?',
+      authorAvatarKey: (author?['avatar_key'] as String?) ?? 'spoon',
+      authorAvatarColor: (author?['avatar_color'] as String?) ?? 'ink',
+      body: m['body'] as String,
+      createdAt: DateTime.parse(m['created_at'] as String),
+    );
+  }
 }
 
 /// A row of the `search_people` RPC.
@@ -171,14 +227,16 @@ class PersonResult {
   final String id;
   final String username;
   final String displayName;
-  final String? avatarPath;
+  final String avatarKey;
+  final String avatarColor;
   final int recipeCount;
 
   const PersonResult({
     required this.id,
     required this.username,
     required this.displayName,
-    this.avatarPath,
+    this.avatarKey = 'spoon',
+    this.avatarColor = 'ink',
     required this.recipeCount,
   });
 
@@ -186,7 +244,8 @@ class PersonResult {
         id: m['id'] as String,
         username: m['username'] as String,
         displayName: m['display_name'] as String,
-        avatarPath: m['avatar_path'] as String?,
+        avatarKey: (m['avatar_key'] as String?) ?? 'spoon',
+        avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         recipeCount: _int(m['recipe_count']) ?? 0,
       );
 }

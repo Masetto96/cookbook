@@ -1,163 +1,311 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// The cookbook's colours: paper, a blue-ruled index card, fountain-pen ink.
-///
-/// Contrast (WCAG) of the text colours, on [page] / [card]:
-/// ink 11.4 / 11.8, graphite 12.9 / 13.4, pencil 5.1 / 5.3, error 7.1 / 7.4.
-/// [ruleBlue], [marginRed], [hairline] and [edge] are decoration, never text.
-abstract final class Paper {
-  static const page = Color(0xFFFBFAF6);
-  static const card = Color(0xFFFFFEFB);
-  static const ruleBlue = Color(0xFFC9D6E8);
-  static const marginRed = Color(0xFFD9A3A3);
+/// The raw swatches. Widgets never use these directly: they read the
+/// [Notebook] of the current theme, which picks the day or night version.
+abstract final class Palette {
+  static const eggshell = Color(0xFFF4F1DE);
+  static const indigo = Color(0xFF3D405B); // Twilight Indigo
+  static const peach = Color(0xFFE07A5F); // Burnt Peach
+  static const teal = Color(0xFF81B29A); // Muted Teal
+  static const apricot = Color(0xFFF2CC8F); // Apricot Cream
 
-  /// Blue-black fountain-pen ink: titles, links, primary buttons, focus.
-  static const ink = Color(0xFF24365E);
+  /// The table the notebook lies on.
+  static const table = Color(0xFFE8E2C6);
 
-  /// Body text.
-  static const graphite = Color(0xFF2E2E33);
-
-  /// Secondary text, hints, quiet icons.
-  static const pencil = Color(0xFF6B6B70);
-
-  /// Thin rules between list entries.
-  static const hairline = Color(0xFFE3DFD5);
-
-  /// The edge of the index card, menus and dialogs.
-  static const edge = Color(0xFFD3CDC1);
-
-  static const error = Color(0xFF9A2F2F);
-
-  /// Ruled lines of a field that has the keyboard focus.
-  static const ruleFocused = Color(0xFF8790A3);
+  // Night notebook.
+  static const nightPaper = Color(0xFF2B2D3E);
+  static const nightTable = Color(0xFF1D1E28);
+  static const nightInk = Color(0xFFECE6D2);
 }
 
-/// Text styles that are not part of Material's [TextTheme].
+/// Everything the notebook is drawn with, for one theme (day or night).
 ///
-/// Kalam (handwriting) is for recipe titles and the app name only;
-/// everything else is Literata.
-///
-/// Always build a different weight with [literata] (not `copyWith`): the
-/// google_fonts family name carries the weight, and `copyWith(fontWeight:)`
-/// would only fake-bold the regular file.
-abstract final class PaperType {
-  static TextStyle literata(TextStyle? base, {FontWeight? weight, FontStyle? style, Color? color}) =>
-      GoogleFonts.literata(textStyle: base, fontWeight: weight, fontStyle: style, color: color);
+/// Text colours and their WCAG contrast on [paper]:
+/// day: ink 8.9, pencil 5.3, error 6.1; night: ink 10.9, pencil 6.3, error 6.2.
+/// [margin], [rule] and the tab colours are decoration, never small text.
+@immutable
+class Notebook extends ThemeExtension<Notebook> {
+  const Notebook({
+    required this.brightness,
+    required this.table,
+    required this.paper,
+    required this.sheets,
+    required this.ink,
+    required this.pencil,
+    required this.error,
+    required this.rule,
+    required this.margin,
+    required this.shadow,
+    required this.highlight,
+    required this.tabs,
+    required this.onTabs,
+    required this.toggleTab,
+    required this.titleFamily,
+    required this.bodyFamily,
+  });
 
-  static TextStyle _kalam(double size, double height) => GoogleFonts.kalam(
+  final Brightness brightness;
+
+  /// Behind the notebook.
+  final Color table;
+
+  /// The page.
+  final Color paper;
+
+  /// The pages underneath, seen at the edges (lowest first).
+  final List<Color> sheets;
+
+  /// Titles, text, icons, focus outlines.
+  final Color ink;
+
+  /// Secondary text: authors, hints, counts.
+  final Color pencil;
+  final Color error;
+
+  /// The ruled lines.
+  final Color rule;
+
+  /// The margin line.
+  final Color margin;
+
+  /// The spine's shadow and the shadow of the page on the tabs.
+  final Color shadow;
+
+  /// A highlighter stroke: chosen utensils, selected text.
+  final Color highlight;
+
+  /// The index tabs, in order: recipes, search, favorites, new, me, about.
+  final List<Color> tabs;
+
+  /// The writing on each of [tabs].
+  final List<Color> onTabs;
+
+  /// The little tab with the day/night switch.
+  final Color toggleTab;
+
+  /// Font families (null in tests, without google_fonts).
+  final String? titleFamily;
+  final String? bodyFamily;
+
+  bool get isNight => brightness == Brightness.dark;
+
+  static const _dayTabs = [Palette.apricot, Palette.teal, Palette.peach, Palette.indigo, Palette.apricot, Palette.teal];
+  static const _dayOnTabs = [
+    Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
+    Palette.eggshell, Color(0xFF2B2D40), Color(0xFF2B2D40),
+  ];
+  static const _nightTabs = [
+    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), //
+    Color(0xFF4A4E6E), Color(0xFFC8A974), Color(0xFF6A9481),
+  ];
+  static const _nightOnTabs = [
+    Palette.nightTable, Palette.nightTable, Color(0xFF16171F), //
+    Palette.nightInk, Palette.nightTable, Palette.nightTable,
+  ];
+
+  static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(
+        brightness: Brightness.light,
+        table: Palette.table,
+        paper: Palette.eggshell,
+        sheets: const [Color(0xFFE3DCBE), Color(0xFFEBE5CB), Color(0xFFF0ECD5)],
+        ink: Palette.indigo,
+        pencil: const Color(0xFF5F6178),
+        error: const Color(0xFF9A3B26),
+        rule: Palette.teal.withValues(alpha: 0.55),
+        margin: Palette.peach,
+        shadow: Palette.indigo,
+        highlight: Palette.apricot,
+        tabs: _dayTabs,
+        onTabs: _dayOnTabs,
+        toggleTab: const Color(0xFFD8D0AF),
+        titleFamily: titleFamily,
+        bodyFamily: bodyFamily,
+      );
+
+  static Notebook night({String? titleFamily, String? bodyFamily}) => Notebook(
+        brightness: Brightness.dark,
+        table: Palette.nightTable,
+        paper: Palette.nightPaper,
+        sheets: const [Color(0xFF202130), Color(0xFF23242F), Color(0xFF272836)],
+        ink: Palette.nightInk,
+        pencil: const Color(0xFFB5B0A0),
+        error: const Color(0xFFF19A83),
+        rule: Palette.teal.withValues(alpha: 0.22),
+        margin: Palette.peach.withValues(alpha: 0.7),
+        shadow: const Color(0xFF000000),
+        highlight: const Color(0xFF7A6540),
+        tabs: _nightTabs,
+        onTabs: _nightOnTabs,
+        toggleTab: const Color(0xFF3A3C50),
+        titleFamily: titleFamily,
+        bodyFamily: bodyFamily,
+      );
+
+  /// The notebook of the current theme (the day one if the theme has none,
+  /// e.g. in a bare test app).
+  static Notebook of(BuildContext context) => Theme.of(context).extension<Notebook>() ?? day();
+
+  // ------------------------------------------------------------------ type
+
+  /// Distance between two ruled lines; every line of text is this tall.
+  static const double pitch = 28;
+
+  /// Handwriting at [size], each line [lines] rules tall.
+  TextStyle title(double size, {int lines = 2}) => _title(size, lines);
+
+  TextStyle _title(double size, int lines, {Color? color}) => TextStyle(
+        fontFamily: titleFamily,
+        fontFamilyFallback: bodyFamily == null ? null : [bodyFamily!],
         fontSize: size,
-        height: height,
-        color: Paper.ink,
-      ).copyWith(
-        // Kalam has no ⅓ ⅔ ⅛: let Literata draw them.
-        fontFamilyFallback: [GoogleFonts.literata().fontFamily!],
+        height: lines * pitch / size,
+        fontWeight: FontWeight.w400,
+        color: color ?? ink,
+        letterSpacing: 0,
       );
 
-  /// The app's name ("Cookbook" / "Ricettario").
-  static TextStyle get appName => _kalam(48, 1.15);
-
-  /// A recipe's title on its own page; smaller on phones.
-  static TextStyle recipeTitle({required bool compact}) => _kalam(compact ? 32 : 40, 1.2);
-
-  /// A recipe's title in a list.
-  static TextStyle get recipeTitleInList => _kalam(24, 1.25);
-
-  /// Text written on the ruled lines of the card (ingredients, and the
-  /// ingredients/method fields in the editor). Line height = rule spacing.
-  static TextStyle get ruled => GoogleFonts.literata(
-        fontSize: 17,
-        height: ruledPitch / 17,
-        color: Paper.graphite,
-      ).copyWith(leadingDistribution: TextLeadingDistribution.even);
-
-  /// Distance between two blue rules, in logical pixels.
-  static const double ruledPitch = 32;
-
-  /// A method step: generous line height for reading at the stove.
-  static TextStyle get step => GoogleFonts.literata(
-        fontSize: 17,
-        height: 1.65,
-        color: Paper.graphite,
+  TextStyle _body(double size, {FontWeight weight = FontWeight.w400, Color? color, FontStyle? style}) => TextStyle(
+        fontFamily: bodyFamily,
+        fontSize: size,
+        height: pitch / size,
+        fontWeight: weight,
+        fontStyle: style,
+        color: color ?? ink,
+        letterSpacing: 0,
+        leadingDistribution: TextLeadingDistribution.even,
       );
+
+  /// A page's title ("Recipes", "Search"): two lines of the page.
+  TextStyle get pageTitle => _title(26, 2);
+
+  /// A recipe's title on its own page.
+  TextStyle recipeTitle({required bool compact}) => _title(compact ? 24 : 28, 2);
+
+  /// A recipe's title in a list, on one line.
+  TextStyle get listTitle => _title(17, 1);
+
+  /// The writing on a wide index tab.
+  TextStyle get tabLabel => _title(14, 1).copyWith(height: 1.3);
+
+  /// Body text, on the lines.
+  TextStyle get body => _body(16);
+  TextStyle get bodyStrong => _body(16, weight: FontWeight.w700);
+  TextStyle get bodyItalic => _body(16, style: FontStyle.italic);
+
+  /// Secondary text, on the lines.
+  TextStyle get small => _body(14, color: pencil);
+
+  /// "Ingredients", "Method": a heading written in the page's ink.
+  TextStyle get heading => _body(17, weight: FontWeight.w800);
+
+  @override
+  Notebook copyWith() => this;
+
+  @override
+  Notebook lerp(Notebook? other, double t) => (other == null || t < 0.5) ? this : other;
 }
+
+/// Shorthand: `context.notebook.ink`.
+extension NotebookOf on BuildContext {
+  Notebook get notebook => Notebook.of(this);
+}
+
+/// Whether to load the fonts from Google Fonts. Tests switch it off.
+bool useGoogleFonts = true;
 
 const _radius = BorderRadius.all(Radius.circular(4));
 const _shape = RoundedRectangleBorder(borderRadius: _radius);
 
-ThemeData buildPaperTheme() {
-  const scheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: Paper.ink,
-    onPrimary: Paper.card,
-    primaryContainer: Paper.page,
-    onPrimaryContainer: Paper.ink,
-    secondary: Paper.ink,
-    onSecondary: Paper.card,
-    secondaryContainer: Paper.page,
-    onSecondaryContainer: Paper.ink,
-    tertiary: Paper.ink,
-    onTertiary: Paper.card,
-    error: Paper.error,
-    onError: Paper.card,
-    errorContainer: Paper.page,
-    onErrorContainer: Paper.error,
-    surface: Paper.page,
-    onSurface: Paper.graphite,
-    onSurfaceVariant: Paper.pencil,
-    surfaceDim: Paper.page,
-    surfaceBright: Paper.card,
-    surfaceContainerLowest: Paper.card,
-    surfaceContainerLow: Paper.card,
-    surfaceContainer: Paper.card,
-    surfaceContainerHigh: Paper.card,
-    surfaceContainerHighest: Paper.page,
-    outline: Paper.pencil,
-    outlineVariant: Paper.hairline,
+/// The app's theme: day ([Brightness.light]) or night notebook.
+ThemeData buildNotebookTheme(Brightness brightness) {
+  final title = useGoogleFonts ? GoogleFonts.getFont('Playwrite IT Moderna').fontFamily : null;
+  final body = useGoogleFonts ? GoogleFonts.nunito().fontFamily : null;
+  // Load the weights the app uses.
+  if (useGoogleFonts) {
+    for (final w in [FontWeight.w400, FontWeight.w700, FontWeight.w800]) {
+      GoogleFonts.nunito(fontWeight: w);
+    }
+    GoogleFonts.nunito(fontStyle: FontStyle.italic);
+  }
+  final n = brightness == Brightness.dark
+      ? Notebook.night(titleFamily: title, bodyFamily: body)
+      : Notebook.day(titleFamily: title, bodyFamily: body);
+  final night = n.isNight;
+  final onInk = n.paper;
+
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: n.ink,
+    onPrimary: onInk,
+    primaryContainer: n.paper,
+    onPrimaryContainer: n.ink,
+    secondary: n.ink,
+    onSecondary: onInk,
+    secondaryContainer: n.highlight,
+    onSecondaryContainer: n.ink,
+    tertiary: n.ink,
+    onTertiary: onInk,
+    error: n.error,
+    onError: n.paper,
+    errorContainer: n.paper,
+    onErrorContainer: n.error,
+    surface: n.paper,
+    onSurface: n.ink,
+    onSurfaceVariant: n.pencil,
+    surfaceDim: n.paper,
+    surfaceBright: n.paper,
+    surfaceContainerLowest: n.paper,
+    surfaceContainerLow: n.paper,
+    surfaceContainer: n.paper,
+    surfaceContainerHigh: n.paper,
+    surfaceContainerHighest: n.paper,
+    outline: n.pencil,
+    outlineVariant: n.rule,
     shadow: Colors.transparent,
-    scrim: Color(0x662E2E33),
-    inverseSurface: Paper.graphite,
-    onInverseSurface: Paper.card,
-    inversePrimary: Paper.ruleBlue,
+    scrim: n.shadow.withValues(alpha: 0.4),
+    inverseSurface: n.ink,
+    onInverseSurface: n.paper,
+    inversePrimary: n.highlight,
     surfaceTint: Colors.transparent,
   );
 
-  TextStyle s(double size, double height,
-          {FontWeight weight = FontWeight.w400, Color color = Paper.graphite}) =>
-      TextStyle(fontSize: size, height: height, fontWeight: weight, color: color, letterSpacing: 0);
+  TextStyle s(double size, {FontWeight weight = FontWeight.w400, Color? color}) => TextStyle(
+        fontFamily: body,
+        fontSize: size,
+        height: Notebook.pitch / size,
+        fontWeight: weight,
+        color: color ?? n.ink,
+        letterSpacing: 0,
+        leadingDistribution: TextLeadingDistribution.even,
+      );
 
-  final text = GoogleFonts.literataTextTheme(TextTheme(
-    displayLarge: s(48, 1.15),
-    displayMedium: s(40, 1.15),
-    displaySmall: s(32, 1.2),
-    headlineLarge: s(32, 1.25),
-    headlineMedium: s(28, 1.25),
-    headlineSmall: s(24, 1.3),
-    titleLarge: s(24, 1.3, weight: FontWeight.w600),
-    titleMedium: s(21, 1.3, weight: FontWeight.w600),
-    titleSmall: s(17, 1.35, weight: FontWeight.w600),
-    bodyLarge: s(17, 1.55),
-    bodyMedium: s(16, 1.5),
-    bodySmall: s(15, 1.45, color: Paper.pencil),
-    labelLarge: s(16, 1.25, weight: FontWeight.w500),
-    labelMedium: s(14, 1.25, weight: FontWeight.w500),
-    labelSmall: s(13, 1.25, weight: FontWeight.w500),
-  ));
-
-  final buttonText = text.labelLarge!;
-  final underlinedButtonText = buttonText.copyWith(
-    decoration: TextDecoration.underline,
-    decorationThickness: 2,
+  final text = TextTheme(
+    displayLarge: n.pageTitle,
+    displayMedium: n.pageTitle,
+    displaySmall: n.pageTitle,
+    headlineLarge: n.pageTitle,
+    headlineMedium: n.pageTitle,
+    headlineSmall: s(22, weight: FontWeight.w700),
+    titleLarge: s(20, weight: FontWeight.w800),
+    titleMedium: n.heading,
+    titleSmall: s(16, weight: FontWeight.w800),
+    bodyLarge: s(16),
+    bodyMedium: s(16),
+    bodySmall: s(14, color: n.pencil),
+    labelLarge: s(16, weight: FontWeight.w700).copyWith(height: 1.25),
+    labelMedium: s(14, weight: FontWeight.w700).copyWith(height: 1.25),
+    labelSmall: s(13, weight: FontWeight.w700).copyWith(height: 1.25),
   );
 
-  // Keyboard focus must be easy to see: buttons get an ink outline (or, for
-  // ink-filled buttons, an underlined label), on top of a light overlay.
-  WidgetStateProperty<BorderSide?> focusSide({BorderSide? normal}) =>
-      WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.focused)) return const BorderSide(color: Paper.ink, width: 2);
-        if (normal != null && states.contains(WidgetState.disabled)) {
-          return normal.copyWith(color: Paper.hairline);
-        }
+  final buttonText = text.labelLarge!;
+  final underlinedButtonText = buttonText.copyWith(decoration: TextDecoration.underline, decorationThickness: 2);
+
+  // Keyboard focus must be easy to see: an ink outline (or, for ink-filled
+  // buttons, an underlined label), on top of a light overlay.
+  WidgetStateProperty<BorderSide?> focusSide({BorderSide? normal}) => WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) return BorderSide(color: n.ink, width: 2);
+        if (normal != null && states.contains(WidgetState.disabled)) return normal.copyWith(color: n.rule);
         return normal;
       });
 
@@ -168,75 +316,59 @@ ThemeData buildPaperTheme() {
         return null;
       });
 
-  const underline = UnderlineInputBorder(
-    borderRadius: BorderRadius.zero,
-    borderSide: BorderSide(color: Paper.pencil),
-  );
+  final underline = UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: n.pencil));
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     colorScheme: scheme,
     textTheme: text,
-    scaffoldBackgroundColor: Paper.page,
-    canvasColor: Paper.page,
-    dividerColor: Paper.hairline,
+    extensions: [n],
+    fontFamily: body,
+    scaffoldBackgroundColor: n.table,
+    canvasColor: n.paper,
+    dividerColor: n.rule,
     splashFactory: NoSplash.splashFactory,
-    highlightColor: Paper.ink.withValues(alpha: 0.06),
-    hoverColor: Paper.ink.withValues(alpha: 0.04),
-    focusColor: Paper.ink.withValues(alpha: 0.10),
+    highlightColor: n.ink.withValues(alpha: 0.06),
+    hoverColor: n.ink.withValues(alpha: 0.05),
+    focusColor: n.ink.withValues(alpha: 0.10),
     materialTapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
-    iconTheme: const IconThemeData(color: Paper.graphite, size: 22),
-    appBarTheme: AppBarTheme(
-      backgroundColor: Paper.page,
-      foregroundColor: Paper.graphite,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      centerTitle: false,
-      titleSpacing: 16,
-      titleTextStyle: PaperType.literata(text.headlineSmall, weight: FontWeight.w500),
-      shape: const Border(bottom: BorderSide(color: Paper.hairline)),
-    ),
+    iconTheme: IconThemeData(color: n.ink, size: 22),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Paper.hairline : Paper.ink,
+          (s) => s.contains(WidgetState.disabled) ? n.ink.withValues(alpha: 0.10) : n.ink,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Paper.pencil : Paper.card,
+          (s) => s.contains(WidgetState.disabled) ? n.pencil : onInk,
         ),
-        overlayColor: overlay(Paper.card),
+        overlayColor: overlay(onInk),
         textStyle: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.focused) ? underlinedButtonText : buttonText,
         ),
         elevation: const WidgetStatePropertyAll(0),
         shape: const WidgetStatePropertyAll(_shape),
-        minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 22)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Paper.pencil : Paper.ink,
-        ),
-        overlayColor: overlay(Paper.ink),
-        side: focusSide(normal: const BorderSide(color: Paper.ink)),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? n.pencil : n.ink),
+        overlayColor: overlay(n.ink),
+        side: focusSide(normal: BorderSide(color: n.ink, width: 1.5)),
         textStyle: WidgetStatePropertyAll(buttonText),
         elevation: const WidgetStatePropertyAll(0),
         shape: const WidgetStatePropertyAll(_shape),
-        minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20)),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Paper.pencil : Paper.ink,
-        ),
-        overlayColor: overlay(Paper.ink),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? n.pencil : n.ink),
+        overlayColor: overlay(n.ink),
         side: focusSide(),
         textStyle: WidgetStatePropertyAll(buttonText),
         shape: const WidgetStatePropertyAll(_shape),
@@ -246,162 +378,119 @@ ThemeData buildPaperTheme() {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Paper.hairline : Paper.graphite,
-        ),
-        overlayColor: overlay(Paper.ink),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? n.rule : n.ink),
+        overlayColor: overlay(n.ink),
         side: focusSide(),
         shape: const WidgetStatePropertyAll(_shape),
         minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
       ),
     ),
-    floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: Paper.ink,
-      foregroundColor: Paper.card,
-      elevation: 0,
-      focusElevation: 0,
-      hoverElevation: 0,
-      highlightElevation: 0,
-      disabledElevation: 0,
-      shape: _shape,
-      focusColor: Paper.card.withValues(alpha: 0.18),
-      hoverColor: Paper.card.withValues(alpha: 0.08),
-      splashColor: Colors.transparent,
-      extendedTextStyle: PaperType.literata(buttonText, weight: FontWeight.w600),
-      extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-      extendedIconLabelSpacing: 8,
-    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
-      isDense: false,
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      contentPadding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-      labelStyle: text.bodyLarge!.copyWith(color: Paper.pencil),
-      floatingLabelStyle: WidgetStateTextStyle.resolveWith((s) => text.bodyLarge!.copyWith(
-            color: s.contains(WidgetState.error)
-                ? Paper.error
-                : s.contains(WidgetState.focused)
-                    ? Paper.ink
-                    : Paper.pencil,
-          )),
-      hintStyle: text.bodyLarge!.copyWith(color: Paper.pencil),
+      isDense: true,
+      floatingLabelBehavior: FloatingLabelBehavior.never,
+      contentPadding: EdgeInsets.zero,
+      labelStyle: text.bodyLarge!.copyWith(color: n.pencil),
+      hintStyle: text.bodyLarge!.copyWith(color: n.pencil),
       helperStyle: text.bodySmall,
       helperMaxLines: 3,
-      errorStyle: text.bodySmall!.copyWith(color: Paper.error),
+      errorStyle: text.bodySmall!.copyWith(color: n.error),
       errorMaxLines: 3,
-      prefixIconColor: Paper.pencil,
-      suffixIconColor: Paper.pencil,
+      prefixIconColor: n.pencil,
+      suffixIconColor: n.pencil,
       border: underline,
       enabledBorder: underline,
-      disabledBorder: underline.copyWith(borderSide: const BorderSide(color: Paper.hairline)),
-      focusedBorder: underline.copyWith(borderSide: const BorderSide(color: Paper.ink, width: 2)),
-      errorBorder: underline.copyWith(borderSide: const BorderSide(color: Paper.error)),
-      focusedErrorBorder: underline.copyWith(borderSide: const BorderSide(color: Paper.error, width: 2)),
+      disabledBorder: underline.copyWith(borderSide: BorderSide(color: n.rule)),
+      focusedBorder: underline.copyWith(borderSide: BorderSide(color: n.ink, width: 2)),
+      errorBorder: underline.copyWith(borderSide: BorderSide(color: n.error)),
+      focusedErrorBorder: underline.copyWith(borderSide: BorderSide(color: n.error, width: 2)),
     ),
-    textSelectionTheme: const TextSelectionThemeData(
-      cursorColor: Paper.ink,
-      selectionColor: Paper.ruleBlue,
-      selectionHandleColor: Paper.ink,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: n.ink,
+      selectionColor: n.highlight.withValues(alpha: night ? 0.8 : 0.7),
+      selectionHandleColor: n.ink,
     ),
-    dividerTheme: const DividerThemeData(color: Paper.hairline, thickness: 1, space: 1),
-    listTileTheme: ListTileThemeData(
-      iconColor: Paper.pencil,
-      textColor: Paper.graphite,
-      titleTextStyle: text.bodyLarge,
-      subtitleTextStyle: text.bodySmall,
-      minTileHeight: 56,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Paper.page,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      elevation: 0,
-      height: 64,
-      indicatorColor: Colors.transparent,
-      overlayColor: overlay(Paper.ink),
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected)
-          ? PaperType.literata(text.labelMedium, weight: FontWeight.w700, color: Paper.ink)
-          : text.labelMedium!.copyWith(color: Paper.pencil)),
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-            size: 22,
-            color: s.contains(WidgetState.selected) ? Paper.ink : Paper.pencil,
-          )),
-    ),
+    dividerTheme: DividerThemeData(color: n.rule, thickness: 1, space: 1),
     dialogTheme: DialogThemeData(
-      backgroundColor: Paper.card,
+      backgroundColor: n.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: const RoundedRectangleBorder(borderRadius: _radius, side: BorderSide(color: Paper.edge)),
+      shape: RoundedRectangleBorder(borderRadius: _radius, side: BorderSide(color: n.pencil)),
       titleTextStyle: text.titleLarge,
       contentTextStyle: text.bodyLarge,
-      barrierColor: const Color(0x662E2E33),
-    ),
-    popupMenuTheme: PopupMenuThemeData(
-      color: Paper.card,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: const RoundedRectangleBorder(borderRadius: _radius, side: BorderSide(color: Paper.edge)),
-      textStyle: text.bodyLarge,
-      labelTextStyle: WidgetStatePropertyAll(text.bodyLarge),
-      iconColor: Paper.graphite,
-    ),
-    menuTheme: const MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(Paper.card),
-        elevation: WidgetStatePropertyAll(0),
-        side: WidgetStatePropertyAll(BorderSide(color: Paper.edge)),
-        shape: WidgetStatePropertyAll(_shape),
-      ),
+      barrierColor: n.shadow.withValues(alpha: 0.35),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: Paper.graphite,
-      contentTextStyle: text.bodyMedium!.copyWith(color: Paper.card),
-      actionTextColor: Paper.ruleBlue,
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: n.ink,
+      contentTextStyle: text.bodyMedium!.copyWith(color: n.paper, height: 1.4),
+      actionTextColor: n.highlight,
       elevation: 0,
-      shape: const RoundedRectangleBorder(),
+      width: 520,
+      shape: const RoundedRectangleBorder(borderRadius: _radius),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: const BoxDecoration(color: Paper.graphite, borderRadius: _radius),
-      textStyle: text.bodySmall!.copyWith(color: Paper.card),
+      decoration: BoxDecoration(color: n.ink, borderRadius: _radius),
+      textStyle: text.bodySmall!.copyWith(color: n.paper, height: 1.3),
       waitDuration: const Duration(milliseconds: 400),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: Paper.ink,
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: n.ink,
+      linearTrackColor: n.rule,
       circularTrackColor: Colors.transparent,
-      refreshBackgroundColor: Paper.card,
+      refreshBackgroundColor: n.paper,
       strokeWidth: 2,
     ),
     radioTheme: RadioThemeData(
-      fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Paper.ink : Paper.pencil,
-      ),
-      overlayColor: overlay(Paper.ink),
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? n.ink : n.pencil),
+      overlayColor: overlay(n.ink),
     ),
-    checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Paper.ink : Colors.transparent,
-      ),
-      checkColor: const WidgetStatePropertyAll(Paper.card),
-      side: const BorderSide(color: Paper.pencil, width: 1.5),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(2))),
-    ),
-    cardTheme: const CardThemeData(
-      color: Paper.card,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: n.paper,
       surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(2)),
-        side: BorderSide(color: Paper.edge),
-      ),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Paper.card,
-      surfaceTintColor: Colors.transparent,
+      dragHandleColor: n.pencil,
       elevation: 0,
       modalElevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(6))),
     ),
   );
 }
+
+// ---------------------------------------------------------- day and night
+
+/// Day or night notebook. Follows the device until the person taps the
+/// sun/moon switch; that choice is remembered on this device.
+class ThemeModeController extends ValueNotifier<ThemeMode> {
+  ThemeModeController() : super(ThemeMode.system);
+
+  static const prefsKey = 'notebook_theme';
+
+  /// Reads the remembered choice, if any.
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      value = switch (prefs.getString(prefsKey)) {
+        'dark' => ThemeMode.dark,
+        'light' => ThemeMode.light,
+        _ => ThemeMode.system,
+      };
+    } catch (e) {
+      debugPrint('Could not read the theme choice: $e');
+    }
+  }
+
+  /// Switches to [brightness] and remembers it.
+  Future<void> choose(Brightness brightness) async {
+    final dark = brightness == Brightness.dark;
+    value = dark ? ThemeMode.dark : ThemeMode.light;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefsKey, dark ? 'dark' : 'light');
+    } catch (e) {
+      debugPrint('Could not remember the theme choice: $e');
+    }
+  }
+}
+
+/// The app-wide day/night choice.
+final themeMode = ThemeModeController();

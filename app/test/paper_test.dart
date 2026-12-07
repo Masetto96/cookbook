@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 // The ruled text style without google_fonts (no network in tests).
 const _style = TextStyle(
-  fontSize: 17,
-  height: 32 / 17,
+  fontSize: 16,
+  height: 28 / 16,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
@@ -34,7 +34,7 @@ void main() {
     )));
 
     final pitch = Ruling.pitch(_style);
-    expect(pitch, closeTo(32, 0.001));
+    expect(pitch, closeTo(28, 0.001));
 
     // The text starts at the top of the field's container (textTop == 0)...
     final fieldTop = tester.getTopLeft(find.byType(InputDecorator)).dy;
@@ -67,17 +67,35 @@ void main() {
     }
   });
 
-  testWidgets('ruled text wraps onto the next rule', (tester) async {
-    await tester.pumpWidget(_app(SizedBox(
-      width: 120,
-      child: RuledLines(
-        style: _style,
-        child: RuledText('200 g di farina 00 setacciata con il lievito', style: _style),
+  testWidgets('OnRules puts the first baseline on a rule and keeps whole lines', (tester) async {
+    const big = TextStyle(fontSize: 30, height: 56 / 30);
+    await tester.pumpWidget(_app(const SizedBox(
+      width: 160,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OnRules(child: Text('Title', style: big, strutStyle: StrutStyle(fontSize: 30, height: 56 / 30, forceStrutHeight: true))),
+          OnRules(child: Text('200 g di farina 00 setacciata con il lievito', style: _style)),
+          OnRules(child: SizedBox(height: 44)), // a button: centred in two lines
+        ],
       ),
     )));
-    final height = tester.getSize(find.byType(RuledText)).height;
-    final pitch = Ruling.pitch(_style);
-    expect(height / pitch, closeTo((height / pitch).roundToDouble(), 0.001));
-    expect(height / pitch, greaterThan(1));
+    const pitch = Rules.pitch;
+    final boxes = tester.renderObjectList<RenderOnRules>(find.byType(OnRules)).toList();
+    for (final box in boxes) {
+      expect(box.size.height % pitch, closeTo(0, 0.001), reason: 'a whole number of lines');
+    }
+    expect(boxes[2].size.height, 2 * pitch);
+    // Where each text's first baseline ends up, from the top of the column.
+    final firstBaselines = [
+      boxes[0].localToGlobal(Offset.zero).dy + (boxes[0].child!.parentData! as BoxParentData).offset.dy +
+          Ruling.baseline(big.copyWith(leadingDistribution: TextLeadingDistribution.even)),
+      boxes[1].localToGlobal(Offset.zero).dy + (boxes[1].child!.parentData! as BoxParentData).offset.dy +
+          Ruling.baseline(_style),
+    ];
+    final top = boxes[0].localToGlobal(Offset.zero).dy;
+    for (final y in firstBaselines) {
+      expect((y - top - Rules.baseline) % pitch, closeTo(0, 1.5), reason: 'stands on a rule');
+    }
   });
 }

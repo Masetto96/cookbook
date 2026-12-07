@@ -72,14 +72,9 @@ flutter run -d chrome --dart-define-from-file=env.json
 
 Change `--org com.example` to your own reverse domain before publishing anywhere.
 
-For iOS, add photo access text to `ios/Runner/Info.plist` (required by image_picker):
-
-```xml
-<key>NSPhotoLibraryUsageDescription</key>
-<string>To add photos to your recipes.</string>
-<key>NSCameraUsageDescription</key>
-<string>To take photos of your dishes.</string>
-```
+For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist`
+and Android needs `RECORD_AUDIO` (both already set). Recipes have no photos: each one
+shows a drawn icon the author picks.
 
 The anon key in `env.json` is meant to be public; it only grants what the RLS policies
 allow. Never put the `service_role` key in the app.
