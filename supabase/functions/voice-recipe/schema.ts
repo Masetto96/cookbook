@@ -53,7 +53,7 @@ export const draftSchema = {
     ingredients: {
       type: "array",
       items: { type: "string" },
-      description: 'One ingredient per item, e.g. "200 g farina".',
+      description: "One ingredient per item: quantity, unit, ingredient.",
     },
     steps: {
       type: "array",
