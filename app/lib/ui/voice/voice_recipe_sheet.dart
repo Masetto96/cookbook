@@ -9,10 +9,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/recipe_draft.dart';
 import '../../l10n/app_localizations.dart';
+import '../language_names.dart';
+import '../widgets/paper.dart';
 import 'recording_store.dart';
 
 /// Longest recording; it stops by itself here.
-const maxVoiceRecording = Duration(minutes: 2);
+const maxVoiceRecording = Duration(minutes: 3);
+
+/// Languages a recipe can be dictated in (the voice function knows these).
+const voiceLanguages = ['it', 'en', 'es', 'fr'];
+
+/// The recipe language to start on: the app's, or Italian if the voice
+/// function doesn't know it.
+String voiceLanguageFor(Locale locale) =>
+    voiceLanguages.contains(locale.languageCode) ? locale.languageCode : 'it';
 
 /// Records a spoken recipe and returns it as a draft for the editor, or null
 /// when the user cancels. The audio stays in memory (on mobile a temporary
@@ -62,6 +72,9 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
   _Phase _phase = _Phase.ready;
   _Problem? _problem;
 
+  /// The language the recipe is spoken and written in; starts on the app's.
+  String? _language;
+
   /// The take in progress: a temporary file path (mobile) or '' (web).
   String? _takePath;
 
@@ -73,6 +86,12 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
   /// Lets Cancel abort an upload; [_attempt] ignores stale answers.
   Completer<void>? _abort;
   int _attempt = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _language ??= voiceLanguageFor(Localizations.localeOf(context));
+  }
 
   @override
   void dispose() {
@@ -117,7 +136,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     );
     if (kIsWeb) {
       // WAV works in every browser and every speech-to-text provider (webm is
-      // not documented by DeepInfra). 2 minutes at 16 kHz mono is about 4 MB.
+      // not documented by DeepInfra). 3 minutes at 16 kHz mono is about 6 MB.
       if (await _recorder.isEncoderSupported(AudioEncoder.wav)) {
         return (speech.copyWith(encoder: AudioEncoder.wav, sampleRate: 16000), 'wav', 'audio/wav');
       }
@@ -210,7 +229,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     try {
       final response = await Supabase.instance.client.functions.invoke(
         'voice-recipe',
-        body: {'duration_ms': '${_clock.elapsedMilliseconds}'},
+        body: {'duration_ms': '${_clock.elapsedMilliseconds}', 'language': _language!},
         files: [
           http.MultipartFile.fromBytes(
             'audio',
@@ -279,15 +298,34 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    // The language can change before recording and after a failure (so "Try
+    // again" resends the same audio in another language), not in between.
+    final canPickLanguage = _phase == _Phase.ready || _phase == _Phase.failed;
+    final language = [
+      SectionHeading(l.voiceLanguage),
+      if (canPickLanguage)
+        WordChoice<String>(
+          options: [for (final code in voiceLanguages) (code, languageName(code))],
+          selected: _language,
+          onSelected: (code) => setState(() => _language = code),
+        )
+      else
+        Text(languageName(_language!), style: theme.textTheme.bodyLarge),
+      const SizedBox(height: 16),
+    ];
+
     final body = switch (_phase) {
       _Phase.ready => [
           Text(l.voiceIntro, style: theme.textTheme.bodyLarge),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          ...language,
+          const SizedBox(height: 8),
           _BigButton(icon: Icons.mic, label: l.voiceStart, color: scheme.primary, onPressed: _start),
           const SizedBox(height: 8),
           Center(child: Text(l.voiceLimit, style: theme.textTheme.bodySmall)),
         ],
       _Phase.recording => [
+          ...language,
           _BigButton(icon: Icons.stop, label: l.voiceStop, color: scheme.error, onPressed: _stop),
           const SizedBox(height: 16),
           Semantics(
@@ -308,6 +346,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
           Center(child: Text(l.voiceLimit, style: theme.textTheme.bodySmall)),
         ],
       _Phase.sending => [
+          ...language,
           const SizedBox(height: 8),
           const Center(child: CircularProgressIndicator()),
           const SizedBox(height: 16),
@@ -317,6 +356,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
           ),
         ],
       _Phase.failed => [
+          ...language,
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
