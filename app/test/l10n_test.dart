@@ -37,4 +37,12 @@ void main() {
       expect(l.voiceErrTooLong, contains('3'), reason: code);
     }
   });
+
+  test('the French privacy notes say the voice is not kept, not "not recorded"', () {
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    for (final note in [fr.editorVoiceNote, fr.voicePrivacy]) {
+      expect(note, isNot(contains("n'est pas enregistrée")));
+      expect(note, contains('conservée'));
+    }
+  });
 }
