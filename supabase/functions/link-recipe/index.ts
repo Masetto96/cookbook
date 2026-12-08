@@ -4,13 +4,16 @@
 //   JSON { url }              read the page (blog, recipe site, Instagram post)
 //   JSON { text, url? }       pasted text, e.g. an Instagram caption
 //   multipart image ×1–3, url?  screenshots, read by a vision model
-// -> { title, kind, servings, description: "", ingredients, steps, utensils,
-//      source_url }. The method is always rewritten (see prompt.ts) and the
-// link, when given, is returned as the source to credit.
+//   multipart pdf             a recipe someone typed (e.g. Word saved as PDF)
+// -> { title, kind, servings, description, ingredients, steps, utensils,
+//      source_url }. From the web the method is always rewritten (see
+// prompt.ts), description is "" and the link, when given, is returned as the
+// source to credit. From a PDF the writer's words are kept (FAMILY_PROMPT)
+// and there is no source.
 //
 // Provider: as voice-recipe (../_shared/provider.ts).
 //
-// Privacy: pages, text and screenshots live only in this request's memory.
+// Privacy: pages, text, screenshots and PDFs live only in this request's memory.
 // Nothing is written to storage, the database or the logs (only error codes).
 
 import type { ModelOutput } from "../_shared/draft.ts";
@@ -18,7 +21,8 @@ import { pickProvider, type Provider } from "../_shared/provider.ts";
 import { CORS, Fail, json, requireUser, structureDraft, type UserContent } from "../_shared/server.ts";
 import { type Input, readInput } from "./input.ts";
 import { readLink } from "./link.ts";
-import { SYSTEM_PROMPT } from "./prompt.ts";
+import { pdfText } from "./pdf.ts";
+import { FAMILY_PROMPT, SYSTEM_PROMPT } from "./prompt.ts";
 
 const MAX_SOURCE_URL = 2000;
 
@@ -32,6 +36,10 @@ function base64(bytes: Uint8Array): string {
 
 /** The draft, and the page to credit (where a link really led), if any. */
 async function draftFrom(input: Input, p: Provider): Promise<[ModelOutput, URL | null]> {
+  if (input.kind === "pdf") {
+    const text = await pdfText(input.pdf!);
+    return [await structureDraft(p, p.chatModel, FAMILY_PROMPT, `Document:\n"""\n${text}\n"""`), null];
+  }
   if (input.kind === "images") {
     const content: UserContent = [
       { type: "text", text: "Screenshots of a recipe:" },
@@ -66,7 +74,8 @@ Deno.serve(async (req) => {
     const source = sourceUrl?.href ?? "";
     return json(200, {
       ...draft,
-      description: "",
+      // We don't paraphrase a blogger's intro; a family writer's is theirs.
+      description: input.kind === "pdf" ? draft.description : "",
       source_url: source.length <= MAX_SOURCE_URL ? source : "",
     });
   } catch (e) {
