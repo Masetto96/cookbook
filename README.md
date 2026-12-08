@@ -120,6 +120,7 @@ so `develop` can be tried without touching production data.
 scripts/local.sh              # pull, start Docker + Supabase, rebuild the DB, run the app
 scripts/local.sh --keep-data  # same, without wiping the local data
 scripts/local.sh --no-pull    # same, without git pull
+scripts/local.sh --debug      # debug mode with hot reload, for editing code (much slower)
 ```
 
 By hand, that is:

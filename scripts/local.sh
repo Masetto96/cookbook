@@ -4,6 +4,7 @@
 #   scripts/local.sh              pull, rebuild the local database, run the app in Chrome
 #   scripts/local.sh --keep-data  skip the database reset (keeps what you made locally)
 #   scripts/local.sh --no-pull    skip git pull
+#   scripts/local.sh --debug      debug mode: hot reload, but much slower in the browser
 #
 # Log in as anna@example.com or marco@example.com, password "cookbook".
 # Production is never touched: the app uses app/env.local.json.
@@ -13,10 +14,12 @@ cd "$(dirname "$0")/.."
 
 pull=1
 reset=1
+mode=--release
 for arg in "$@"; do
   case "$arg" in
     --no-pull) pull=0 ;;
     --keep-data) reset=0 ;;
+    --debug) mode=--debug ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
@@ -67,8 +70,8 @@ if [ -z "${CHROME_EXECUTABLE:-}" ] && [ ! -d "/Applications/Google Chrome.app" ]
 fi
 
 if [ -n "${CHROME_EXECUTABLE:-}" ] || [ -d "/Applications/Google Chrome.app" ]; then
-  exec flutter run -d chrome --web-port 8080 --dart-define-from-file=env.local.json
+  exec flutter run "$mode" -d chrome --web-port 8080 --dart-define-from-file=env.local.json
 else
   echo "  No Chromium browser found: open http://localhost:8080 in any browser"
-  exec flutter run -d web-server --web-port 8080 --dart-define-from-file=env.local.json
+  exec flutter run "$mode" -d web-server --web-port 8080 --dart-define-from-file=env.local.json
 fi
