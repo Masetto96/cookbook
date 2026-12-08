@@ -37,7 +37,6 @@ class FakeRepository extends Repository {
     String? icon,
     int servings = 4,
     List<String> utensils = const [],
-    bool published = true,
     String? description,
     String? parent,
     String? forkNote,
@@ -56,7 +55,6 @@ class FakeRepository extends Repository {
       servings: servings,
       icon: icon,
       utensils: utensils,
-      isPublished: published,
       description: description,
       parentRecipeId: parent,
       forkNote: forkNote,
@@ -89,7 +87,7 @@ class FakeRepository extends Repository {
     _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
     _card('r12', 'Torta di mele', 'u1', _d, servings: 8, utensils: ['oven', 'baking_tin', 'whisk']),
     _card('r13', 'Tiramisù classico', 'u4', _d, icon: 'cake', servings: 6),
-    _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', published: false, servings: 2),
+    _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', servings: 2),
   ];
 
   static const _ingredients = {
@@ -140,7 +138,7 @@ class FakeRepository extends Repository {
     final q = query?.trim().toLowerCase() ?? '';
     return [
       for (final c in cards)
-        if (c.isPublished && (kind == null || c.kind == kind) && (q.isEmpty || c.title.toLowerCase().contains(q))) c
+        if ((kind == null || c.kind == kind) && (q.isEmpty || c.title.toLowerCase().contains(q))) c
     ];
   }
 
@@ -156,25 +154,28 @@ class FakeRepository extends Repository {
             displayName: p.displayName,
             avatarKey: p.avatarKey,
             avatarColor: p.avatarColor,
-            recipeCount: cards.where((c) => c.authorId == p.id && c.isPublished).length,
+            recipeCount: cards.where((c) => c.authorId == p.id).length,
           ),
     ];
   }
 
   @override
   Future<List<RecipeCard>> recipesBy(String authorId) async =>
-      [for (final c in cards) if (c.authorId == authorId && (c.isPublished || authorId == myId)) c];
+      [for (final c in cards) if (c.authorId == authorId) c];
 
   @override
   Future<RecipeDetail> recipe(String id) async {
     final card = _find(id);
-    final source = _copiedFrom[id] ?? id;
+    final content = _savedContent[id];
     return RecipeDetail(
       card: card,
-      ingredients: [for (final l in _ingredients[source] ?? _ingredients['r2']!) Ingredient(l)],
-      steps: [for (final s in _steps[source] ?? _steps['r2']!) RecipeStep(s)],
+      ingredients: content?.ingredients ?? [for (final l in _ingredients[id] ?? _ingredients['r2']!) Ingredient(l)],
+      steps: content?.steps ?? [for (final s in _steps[id] ?? _steps['r2']!) RecipeStep(s)],
       parent: card.parentRecipeId == null ? null : _find(card.parentRecipeId!),
-      forks: [for (final c in cards) if (c.parentRecipeId == id) c],
+      forks: [
+        for (final c in cards)
+          if (c.parentRecipeId == id) c
+      ],
       isFavorite: favorites.contains(id),
     );
   }
@@ -211,37 +212,32 @@ class FakeRepository extends Repository {
     required String kind,
     required int servings,
     String? icon,
-    required bool publish,
+    String? parentRecipeId,
     String? forkNote,
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
-  }) async =>
-      id ?? 'new';
+  }) async {
+    final savedId = id ?? 'new${saved.length + 1}';
+    saved.add(_card(savedId, title, me.id, kind,
+        icon: icon,
+        servings: servings,
+        utensils: utensils,
+        description: description,
+        parent: id == null ? parentRecipeId : _find(id).parentRecipeId,
+        forkNote: forkNote));
+    _savedContent[savedId] = (ingredients: ingredients, steps: steps);
+    return savedId;
+  }
+
+  /// What [saveRecipe] was given, newest last (an edit adds the new state).
+  final saved = <RecipeCard>[];
+  final _savedContent = <String, ({List<Ingredient> ingredients, List<RecipeStep> steps})>{};
+
+  RecipeCard _find(String id) => [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
 
   @override
   Future<void> deleteRecipe(String id) async {}
-
-  @override
-  Future<String> forkRecipe(String sourceId) async {
-    final src = _find(sourceId);
-    final id = 'fork${drafts.length + 1}';
-    drafts.add(_card(id, src.title, me.id, src.kind,
-        icon: src.icon,
-        servings: src.servings,
-        utensils: src.utensils,
-        description: src.description,
-        parent: src.id,
-        published: false));
-    _copiedFrom[id] = sourceId;
-    return id;
-  }
-
-  /// My copies made with [forkRecipe]: drafts, with the source's content.
-  final drafts = <RecipeCard>[];
-  final _copiedFrom = <String, String>{};
-
-  RecipeCard _find(String id) => [...cards, ...drafts].firstWhere((c) => c.id == id);
 
   @override
   Future<void> addComment(String recipeId, String body) async {}
@@ -275,7 +271,7 @@ class FakeRepository extends Repository {
               displayName: p.displayName,
               avatarKey: p.avatarKey,
               avatarColor: p.avatarColor,
-              recipeCount: cards.where((c) => c.authorId == p.id && c.isPublished).length,
+              recipeCount: cards.where((c) => c.authorId == p.id).length,
               following: follows.contains(p.id),
             ),
       ];

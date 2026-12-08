@@ -9,13 +9,13 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Profiles: name, photo, bio, the person's recipes
 - Recipes with structured ingredients (quantity, unit, name, note), steps, optional
   section headings ("For the sauce"), cover photo, servings, times, tags, language
-- Draft (only you see it) or published (everyone in the cookbook sees it)
+- Every recipe is visible to everyone in the cookbook as soon as it is saved
 - "Recently added" list and search by title, description, ingredient or tag
 - Serving scaler on the recipe page
 - Favorites and personal collections
-- Comments (authors can remove comments on their own recipes) and "I made this"
-- Forks: "Make my version" copies a recipe into your own draft, linked to the original,
-  with a "what I changed" note; the original lists its published variations
+- Comments (authors can remove comments on their own recipes)
+- Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
+  with a "what I changed" note; the original lists its variations
 - UI in Italian and English; recipes can be written in it/en/es/de/fr/el
 
 There's no follow system and no feed, on purpose.
@@ -45,7 +45,7 @@ public anon key and never filters for permissions itself.
    supabase link --project-ref YOUR-PROJECT-REF
    supabase db push
    ```
-   or by pasting the two files from `supabase/migrations/` into the SQL editor, in order.
+   or by pasting the files from `supabase/migrations/` into the SQL editor, in order.
 3. **Authentication → Sign In / Providers**: keep Email enabled and turn off
    "Allow new users to sign up". Invited users can still log in.
 4. **Authentication → Emails → Magic Link** template: the app logs in with a code, so the
@@ -87,9 +87,9 @@ cd app && flutter test                          # quantity parsing/scaling
 ```
 
 The RLS tests use a small stub of Supabase's `auth` and `storage` schemas
-(`supabase/tests/local_stub.sql`) and check, among other things, that drafts stay private,
-nobody can edit or fork what they can't see, favorites/collections are private,
-uploads only go into your own folder, and anonymous users get nothing.
+(`supabase/tests/local_stub.sql`) and check, among other things, that nobody can edit
+someone else's recipes, favorites and follows are private, the word filter works,
+and anonymous users get nothing.
 
 ## Adding a language
 
@@ -102,5 +102,5 @@ picks it up.
 - Replaced or removed cover photos stay in storage (needs a cleanup job)
 - No moderation/reporting yet: fine while invite-only, needed before going public
 - Public launch: server-rendered recipe pages with schema.org `Recipe` markup for SEO,
-  an `anon` read policy for published recipes, signups back on
+  an `anon` read policy for recipes, signups back on
 - Cooking mode with timers, shopping list, unit conversion, import from URL

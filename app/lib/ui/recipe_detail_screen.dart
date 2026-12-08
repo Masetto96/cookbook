@@ -75,20 +75,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   bool get _isMine => _recipe?.card.authorId == _repo.myId;
 
-  /// While copying: a second tap would make a second copy.
-  bool _forking = false;
-
-  Future<void> _fork() async {
-    setState(() => _forking = true);
-    try {
-      final id = await _repo.forkRecipe(widget.recipeId);
-      if (mounted) context.pushReplacement('/recipe/$id/edit?fork=1');
-    } catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _forking = false);
-    }
-  }
+  /// "Make it my way": a new recipe, starting from this one. Saving it opens
+  /// my version in place of the editor; going back leaves nothing behind.
+  void _fork() => context.push('/new?from=${widget.recipeId}');
 
   Future<void> _edit() async {
     await context.push('/recipe/${widget.recipeId}/edit');
@@ -172,26 +161,25 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         ),
       ],
       // What others did with it: folded away, under the method.
-      if (recipe.forks.isNotEmpty || card.isPublished) const Gap(2),
+      const Gap(2),
       if (recipe.forks.isNotEmpty)
         _Fold(
           key: const ValueKey('variations'),
           title: l.variations(recipe.forks.length),
           children: [for (final f in recipe.forks) RecipeRow(recipe: f, onReturn: _load)],
         ),
-      if (card.isPublished)
-        _Fold(
-          key: const ValueKey('comments'),
-          title: l.comments(_comments.length),
-          children: [
-            _CommentsSection(
-              comments: _comments,
-              recipeAuthorId: card.authorId,
-              onAdd: (text) => _run(() => _repo.addComment(card.id, text)),
-              onDelete: (c) => _run(() => _repo.deleteComment(c.id)),
-            ),
-          ],
-        ),
+      _Fold(
+        key: const ValueKey('comments'),
+        title: l.comments(_comments.length),
+        children: [
+          _CommentsSection(
+            comments: _comments,
+            recipeAuthorId: card.authorId,
+            onAdd: (text) => _run(() => _repo.addComment(card.id, text)),
+            onDelete: (c) => _run(() => _repo.deleteComment(c.id)),
+          ),
+        ],
+      ),
     ];
 
     return NotebookPages(
@@ -208,8 +196,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final card = recipe.card;
-    final canFavorite = card.isPublished || _isMine;
-    final canFork = card.isPublished;
 
     Widget action(String label, IconData icon, VoidCallback onPressed, {bool? on, Color? color}) => Semantics(
           toggled: on,
@@ -224,14 +210,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final drawings = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (canFavorite)
-          action(
-            l.favorite,
-            recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
-            () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
-            on: recipe.isFavorite,
-            color: recipe.isFavorite ? n.margin : null,
-          ),
+        action(
+          l.favorite,
+          recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
+          () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
+          on: recipe.isFavorite,
+          color: recipe.isFavorite ? n.margin : null,
+        ),
         if (_isMine) ...[
           action(l.edit, Icons.edit_outlined, _edit),
           action(l.delete, Icons.delete_outline, _delete, color: n.pencil),
@@ -241,36 +226,30 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Transform.translate(
-        // Whatever comes first lines up with the writing (a drawing has
-        // some room around it).
-        offset: Offset(canFork ? 0 : -8, 0),
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            if (canFork)
-              TextButton.icon(
-                onPressed: _forking ? null : _fork,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
-                  foregroundColor: n.ink,
-                  side: BorderSide(color: n.ink, width: 1.5),
-                  shape: const StadiumBorder(),
-                ),
-                // A pencil writing your own line on a dog-eared page.
-                icon: SvgPicture.asset(
-                  'assets/make_it_mine.svg',
-                  width: 26,
-                  height: 26,
-                  colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
-                ),
-                label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
-              ),
-            drawings,
-          ],
-        ),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          TextButton.icon(
+            onPressed: _fork,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
+              foregroundColor: n.ink,
+              side: BorderSide(color: n.ink, width: 1.5),
+              shape: const StadiumBorder(),
+            ),
+            // A pencil writing your own line on a dog-eared page.
+            icon: SvgPicture.asset(
+              'assets/make_it_mine.svg',
+              width: 26,
+              height: 26,
+              colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
+            ),
+            label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
+          ),
+          drawings,
+        ],
       ),
     );
   }
@@ -353,7 +332,6 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!card.isPublished) Lines(l.draftBanner, style: n.small.copyWith(fontStyle: FontStyle.italic)),
         // The drawing stands on the third rule.
         SizedBox(
           height: Rules.lines(compact ? 3 : 4),

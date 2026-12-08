@@ -1,6 +1,5 @@
 // Plain data classes mapped from Supabase rows.
 
-DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String);
 int? _int(dynamic v) => v == null ? null : (v as num).toInt();
 
 class Profile {
@@ -90,8 +89,6 @@ class RecipeCard {
 
   /// Keys from [Utensil.all], in the author's order.
   final List<String> utensils;
-  final bool isPublished;
-  final DateTime? publishedAt;
   final int cookedCount;
   final int commentCount;
   final int forkCount;
@@ -111,8 +108,6 @@ class RecipeCard {
     required this.servings,
     this.icon,
     this.utensils = const [],
-    required this.isPublished,
-    this.publishedAt,
     required this.cookedCount,
     required this.commentCount,
     required this.forkCount,
@@ -136,8 +131,6 @@ class RecipeCard {
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,
         ],
-        isPublished: m['status'] == 'published',
-        publishedAt: _date(m['published_at']),
         cookedCount: _int(m['cooked_count']) ?? 0,
         commentCount: _int(m['comment_count']) ?? 0,
         forkCount: _int(m['fork_count']) ?? 0,
