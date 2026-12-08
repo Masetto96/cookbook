@@ -1,5 +1,6 @@
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/voice/voice_recipe_sheet.dart';
+import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -20,15 +21,6 @@ Widget _sheetApp(Locale locale) => MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       home: const Scaffold(body: VoiceRecipeSheet()),
     );
-
-/// Whether the language word [label] is the chosen one.
-bool _selected(WidgetTester tester, String label) => tester
-    .widget<Semantics>(find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.inMutuallyExclusiveGroup == true),
-    ))
-    .properties
-    .selected!;
 
 void main() {
   setUp(() {
@@ -59,26 +51,18 @@ void main() {
     expect(maxVoiceRecording, const Duration(minutes: 3));
   });
 
-  testWidgets('the picker starts on the app language and can be changed', (tester) async {
-    await tester.pumpWidget(_sheetApp(const Locale('fr')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Langue de la recette'), findsOneWidget);
-    for (final name in ['Italiano', 'English', 'Español', 'Français']) {
-      expect(find.text(name), findsOneWidget);
-    }
-    expect(_selected(tester, 'Français'), isTrue);
-
-    await tester.tap(find.text('Español'));
-    await tester.pump();
-    expect(_selected(tester, 'Español'), isTrue);
-    expect(_selected(tester, 'Français'), isFalse);
-  });
-
-  testWidgets('the picker follows the app language (Italian)', (tester) async {
-    await tester.pumpWidget(_sheetApp(const Locale('it')));
-    await tester.pumpAndSettle();
-    expect(find.text('Lingua della ricetta'), findsOneWidget);
-    expect(_selected(tester, 'Italiano'), isTrue);
-  });
+  for (final (locale, note) in [
+    (const Locale('fr'), 'Parle en français'),
+    (const Locale('es'), 'Habla en español'),
+    (const Locale('it'), 'Parla in italiano'),
+    (const Locale('en'), 'Speak in English'),
+  ]) {
+    testWidgets('${locale.languageCode}: the recipe language is the app language, said plainly', (tester) async {
+      await tester.pumpWidget(_sheetApp(locale));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(note), findsOneWidget);
+      // No separate language choice in the sheet any more.
+      expect(find.byType(WordChoice<String>), findsNothing);
+    });
+  }
 }

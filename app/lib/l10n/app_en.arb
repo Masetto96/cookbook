@@ -152,7 +152,7 @@
   "searchStart": "Type a name, a dish or an ingredient.",
   "voiceAction": "Record by voice",
   "voiceTitle": "Record a recipe",
-  "voiceLanguage": "Language of the recipe",
+  "voiceLanguageNote": "Speak in English: the recipe will be written in English. To record in another language, change the language on your page.",
   "voiceIntro": "Tell the recipe as you would tell a friend: its name, how many people it serves, the ingredients, then the steps.",
   "voicePrivacy": "Your voice is not saved: it's turned into text and then discarded.",
   "voiceReview": "You'll be able to check and change everything before saving.",

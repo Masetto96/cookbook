@@ -93,7 +93,7 @@
   "searchStart": "Scrivi un nome, un piatto o un ingrediente.",
   "voiceAction": "Detta a voce",
   "voiceTitle": "Detta una ricetta",
-  "voiceLanguage": "Lingua della ricetta",
+  "voiceLanguageNote": "Parla in italiano: la ricetta sarà scritta in italiano. Per registrare in un'altra lingua, cambia la lingua nella tua pagina.",
   "voiceIntro": "Racconta la ricetta come la racconteresti a un'amica: come si chiama, per quante persone è, gli ingredienti e poi i passaggi.",
   "voicePrivacy": "La tua voce non viene salvata: viene trasformata in testo e poi eliminata.",
   "voiceReview": "Potrai controllare e cambiare tutto prima di salvare.",

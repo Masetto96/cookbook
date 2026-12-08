@@ -93,7 +93,7 @@
   "searchStart": "Escribe un nombre, un plato o un ingrediente.",
   "voiceAction": "Dictar con la voz",
   "voiceTitle": "Dicta una receta",
-  "voiceLanguage": "Idioma de la receta",
+  "voiceLanguageNote": "Habla en español: la receta se escribirá en español. Para grabar en otro idioma, cambia el idioma en tu página.",
   "voiceIntro": "Cuenta la receta como se la contarías a una amiga: cómo se llama, para cuántas personas es, los ingredientes y luego los pasos.",
   "voicePrivacy": "Tu voz no se guarda: se convierte en texto y luego se borra.",
   "voiceReview": "Podrás revisar y cambiar todo antes de guardar.",

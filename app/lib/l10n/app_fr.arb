@@ -93,7 +93,7 @@
   "searchStart": "Tape un nom, un plat ou un ingrédient.",
   "voiceAction": "Dicter à voix haute",
   "voiceTitle": "Dicter une recette",
-  "voiceLanguage": "Langue de la recette",
+  "voiceLanguageNote": "Parle en français : la recette sera écrite en français. Pour enregistrer dans une autre langue, change la langue sur ta page.",
   "voiceIntro": "Raconte la recette comme tu la raconterais à une amie : son nom, pour combien de personnes, les ingrédients, puis les étapes.",
   "voicePrivacy": "Ta voix n'est pas conservée : elle est transformée en texte, puis effacée.",
   "voiceReview": "Tu pourras tout vérifier et modifier avant d'enregistrer.",
