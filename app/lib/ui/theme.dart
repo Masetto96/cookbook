@@ -111,16 +111,16 @@ class Notebook extends ThemeExtension<Notebook> {
   bool get isNight => brightness == Brightness.dark;
 
   static const _dayTabs = [
-    Palette.apricot, Palette.teal, Palette.peach, Palette.apricot, //
-    Palette.indigo, Palette.peach,
+    Palette.apricot, Palette.teal, Palette.pink, Palette.apricot, //
+    Palette.indigo, Palette.pink,
   ];
   static const _dayOnTabs = [
     Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
     Palette.eggshell, Color(0xFF2B2D40),
   ];
   static const _nightTabs = [
-    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), Color(0xFFC8A974), //
-    Color(0xFF4A4E6E), Color(0xFFC87259),
+    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC78977), Color(0xFFC8A974), //
+    Color(0xFF4A4E6E), Color(0xFFC78977),
   ];
   static const _nightOnTabs = [
     Palette.nightTable, Palette.nightTable, Color(0xFF16171F), Palette.nightTable, //
