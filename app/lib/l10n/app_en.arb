@@ -269,5 +269,19 @@
         "type": "String"
       }
     }
+  },
+  "adaptedFrom": "Adapted from {site}",
+  "reportLink": "Report",
+  "reportTitle": "Report this recipe",
+  "reportIntro": "Tell us what's wrong, for example text copied from another site, or something offensive. Only the people who run the cookbook will see it.",
+  "reportReasonHint": "What's wrong? (optional)",
+  "reportSend": "Send",
+  "reportThanks": "Thanks, we'll take a look.",
+  "@adaptedFrom": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
   }
 }

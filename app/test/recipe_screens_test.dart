@@ -194,6 +194,60 @@ void main() {
     expect(tester.widget<Semantics>(_choice('Fish')).properties.selected, isTrue);
   });
 
+  group('recipe page', () {
+    Future<void> tapIt(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: credits the source with a link to it', (tester) async {
+        final opened = <Uri>[];
+        openExternalLink = (uri) async => opened.add(uri);
+        await pumpNotebook(tester, size: size, location: '/recipe/r6');
+        expect(tester.takeException(), isNull);
+        await tapIt(tester, find.text('Adapted from giallozafferano.it'));
+        expect(opened, [Uri.parse('https://www.giallozafferano.it/ricetta/crostata')]);
+      });
+    }
+
+    testWidgets('says nothing about a source when there is none', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      expect(find.textContaining('Adapted from'), findsNothing);
+    });
+
+    testWidgets("Report sends someone else's recipe, with the reason, and thanks", (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      expect(find.text('Report this recipe'), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
+          '  Copied word for word from a blog  ');
+      await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
+
+      expect(repo.reports, [(recipeId: 'r2', reason: 'Copied word for word from a blog')]);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text("Thanks, we'll take a look."), findsOneWidget);
+    });
+
+    testWidgets('Report without a reason, or cancelled', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(TextButton, 'Cancel'));
+      expect(repo.reports, isEmpty);
+
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
+      expect(repo.reports, [(recipeId: 'r2', reason: null)]);
+    });
+
+    testWidgets('no Report on my own recipe', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12');
+      expect(find.text('Adapted from blog.example.com'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Report'), findsNothing);
+    });
+  });
+
   group('from a link', () {
     const url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci';
     setUp(() {

@@ -186,5 +186,12 @@
   "linkErrSignedOut": "Sei uscito dall'account. Accedi di nuovo, poi riprova.",
   "linkErrService": "Il servizio per le ricette non risponde. Riprova tra un minuto.",
   "linkErrNotSetUp": "Leggere le ricette dai link non è ancora attivo. Chiedi a chi gestisce il ricettario.",
-  "linkErrUnknown": "Qualcosa è andato storto. Riprova."
+  "linkErrUnknown": "Qualcosa è andato storto. Riprova.",
+  "adaptedFrom": "Adattata da {site}",
+  "reportLink": "Segnala",
+  "reportTitle": "Segnala questa ricetta",
+  "reportIntro": "Dicci cosa non va, per esempio un testo copiato da un altro sito o qualcosa di offensivo. Lo vedrà solo chi gestisce il ricettario.",
+  "reportReasonHint": "Cosa non va? (facoltativo)",
+  "reportSend": "Invia",
+  "reportThanks": "Grazie, daremo un'occhiata."
 }
