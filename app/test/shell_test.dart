@@ -58,7 +58,7 @@ void main() {
 
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
-      const labels = ['Search', 'Friends', 'Recipes', 'Favorites', '+ New recipe', 'Stefano', 'What is this?'];
+      const labels = ['Search', 'My recipes', "Friends' recipes", 'Favorites', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -67,21 +67,17 @@ void main() {
       final ys = [for (final label in labels) tester.getCenter(tab(label)).dy];
       expect(ys, orderedEquals([...ys]..sort()));
 
-      await tester.tap(tab('Recipes'));
+      await tester.tap(tab("Friends' recipes"));
       await tester.pumpAndSettle();
-      expect(router.routerDelegate.currentConfiguration.uri.path, '/recipes');
-      expect(isSelected(tester, tab('Recipes')), isTrue);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+      expect(isSelected(tester, tab("Friends' recipes")), isTrue);
       expect(cover, findsNothing);
 
       await tester.tap(tab('Search'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/search');
       expect(isSelected(tester, tab('Search')), isTrue);
-      expect(isSelected(tester, tab('Recipes')), isFalse);
-
-      await tester.tap(tab('Friends'));
-      await tester.pumpAndSettle();
-      expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+      expect(isSelected(tester, tab("Friends' recipes")), isFalse);
 
       // The back cover: the note and the feedback, on a sheet pasted on it.
       await tester.tap(tab('What is this?'));
@@ -91,10 +87,10 @@ void main() {
       expect(find.text('Tell us what you think'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(tab('Stefano'));
+      await tester.tap(tab('My recipes'));
       await tester.pumpAndSettle();
-      expect(router.routerDelegate.currentConfiguration.uri.path, '/me');
-      expect(isSelected(tester, tab('Stefano')), isTrue);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
+      expect(isSelected(tester, tab('My recipes')), isTrue);
 
       // Every tab is big enough to tap.
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
@@ -114,11 +110,11 @@ void main() {
   });
 
   testWidgets('wide: a two-page spread; phone: one page', (tester) async {
-    await pumpNotebook(tester, location: '/recipes');
+    await pumpNotebook(tester, location: '/friends');
     expect(find.text('Savoury'), findsOneWidget);
     expect(find.text('Sweet'), findsOneWidget);
 
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     // One list, with the switch.
     expect(find.text('All'), findsOneWidget);
   });

@@ -23,13 +23,16 @@ void main() {
   });
 
   test('each location opens its bookmark tab', () {
-    expect(NotebookShell.tabFor('/recipes', 'me'), NotebookTab.recipes);
+    expect(NotebookShell.tabFor('/mine', 'me'), NotebookTab.mine);
     expect(NotebookShell.tabFor('/friends', 'me'), NotebookTab.friends);
+    // The list of people to follow is opened from Friends' recipes.
+    expect(NotebookShell.tabFor('/people', 'me'), NotebookTab.friends);
     expect(NotebookShell.tabFor('/search', 'me'), NotebookTab.search);
     expect(NotebookShell.tabFor('/favorites', 'me'), NotebookTab.favorites);
     expect(NotebookShell.tabFor('/new', 'me'), NotebookTab.newRecipe);
-    expect(NotebookShell.tabFor('/me', 'me'), NotebookTab.me);
-    expect(NotebookShell.tabFor('/user/me', 'me'), NotebookTab.me);
+    // My own page is opened from My recipes.
+    expect(NotebookShell.tabFor('/me', 'me'), NotebookTab.mine);
+    expect(NotebookShell.tabFor('/user/me', 'me'), NotebookTab.mine);
     expect(NotebookShell.tabFor('/about', 'me'), NotebookTab.about);
     // Inside the notebook (a recipe, someone else): the last tab stays open.
     expect(NotebookShell.tabFor('/recipe/r1', 'me'), isNull);
@@ -41,14 +44,21 @@ void main() {
   test('the app opens on the front cover; What is this? is the back cover', () {
     expect(NotebookShell.faceFor('/'), NotebookFace.front);
     expect(NotebookShell.faceFor('/about'), NotebookFace.back);
-    for (final path in ['/recipes', '/friends', '/search', '/recipe/r1', '/user/u2', '/new']) {
+    for (final path in ['/mine', '/friends', '/people', '/search', '/recipe/r1', '/user/u2', '/new']) {
       expect(NotebookShell.faceFor(path), NotebookFace.open, reason: path);
     }
   });
 
   test('the tabs, top to bottom', () {
     expect(NotebookTab.values.first, NotebookTab.search);
-    expect(NotebookTab.values.take(3), [NotebookTab.search, NotebookTab.friends, NotebookTab.recipes]);
+    expect(NotebookTab.values, [
+      NotebookTab.search,
+      NotebookTab.mine,
+      NotebookTab.friends,
+      NotebookTab.favorites,
+      NotebookTab.newRecipe,
+      NotebookTab.about,
+    ]);
     expect(NotebookTab.values.last, NotebookTab.about);
   });
 }

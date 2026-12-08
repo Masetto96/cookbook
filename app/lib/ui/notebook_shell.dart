@@ -12,7 +12,7 @@ import 'widgets/cover.dart';
 import 'widgets/paper.dart';
 
 /// The index tabs of the notebook, top to bottom.
-enum NotebookTab { search, friends, recipes, favorites, newRecipe, me, about }
+enum NotebookTab { search, mine, friends, favorites, newRecipe, about }
 
 /// What you see of the notebook: its front cover (when the app opens), the
 /// open notebook, or its back cover ("What is this?").
@@ -35,14 +35,14 @@ class NotebookShell extends StatefulWidget {
   final Widget child;
 
   /// The tab a location belongs to; null for pages inside the notebook
-  /// (a recipe, someone's profile).
+  /// (a recipe, someone else's profile). My own page belongs to My recipes,
+  /// the list of people to follow to Friends' recipes.
   static NotebookTab? tabFor(String path, String? myId) {
-    if (path == '/recipes') return NotebookTab.recipes;
-    if (path == '/friends') return NotebookTab.friends;
+    if (path == '/mine' || path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.mine;
+    if (path == '/friends' || path == '/people') return NotebookTab.friends;
     if (path == '/search') return NotebookTab.search;
     if (path == '/favorites') return NotebookTab.favorites;
     if (path == '/new') return NotebookTab.newRecipe;
-    if (path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.me;
     if (path == '/about') return NotebookTab.about;
     return null;
   }
@@ -61,7 +61,7 @@ class _NotebookShellState extends State<NotebookShell> {
   GoRouter? _router;
 
   /// Inside a recipe, the tab you came from stays open.
-  NotebookTab _tab = NotebookTab.recipes;
+  NotebookTab _tab = NotebookTab.friends;
   NotebookFace _face = NotebookFace.front;
   bool _canPop = false;
 
@@ -126,8 +126,8 @@ class _NotebookShellState extends State<NotebookShell> {
   void _open(NotebookTab tab) {
     final router = GoRouter.of(context);
     switch (tab) {
-      case NotebookTab.recipes:
-        router.go('/recipes');
+      case NotebookTab.mine:
+        router.go('/mine');
       case NotebookTab.friends:
         router.go('/friends');
       case NotebookTab.search:
@@ -136,8 +136,6 @@ class _NotebookShellState extends State<NotebookShell> {
         router.go('/favorites');
       case NotebookTab.newRecipe:
         if (router.routerDelegate.currentConfiguration.uri.path != '/new') router.push('/new');
-      case NotebookTab.me:
-        router.go('/me');
       case NotebookTab.about:
         router.go('/about');
     }
@@ -461,22 +459,22 @@ class _Tabs extends StatelessWidget {
             );
     }
 
-    final me = ValueListenableBuilder(
+    // My recipes carries my drawing, so it is easy to tell from my friends'.
+    final mine = ValueListenableBuilder(
       valueListenable: myProfile,
       builder: (context, me, _) => tab(
-        NotebookTab.me,
-        me?.displayName ?? l.tabMe,
+        NotebookTab.mine,
+        l.tabMine,
         leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: wide ? 26 : 24),
       ),
     );
 
     final tabs = [
       tab(NotebookTab.search, l.tabSearch),
-      tab(NotebookTab.friends, l.tabFriends),
-      tab(NotebookTab.recipes, l.tabRecent),
+      mine,
+      tab(NotebookTab.friends, l.tabFriendsRecipes),
       tab(NotebookTab.favorites, l.tabSaved),
       tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
-      me,
       tab(NotebookTab.about, l.tabAbout),
     ];
 
@@ -518,7 +516,7 @@ class _IndexTab extends StatefulWidget {
   });
 
   /// How far a tab sticks out of the page, and how much of it is under it.
-  static const double out = 136;
+  static const double out = 164;
   static const double under = 10;
   static const double height = 46;
 

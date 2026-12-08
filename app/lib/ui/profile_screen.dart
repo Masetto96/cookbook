@@ -15,13 +15,12 @@ import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
-/// their recipes on the right. Your own ([isTab], the "Me" tab) also lets
+/// their recipes on the right. Your own (opened from My recipes) also lets
 /// you change your page, the app's language, and sign out. Changes are written on the page itself, not in a dialog.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.userId, this.isTab = false});
+  const ProfileScreen({super.key, required this.userId});
 
   final String userId;
-  final bool isTab;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();

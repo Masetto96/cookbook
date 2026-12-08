@@ -112,7 +112,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       if (context.canPop()) {
         context.pop();
       } else {
-        context.go('/recipes');
+        context.go('/mine'); // it was mine
       }
     } catch (e) {
       if (mounted) showError(context, e);

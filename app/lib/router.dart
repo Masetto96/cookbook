@@ -60,14 +60,18 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
         routes: [
           // The shut notebook: the shell draws its front cover.
           GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const SizedBox.shrink())),
-          GoRoute(path: '/recipes', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
-          GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsScreen())),
+          GoRoute(path: '/mine', pageBuilder: (_, s) => _page(s, const MyRecipesScreen())),
+          GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsRecipesScreen())),
+          // Where the friends' recipes used to be: old links still find them.
+          GoRoute(path: '/recipes', redirect: (_, __) => '/friends'),
+          // Whom I follow and everyone else, opened from Friends' recipes.
+          GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
           GoRoute(
             path: '/me',
-            pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId, isTab: true)),
+            pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId)),
           ),
           // ?from=<id>: "Make it my way", starting from that recipe.
           GoRoute(

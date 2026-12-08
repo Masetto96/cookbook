@@ -80,7 +80,7 @@ class Notebook extends ThemeExtension<Notebook> {
   /// A highlighter stroke: chosen utensils, selected text.
   final Color highlight;
 
-  /// The index tabs, in order: search, friends, recipes, favorites, new, me, about.
+  /// The index tabs, in order: search, my recipes, friends' recipes, favorites, new, about.
   final List<Color> tabs;
 
   /// The writing on each of [tabs].
@@ -104,19 +104,19 @@ class Notebook extends ThemeExtension<Notebook> {
 
   static const _dayTabs = [
     Palette.apricot, Palette.teal, Palette.peach, Palette.apricot, //
-    Palette.indigo, Palette.teal, Palette.peach,
+    Palette.indigo, Palette.peach,
   ];
   static const _dayOnTabs = [
     Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
-    Palette.eggshell, Color(0xFF2B2D40), Color(0xFF2B2D40),
+    Palette.eggshell, Color(0xFF2B2D40),
   ];
   static const _nightTabs = [
     Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), Color(0xFFC8A974), //
-    Color(0xFF4A4E6E), Color(0xFF6A9481), Color(0xFFC87259),
+    Color(0xFF4A4E6E), Color(0xFFC87259),
   ];
   static const _nightOnTabs = [
     Palette.nightTable, Palette.nightTable, Color(0xFF16171F), Palette.nightTable, //
-    Palette.nightInk, Palette.nightTable, Color(0xFF16171F),
+    Palette.nightInk, Color(0xFF16171F),
   ];
 
   static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(

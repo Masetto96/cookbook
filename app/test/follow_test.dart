@@ -7,6 +7,7 @@ import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +16,9 @@ import 'shell_test.dart' show pumpNotebook;
 
 Finder _button(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
+
+/// The page on top: pushed pages don't change the router's location.
+String _top(GoRouter router) => router.routerDelegate.currentConfiguration.last.matchedLocation;
 
 bool _toggled(WidgetTester tester, Finder f) => tester.widget<Semantics>(f).properties.toggled == true;
 
@@ -40,30 +44,73 @@ void main() {
   });
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-    testWidgets('$name: Recipes lists only the recipes of the people I follow', (tester) async {
-      await pumpNotebook(tester, size: size, location: '/recipes');
+    testWidgets("$name: Friends' recipes lists only the recipes of the people I follow, under their drawings",
+        (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
       expect(tester.takeException(), isNull);
       expect(find.text('Branzino al forno'), findsOneWidget); // Giulia
       expect(find.text('Pasta e ceci della nonna'), findsOneWidget); // Nonna Lia
       expect(find.text('Pizza del venerdì'), findsNothing); // Marco: not followed
       expect(find.text('Ragù del giovedì'), findsNothing); // mine
+
+      // My friends' drawings, each opening their page; nobody else's.
+      expect(_button('Giulia Rossi'), findsOneWidget);
+      expect(_button('Nonna Lia'), findsOneWidget);
+      expect(_button('Marco Bianchi'), findsNothing);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+      await tester.tap(_button('Giulia Rossi'));
+      await tester.pumpAndSettle();
+      expect(_top(router), '/user/u2');
+      expect(find.text('Giulia Rossi'), findsWidgets);
     });
   }
 
-  testWidgets('following nobody, Recipes says where to find people', (tester) async {
+  testWidgets("Friends' recipes opens the list of people to follow", (tester) async {
+    final router = await pumpNotebook(tester, location: '/friends');
+    await tester.tap(find.widgetWithText(TextButton, 'Find people'));
+    await tester.pumpAndSettle();
+    expect(_top(router), '/people');
+    expect(_button('Follow: Marco Bianchi'), findsOneWidget);
+  });
+
+  testWidgets("following nobody, Friends' recipes says where to find people", (tester) async {
     repo.follows.clear();
-    final router = await pumpNotebook(tester, location: '/recipes');
+    final router = await pumpNotebook(tester, location: '/friends');
     expect(find.textContaining('Recipes from the people you follow appear here'), findsOneWidget);
     expect(find.text('Savoury'), findsNothing);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Friends'));
+    await tester.tap(find.widgetWithText(TextButton, 'Find people'));
     await tester.pumpAndSettle();
+    expect(_top(router), '/people');
+  });
+
+  testWidgets('an old link to Recipes opens Friends\' recipes', (tester) async {
+    final router = await pumpNotebook(tester, location: '/recipes');
     expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(find.text('Branzino al forno'), findsOneWidget);
   });
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-    testWidgets('$name: Friends: whom I follow, then everyone else, each with a follow button', (tester) async {
-      await pumpNotebook(tester, size: size, location: '/friends');
+    testWidgets('$name: My recipes lists only mine, and opens my page', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/mine');
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ragù del giovedì'), findsOneWidget); // mine
+      expect(find.text('Branzino al forno'), findsNothing); // Giulia
+      expect(find.text('Pizza del venerdì'), findsNothing); // Marco
+
+      final myPage = find.text('Your page and settings ›');
+      expect(myPage, findsOneWidget);
+      await tester.tap(myPage);
+      await tester.pumpAndSettle();
+      expect(_top(router), '/me');
+      expect(find.text('Sign out'), findsOneWidget);
+    });
+  }
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: People: whom I follow, then everyone else, each with a follow button', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/people');
       expect(tester.takeException(), isNull);
 
       final giulia = _button('Stop following: Giulia Rossi');

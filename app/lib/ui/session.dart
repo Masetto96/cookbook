@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 
-/// The signed-in person's profile, for the "Me" tab. Null until loaded.
+/// The signed-in person's profile, for the My recipes tab. Null until loaded.
 final myProfile = ValueNotifier<Profile?>(null);
 
 Future<void> reloadMyProfile() async {
@@ -19,8 +19,8 @@ final recipesChanged = ValueNotifier<int>(0);
 
 void notifyRecipesChanged() => recipesChanged.value++;
 
-/// Bumped whenever I follow or stop following someone, so the Friends and
-/// Recipes sections can reload.
+/// Bumped whenever I follow or stop following someone, so Friends' recipes
+/// and the list of people can reload.
 final followsChanged = ValueNotifier<int>(0);
 
 /// Follows or stops following [userId], then tells the lists.
