@@ -385,9 +385,34 @@ void main() {
       expect(fields(tester), containsAll(['Pasta e ceci', '200 g ceci\n250 g ditalini']));
       expect(find.text('Source: giallozafferano.it'), findsOneWidget);
       expect(find.byTooltip('Remove the source'), findsOneWidget);
+      expect(find.text('Filled in from the link. Check everything, then save.'), findsOneWidget);
 
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.saved.single.sourceUrl, url);
+    });
+
+    testWidgets('a PDF fills the page with its description and no source', (tester) async {
+      pickPdf = () async => PickedImage(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]), 'torta.pdf', 'application/pdf');
+      linkRecipeClient = (request) async => {
+            'title': 'Torta di mele',
+            'kind': 'sweet',
+            'servings': 8,
+            'description': 'La torta della nonna Pina.',
+            'ingredients': ['3 mele', '200 g farina'],
+            'steps': ['Sbucciare le mele.'],
+            'utensils': ['oven'],
+            'source_url': '',
+          };
+      await pumpNotebook(tester, location: '/new');
+      await tapText(tester, find.text('From a link'));
+      await tapText(tester, find.text('Upload a PDF'));
+
+      expect(fields(tester), containsAll(['Torta di mele', 'La torta della nonna Pina.', '3 mele\n200 g farina']));
+      expect(find.textContaining('Source:'), findsNothing);
+      expect(find.text('Filled in. Check everything, then save.'), findsOneWidget);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, isNull);
     });
 
     testWidgets('the source can be removed before saving', (tester) async {

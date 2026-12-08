@@ -61,6 +61,7 @@ void main() {
           PickedImage(Uint8List.fromList([1, 2, 3]), 'a.png', 'image/png'),
           PickedImage(Uint8List.fromList([4, 5]), 'b.jpg', 'image/jpeg'),
         ];
+    pickPdf = () async => PickedImage(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]), 'torta.pdf', 'application/pdf');
   });
 
   testWidgets('shows the link field, the other ways in and the notes', (tester) async {
@@ -69,6 +70,7 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Read it'), findsOneWidget);
     expect(find.text('Paste the text'), findsOneWidget);
     expect(find.text('Add screenshots'), findsOneWidget);
+    expect(find.text('Upload a PDF'), findsOneWidget);
     expect(
       find.text('We keep the ingredients, write the method in our own words and link back to the original.'),
       findsOneWidget,
@@ -152,5 +154,82 @@ void main() {
     await tester.tap(find.text('Add screenshots'));
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
+  });
+
+  testWidgets('a PDF is sent without the link and returns the draft', (tester) async {
+    answers.add(_answer(source: null)..['description'] = 'La torta della nonna Pina.');
+    final results = await _open(tester);
+    await tester.enterText(find.byType(TextField), _url);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+
+    final request = sent.single;
+    expect(request.pdf?.name, 'torta.pdf');
+    expect(request.pdf?.mimeType, 'application/pdf');
+    expect(request.url, isNull, reason: 'a family document has no source');
+    expect(request.text, isNull);
+    expect(request.images, isEmpty);
+    expect(results.single?.sourceUrl, isNull);
+    expect(results.single?.description, 'La torta della nonna Pina.');
+  });
+
+  testWidgets('a PDF without text suggests screenshots and opens the other ways in', (tester) async {
+    answers.add(_error('no_text'));
+    final results = await _open(tester);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("This PDF has no text in it, it's probably a scan. Add screenshots of it instead."),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNWidgets(2), reason: 'the paste box opened');
+    expect(results, isEmpty, reason: 'still open');
+  });
+
+  testWidgets('a PDF too long for one recipe says so', (tester) async {
+    answers.add(_error('too_large', 413));
+    await _open(tester);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('This PDF is too long to read as one recipe. Upload a PDF with just one recipe.'), findsOneWidget);
+  });
+
+  for (final (how, picker) in [
+    ('known before reading', () async => throw const PdfTooLarge()),
+    ('found after reading', () async => PickedImage(Uint8List(maxPdfBytes + 1), 'big.pdf', 'application/pdf')),
+  ]) {
+    testWidgets('a PDF over 10 MB is refused before sending ($how)', (tester) async {
+      pickPdf = picker;
+      await _open(tester);
+      await tester.tap(find.text('Upload a PDF'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(
+        find.text('This PDF file is over 10 MB. Save it again without photos, or with smaller ones.'),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('a PDF that can\'t be opened says so, not "this page"', (tester) async {
+    answers.add(_error('cant_read', 400));
+    await _open(tester);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Couldn't open this PDF. If it has a password, save it without one, or add screenshots instead."),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNWidgets(2), reason: 'the paste box opened');
+  });
+
+  testWidgets('no PDF chosen: nothing is sent', (tester) async {
+    pickPdf = () async => null;
+    await _open(tester);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.byIcon(Icons.error_outline), findsNothing);
   });
 }

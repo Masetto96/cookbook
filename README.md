@@ -6,9 +6,10 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 ## What's in the MVP
 
 - Invite-only login with a 6-digit email code (no passwords)
-- Profiles: name, photo, bio, the person's recipes
+- Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
+  the person's recipes
 - Recipes with structured ingredients (quantity, unit, name, note), steps, optional
-  section headings ("For the sauce"), cover photo, servings, times, tags, language
+  section headings ("For the sauce"), a drawn dish icon, servings, times, tags, language
 - Every recipe is visible to everyone in the cookbook as soon as it is saved
 - "Recently added" list and search by title, description, ingredient or tag
 - Serving scaler on the recipe page
@@ -20,10 +21,15 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
   site, an Instagram caption): ingredients are kept, the method is rewritten, and the
   recipe shows "Adapted from …" with a link. Variations keep that credit for good.
+- New recipes from a PDF someone typed (a family recipe written in Word, say): one recipe
+  per PDF, the writer's words kept, no source. Scanned PDFs have no text to read: send
+  screenshots of them instead.
 - "Report" at the bottom of someone else's recipe; reports are read in the Supabase
   dashboard (table `recipe_reports`)
-
-There's no follow system and no feed, on purpose.
+- Following: one-way, no approval. The Friends tab shows the latest recipes of the
+  people you follow, and lists everyone else in the cookbook to follow. Whom you follow
+  is private, and nobody can see who follows them. Search finds people by name or
+  username as well as recipes.
 
 ## Layout
 
@@ -107,7 +113,7 @@ supabase functions deploy link-recipe
 supabase secrets set DEEPINFRA_API_KEY=...
 ```
 
-Nothing they receive (audio, pages, text, screenshots) is stored or logged. Recipes have no photos: each one
+Nothing they receive (audio, pages, text, screenshots, PDFs) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
 Feedback (About page) and recipe reports are emailed to you through
@@ -136,8 +142,11 @@ allow. Never put the `service_role` key in the app.
 - **`develop` holds the latest changes.** Feature branches merge into `develop`; a push
   there only runs `flutter analyze` and `flutter test` (`.github/workflows/ci.yml`) and
   deploys nothing.
-- **To release**, merge `develop` into `main`. If `supabase/functions/` changed, also run
-  `supabase functions deploy voice-recipe`.
+- **To release**, merge `develop` into `main`. Edge functions are not deployed by the
+  integration: if `supabase/functions/` changed, deploy each changed function by hand
+  (`supabase functions deploy link-recipe`, `supabase functions deploy voice-recipe`; a
+  change in `_shared/` means both), right after the merge so the web app and the
+  functions go out together.
 
 Never run `supabase db push` from `develop`: the CLI is linked to the production project,
 so it would apply unreleased migrations there.
@@ -198,7 +207,7 @@ picks it up.
 
 ## Known gaps / next steps
 
-- Replaced or removed cover photos stay in storage (needs a cleanup job)
+- The old "photos" storage bucket is closed but still exists: delete it in the dashboard
 - Reports have no admin screen yet: read `recipe_reports` in the dashboard and delete
   a recipe there if needed
 - Public launch: server-rendered recipe pages with schema.org `Recipe` markup for SEO,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/recipe_draft.dart';
 import '../../l10n/app_localizations.dart';
 
-/// A screenshot chosen on the device, sent as is and never stored.
+/// A file chosen on the device (a screenshot or a PDF), sent as is and never
+/// stored.
 class PickedImage {
   const PickedImage(this.bytes, this.name, this.mimeType);
 
@@ -19,13 +21,15 @@ class PickedImage {
 }
 
 /// What goes to the `link-recipe` function: a link, or pasted text or
-/// screenshots (with the link, if any, as the source to credit).
+/// screenshots (with the link, if any, as the source to credit), or a PDF
+/// someone typed (never with a link: a family document has no source).
 class LinkRequest {
-  const LinkRequest({this.url, this.text, this.images = const []});
+  const LinkRequest({this.url, this.text, this.images = const [], this.pdf});
 
   final String? url;
   final String? text;
   final List<PickedImage> images;
+  final PickedImage? pdf;
 }
 
 /// Sends a request and returns the draft JSON; throws [FunctionException]
@@ -35,15 +39,34 @@ typedef LinkRecipeClient = Future<Map<String, dynamic>> Function(LinkRequest req
 /// Lets the user pick up to 3 screenshots; empty when they cancel.
 typedef PickScreenshots = Future<List<PickedImage>> Function();
 
+/// Lets the user pick one PDF; null when they cancel.
+typedef PickPdf = Future<PickedImage?> Function();
+
 /// Replaced in tests.
 LinkRecipeClient linkRecipeClient = _invokeFunction;
 PickScreenshots pickScreenshots = _pickFromGallery;
+PickPdf pickPdf = _pickPdfFile;
 
 const maxScreenshots = 3;
 
+/// The server's limit (`MAX_PDF_BYTES` in link-recipe/input.ts).
+const maxPdfBytes = 10 * 1024 * 1024;
+
+/// Thrown by [pickPdf] when the chosen PDF is over [maxPdfBytes], so it is
+/// never read into memory.
+class PdfTooLarge implements Exception {
+  const PdfTooLarge();
+}
+
 Future<Map<String, dynamic>> _invokeFunction(LinkRequest r) async {
   final functions = Supabase.instance.client.functions;
-  final response = r.images.isEmpty
+  final pdf = r.pdf;
+  final response = pdf != null
+      ? await functions.invoke('link-recipe', files: [
+          http.MultipartFile.fromBytes('pdf', pdf.bytes,
+              filename: pdf.name, contentType: http.MediaType.parse(pdf.mimeType)),
+        ])
+      : r.images.isEmpty
       ? await functions.invoke('link-recipe', body: {
           if (r.url != null) 'url': r.url,
           if (r.text != null) 'text': r.text,
@@ -80,7 +103,16 @@ Future<List<PickedImage>> _pickFromGallery() async {
   ];
 }
 
-/// Reads a recipe from a link, pasted text or screenshots and returns it as
+Future<PickedImage?> _pickPdfFile() async {
+  final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+  if (file == null) return null;
+  // Native pickers usually report the size; else ask, still without reading.
+  final size = file.lengthSync() ?? await file.length();
+  if (size != null && size > maxPdfBytes) throw const PdfTooLarge();
+  return PickedImage(await file.readAsBytes(), file.name, 'application/pdf');
+}
+
+/// Reads a recipe from a link, pasted text, screenshots or a PDF and returns it as
 /// a draft for the editor, or null when the user cancels. Nothing is saved.
 Future<RecipeDraft?> showLinkRecipeSheet(BuildContext context) {
   return showModalBottomSheet<RecipeDraft>(
@@ -95,7 +127,21 @@ Future<RecipeDraft?> showLinkRecipeSheet(BuildContext context) {
   );
 }
 
-enum _Problem { badLink, cantRead, notARecipe, tooLarge, signedOut, service, notSetUp, network, unknown }
+enum _Problem {
+  badLink,
+  cantRead,
+  notARecipe,
+  tooLarge,
+  pdfTooBig,
+  pdfTooLong,
+  pdfCantRead,
+  noText,
+  signedOut,
+  service,
+  notSetUp,
+  network,
+  unknown,
+}
 
 class LinkRecipeSheet extends StatefulWidget {
   const LinkRecipeSheet({super.key});
@@ -136,7 +182,16 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       if (!mounted || attempt != _attempt) return;
       Navigator.of(context).pop(RecipeDraft.fromJson(data));
     } on FunctionException catch (e) {
-      if (mounted && attempt == _attempt) _fail(_problemFor(e));
+      if (!mounted || attempt != _attempt) return;
+      final problem = _problemFor(e);
+      _fail(request.pdf == null
+          ? problem
+          : switch (problem) {
+              // Over 10 MB is caught before sending: here it's too many pages or words.
+              _Problem.tooLarge => _Problem.pdfTooLong,
+              _Problem.cantRead => _Problem.pdfCantRead,
+              _ => problem,
+            });
     } catch (e) {
       debugPrint('link: request failed (${e.runtimeType})');
       if (mounted && attempt == _attempt) _fail(_Problem.unknown);
@@ -148,7 +203,9 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       _sending = false;
       _problem = problem;
       // The page couldn't give us the recipe: offer the other ways in.
-      if (problem == _Problem.cantRead || problem == _Problem.notARecipe) _showText = true;
+      if (const {_Problem.cantRead, _Problem.notARecipe, _Problem.noText, _Problem.pdfCantRead}.contains(problem)) {
+        _showText = true;
+      }
     });
   }
 
@@ -160,6 +217,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       'cant_read' => _Problem.cantRead,
       'not_a_recipe' => _Problem.notARecipe,
       'too_large' => _Problem.tooLarge,
+      'no_text' => _Problem.noText,
       'unauthorized' => _Problem.signedOut,
       'missing_key' => _Problem.notSetUp,
       'provider_error' => _Problem.service,
@@ -178,6 +236,10 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         _Problem.cantRead => l.linkErrCantRead,
         _Problem.notARecipe => l.linkErrNotRecipe,
         _Problem.tooLarge => l.linkErrTooLarge,
+        _Problem.pdfTooBig => l.linkErrPdfTooBig,
+        _Problem.pdfTooLong => l.linkErrPdfTooLarge,
+        _Problem.pdfCantRead => l.linkErrPdfCantRead,
+        _Problem.noText => l.linkErrNoText,
         _Problem.signedOut => l.linkErrSignedOut,
         _Problem.service => l.linkErrService,
         _Problem.notSetUp => l.linkErrNotSetUp,
@@ -203,10 +265,29 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       images = await pickScreenshots();
     } catch (e) {
       debugPrint('link: could not pick screenshots (${e.runtimeType})');
-      return _fail(_Problem.unknown);
+      if (mounted) _fail(_Problem.unknown);
+      return;
     }
     if (images.isEmpty || !mounted) return;
     await _send(LinkRequest(url: _linkOrNull, images: images));
+  }
+
+  /// A document someone typed: sent alone, its words kept, no source.
+  Future<void> _uploadPdf() async {
+    final PickedImage? pdf;
+    try {
+      pdf = await pickPdf();
+    } on PdfTooLarge {
+      if (mounted) _fail(_Problem.pdfTooBig);
+      return;
+    } catch (e) {
+      debugPrint('link: could not pick a PDF (${e.runtimeType})');
+      if (mounted) _fail(_Problem.unknown);
+      return;
+    }
+    if (pdf == null || !mounted) return;
+    if (pdf.bytes.length > maxPdfBytes) return _fail(_Problem.pdfTooBig);
+    await _send(LinkRequest(pdf: pdf));
   }
 
   @override
@@ -245,6 +326,11 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
             onPressed: _addScreenshots,
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             label: Text(l.linkAddScreenshots),
+          ),
+          TextButton.icon(
+            onPressed: _uploadPdf,
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+            label: Text(l.linkAddPdf),
           ),
         ],
       ),
