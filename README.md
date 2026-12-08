@@ -117,10 +117,20 @@ A full Supabase (database, auth, API, edge functions) running on your machine in
 so `develop` can be tried without touching production data.
 
 ```bash
+scripts/local.sh              # pull, start Docker + Supabase, rebuild the DB, run the app
+scripts/local.sh --keep-data  # same, without wiping the local data
+scripts/local.sh --no-pull    # same, without git pull
+```
+
+By hand, that is:
+
+```bash
 supabase start          # first time downloads the Docker images; later starts take seconds
 supabase db reset       # rebuilds the local DB from supabase/migrations + supabase/seed.sql
 cd app && flutter run -d chrome --dart-define-from-file=env.local.json
 ```
+
+The script uses Chrome, or Brave/Edge when Chrome isn't installed.
 
 - Log in as `anna@example.com` or `marco@example.com`, password `cookbook`
   (created by `supabase/seed.sql`, along with a few recipes).
