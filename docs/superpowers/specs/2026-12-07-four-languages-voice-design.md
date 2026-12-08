@@ -15,8 +15,9 @@ you speak French, you get a French recipe. No translation.
 - Voice recipes in all four languages: transcription, model instructions
   and examples are language-aware; a stronger model than Mistral Nemo.
 - Recordings up to 3:00 (was 2:00).
-- The recording sheet has its own language choice, independent of the app
-  language; it starts on the app's language every time.
+- The recipe language is the app language (changed 2026-12-08, replacing a
+  separate choice in the recording sheet): one setting for the whole app,
+  simpler and cleaner. The model's instructions are written in that language.
 
 ## Non-goals
 
@@ -57,35 +58,24 @@ choice is about writing quality per language and reliable JSON.
 
 **Recording sheet** (`app/lib/ui/voice/voice_recipe_sheet.dart`)
 - `maxVoiceRecording = Duration(minutes: 3)`.
-- Above the record button, in the ready phase: "Language of the recipe" with
-  the four language names in their own language (Italiano · English ·
-  Español · Français), same word-choice style as the profile page. Starts on
-  the app's language (falls back to Italian if the app language is not
-  one of the four). Not remembered between recordings. While recording or
-  sending, the chosen language is shown but cannot change.
+- No language choice in the sheet: it uses the app's language (Italian if
+  the app is ever in a language the voice function doesn't know). A note
+  says which language to speak and that it changes on your page, e.g.
+  "Speak in English: the recipe will be written in English. To record in
+  another language, change the language on your page."
 - The upload sends a `language` form field (`it|en|es|fr`) next to the audio.
-
-```
-Record a recipe
-Tell the recipe as you would tell a friend…
-
-Language of the recipe
-[Italiano]  English  Español  Français
-
-              ( 🎤 )
-         Start recording
-  Up to 3 minutes. Recording stops by itself at 3:00.
-```
 
 **Voice function** (`supabase/functions/voice-recipe/`)
 - Reads `language`; accepts only `it|en|es|fr`. Missing or unknown → old
   behaviour (Whisper detects the language, model writes in the speaker's
   language), so older app versions keep working.
 - Whisper gets `language=<code>` and a vocabulary hint in that language.
-- The system prompt is built per language (a pure helper in `schema.ts`,
-  unit-tested): "Write in <Language>", ingredient examples and the
-  "to taste" form for that language (q.b. / to taste / al gusto / à
-  volonté), and utensil synonyms in that language. The schema descriptions
+- The system prompt is written entirely in the recipe's language (pure
+  helpers in `prompts.ts`, unit-tested): the rules, ingredient examples, the
+  "to taste" form (q.b. / to taste / al gusto / au goût) and utensil
+  names. JSON field names, utensil keys and "savoury"/"sweet" stay English.
+  Without a language: English instructions, "write in the speaker's
+  language". The schema descriptions
   lose their Italian-only examples.
 - DeepInfra chat model → Mistral Small 3.2 (expected id
   `mistralai/Mistral-Small-3.2-24B-Instruct-2506`; verify on DeepInfra, and
@@ -101,11 +91,10 @@ Language of the recipe
 
 ## Calls I made (check these)
 
-- If someone picks French but speaks Italian, we don't try to detect it: the
-  forced language may produce a poor transcript, and the user sees the result
-  in the editor before saving. The picker is visible enough to avoid this.
-- The language choice resets to the app language each time (as asked) rather
-  than remembering the last one.
+- If someone's app is in French but they speak Italian, we don't try to
+  detect it: the forced language may produce a poor transcript, and the user
+  sees the result in the editor before saving. The note in the sheet names
+  the language to avoid this.
 - Spanish and French UI text is written by me; worth a read by a native
   speaker among the family and friends.
 

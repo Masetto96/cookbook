@@ -10,24 +10,27 @@ Deno.test("parseLanguage accepts the four codes only", () => {
   }
 });
 
-Deno.test("systemPrompt names the language and its 'to taste' form", () => {
-  const cases = {
-    it: ["Italian", "q.b."],
-    en: ["English", "to taste"],
-    es: ["Spanish", "al gusto"],
-    fr: ["French", "au goût"],
+Deno.test("systemPrompt is written in the recipe's language", () => {
+  // Phrases each prompt must contain, in its own language.
+  const phrases = {
+    it: ["Scrivi in italiano", "Non tradurre", "nomi dei piatti", "q.b.", "forno"],
+    en: ["Write in English", "Do not translate", "dish names", "to taste", "oven"],
+    es: ["Escribe en español", "No traduzcas", "nombres de los platos", "al gusto", "horno"],
+    fr: ["Écris en français", "Ne traduis pas", "noms des plats", "au goût", "four"],
   } as const;
   for (const lang of VOICE_LANGUAGES) {
     const p = systemPrompt(lang);
-    assertStringIncludes(p, `Write in ${cases[lang][0]}`);
-    assertStringIncludes(p, cases[lang][1]);
-    assertStringIncludes(p, "Do not translate");
-    assertStringIncludes(p, "dish names");
-    for (const u of UTENSILS) assertStringIncludes(p, u);
+    for (const phrase of phrases[lang]) assertStringIncludes(p, phrase);
+    // The JSON contract stays the same in every language.
+    for (const key of [...UTENSILS, "is_recipe", '"savoury"', '"sweet"']) assertStringIncludes(p, key);
+  }
+  // Only the English prompt is in English.
+  for (const lang of ["it", "es", "fr"] as const) {
+    for (const english of ["Never invent", "Do not translate", "the speaker said"]) {
+      assertEquals(systemPrompt(lang).includes(english), false, `${lang} prompt has "${english}"`);
+    }
   }
   assertEquals(systemPrompt("fr").includes("q.b."), false);
-  assertStringIncludes(systemPrompt("fr"), "four");
-  assertStringIncludes(systemPrompt("es"), "horno");
 });
 
 Deno.test("systemPrompt without a language keeps the speaker's language", () => {
