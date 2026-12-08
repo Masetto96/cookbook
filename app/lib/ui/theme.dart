@@ -145,7 +145,7 @@ class Notebook extends ThemeExtension<Notebook> {
         cover: Palette.indigo,
         spine: const Color(0xFF2E3046),
         onCover: Palette.eggshell,
-        band: Palette.peach,
+        band: Palette.pink,
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -168,7 +168,7 @@ class Notebook extends ThemeExtension<Notebook> {
         cover: const Color(0xFF3C3F5C),
         spine: const Color(0xFF2A2C42),
         onCover: Palette.nightInk,
-        band: const Color(0xFFB4634F),
+        band: const Color(0xFFC08472),
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -188,7 +188,8 @@ class Notebook extends ThemeExtension<Notebook> {
         rule: n.onCover.withValues(alpha: 0.4),
         margin: n.margin,
         shadow: n.shadow,
-        highlight: n.band,
+        // Peach, not the band's pink: light writing must still read on it.
+        highlight: n.isNight ? const Color(0xFFB4634F) : Palette.peach,
         tabs: n.tabs,
         onTabs: n.onTabs,
         toggleTab: n.toggleTab,
