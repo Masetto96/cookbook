@@ -139,8 +139,11 @@ allow. Never put the `service_role` key in the app.
 - **`develop` holds the latest changes.** Feature branches merge into `develop`; a push
   there only runs `flutter analyze` and `flutter test` (`.github/workflows/ci.yml`) and
   deploys nothing.
-- **To release**, merge `develop` into `main`. If `supabase/functions/` changed, also run
-  `supabase functions deploy voice-recipe`.
+- **To release**, merge `develop` into `main`. Edge functions are not deployed by the
+  integration: if `supabase/functions/` changed, deploy each changed function by hand
+  (`supabase functions deploy link-recipe`, `supabase functions deploy voice-recipe`; a
+  change in `_shared/` means both), right after the merge so the web app and the
+  functions go out together.
 
 Never run `supabase db push` from `develop`: the CLI is linked to the production project,
 so it would apply unreleased migrations there.
