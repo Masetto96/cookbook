@@ -4,7 +4,8 @@
 
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
-grant anon, authenticated to current_user;
+do $$ begin create role supabase_auth_admin nologin; exception when duplicate_object then null; end $$;
+grant anon, authenticated, supabase_auth_admin to current_user;
 
 create schema extensions;
 create schema auth;

@@ -51,16 +51,30 @@ public anon key and never filters for permissions itself.
    supabase db push
    ```
    or by pasting the files from `supabase/migrations/` into the SQL editor, in order.
-3. **Authentication → Sign In / Providers**: keep Email enabled and turn off
-   "Allow new users to sign up". Invited users can still log in.
-4. **Authentication → Emails → Magic Link** template: the app logs in with a code, so the
-   email must contain the code. Add something like:
-   `Your code: {{ .Token }}`
-5. **Authentication → Users → Invite user** for each person. When they open the app they
-   type their email and get a code.
+3. **Authentication → Emails → SMTP Settings**: Supabase Auth sends the sign-in codes,
+   and its built-in sender only delivers to your own Supabase team (about 2 emails an
+   hour), so friends would never get one. Use [Resend](https://resend.com)'s SMTP:
+   host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key, and a
+   sender on a domain you verified in Resend.
+4. **Authentication → Emails → Templates**: the app signs in with a code, so both
+   **Confirm sign up** (sent the first time, when the account is made) and **Magic Link**
+   (every time after) must show `{{ .Token }}` instead of a link. Paste
+   `supabase/templates/sign_in_code.html` into both.
+5. **Authentication → Hooks → Add hook → Before User Created**: Postgres, function
+   `private.before_user_created`. It refuses every address that isn't on the invite list.
+6. **Authentication → Sign In / Providers**: keep Email enabled and turn **on** "Allow new
+   users to sign up". The hook does the gatekeeping. Do this last, after step 5.
 
-For more than a few invites a day, configure your own SMTP (Authentication → Emails);
-the built-in sender is heavily rate-limited.
+**Inviting someone** is one line in the SQL editor (`name` is what the cookbook calls
+them until they change it):
+
+```sql
+insert into private.allowed_emails (email, name) values ('maria@example.com', 'Zia Maria');
+```
+
+They open the app, type that email, and get a 6-digit code; the first time, that makes
+their account. Taking someone off the list only stops them joining: to remove a member,
+delete them in Authentication → Users.
 
 ## 2. Flutter app
 
@@ -148,8 +162,10 @@ cd app && flutter run -d chrome --dart-define-from-file=env.local.json
 
 The script uses Chrome, or Brave/Edge when Chrome isn't installed.
 
-- Log in as `anna@example.com` or `marco@example.com`, password `cookbook`
-  (created by `supabase/seed.sql`, along with a few recipes).
+- Sign in as `anna@example.com` or `marco@example.com` (created by `supabase/seed.sql`,
+  along with a few recipes): the code arrives in http://localhost:54324.
+  `giulia@example.com` is invited but has no account yet, to try joining; any other
+  address is refused.
 - `app/env.local.json` points the app at the local API; `app/env.json` stays the
   production one.
 - Local Studio (table editor, SQL): http://localhost:54323. Emails the local auth sends

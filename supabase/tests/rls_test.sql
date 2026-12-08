@@ -2,7 +2,7 @@
 \set ON_ERROR_STOP on
 
 create schema t;
-grant usage on schema t to anon, authenticated;
+grant usage on schema t to anon, authenticated, supabase_auth_admin;
 
 create function t.ok(cond boolean, msg text) returns void language plpgsql as $$
 begin
@@ -49,7 +49,7 @@ begin
   raise exception 'FAIL: expected banned_word: %', msg;
 end $$;
 
-grant execute on all functions in schema t to anon, authenticated;
+grant execute on all functions in schema t to anon, authenticated, supabase_auth_admin;
 
 create function t.login(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false);
@@ -535,7 +535,10 @@ select t.ok((select not has_table_privilege('authenticated', oid, 'select')
             'no API role has privileges on the word list');
 select t.ok((select relrowsecurity from pg_class where oid = (select oid from word_tbl)),
             'word list has RLS enabled');
-select t.ok((select count(*) = 0 from pg_policies where schemaname = 'private'), 'word list has no policies');
+select t.ok((select count(*) = 0 from pg_policies where schemaname = 'private' and tablename = 'banned_words'), 'word list has no policies');
+select t.ok((select bool_and(roles = '{supabase_auth_admin}' and cmd = 'SELECT') and count(*) = 1
+               from pg_policies where schemaname = 'private' and tablename = 'allowed_emails'),
+            'the invite list has one policy: Auth reads it');
 select t.fails($$select public.reject_banned_words()$$, 'trigger function not callable');
 select t.ok((select count(*) = 1 from pg_policies
               where schemaname = 'public' and tablename = 'recipe_ingredients'
@@ -728,6 +731,49 @@ reset role;
 select t.ok((select count(*) = 0 from public.recipe_reports), 'reports go with the recipe');
 set role authenticated;
 
+-- Invite list --------------------------------------------------------------------
+reset role;
+insert into private.allowed_emails (email, name) values
+  (' Maria@Example.com ', ' Zia Maria '),
+  ('nina@example.com', null);
+select t.fails($$insert into private.allowed_emails (email) values ('maria@example.com')$$,
+               'an address is on the invite list once, whatever its case');
+select t.fails($$insert into private.allowed_emails (email) values ('not an email')$$,
+               'only email addresses go on the invite list');
+select t.fails($$insert into private.allowed_emails (email, name) values ('x@example.com', '  ')$$,
+               'a blank name is refused');
+
+set role supabase_auth_admin;
+select t.ok(private.before_user_created('{"user":{"email":"maria@example.com"}}') = '{}',
+            'the hook lets a listed address join');
+select t.ok(private.before_user_created('{"user":{"email":"MARIA@example.COM"}}') = '{}',
+            'the hook ignores case');
+select t.ok(private.before_user_created('{"user":{"email":"eve@example.com"}}') -> 'error' ->> 'http_code' = '403',
+            'the hook refuses an address that is not listed, with a 403');
+select t.ok(private.before_user_created('{"user":{"email":"eve@example.com"}}') -> 'error' ->> 'message' <> '',
+            'the refusal carries a message');
+select t.ok(private.before_user_created('{"user":{"phone":"393331234567"}}') -> 'error' ->> 'http_code' = '403',
+            'the hook refuses a sign-up without an email');
+select t.fails($$select * from public.profiles$$, 'the hook role reads nothing but the list');
+reset role;
+
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000f1', 'maria@example.com'),
+  ('00000000-0000-0000-0000-0000000000f2', 'nina@example.com');
+select t.ok((select display_name = 'Zia Maria' from public.profiles where id = '00000000-0000-0000-0000-0000000000f1'),
+            'a new member is called by their name on the invite list');
+select t.ok((select display_name = 'nina' from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
+            'without a name on the list, the part of the email before the @');
+select t.ok((select display_name = 'Alice' from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'a display name sent with the sign-up still wins');
+
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.fails($$select * from private.allowed_emails$$, 'members cannot read the invite list');
+select t.fails($$insert into private.allowed_emails (email) values ('eve@example.com')$$,
+               'members cannot add to the invite list');
+select t.fails($$select private.before_user_created('{}')$$, 'members cannot call the hook');
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -742,6 +788,8 @@ select t.fails($$select public.save_recipe_content('10000000-0000-0000-0000-0000
 select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read ingredients');
 select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
 select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
+select t.fails($$select * from private.allowed_emails$$, 'anon cannot read the invite list');
+select t.fails($$select private.before_user_created('{}')$$, 'anon cannot call the hook');
 select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
 select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
                'anon cannot report');

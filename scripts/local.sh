@@ -6,7 +6,8 @@
 #   scripts/local.sh --no-pull    skip git pull
 #   scripts/local.sh --debug      debug mode: hot reload, but much slower in the browser
 #
-# Log in as anna@example.com or marco@example.com, password "cookbook".
+# Sign in as anna@example.com or marco@example.com: the code arrives in
+# http://localhost:54324 (giulia@example.com is invited but has no account yet).
 # Production is never touched: the app uses app/env.local.json.
 set -euo pipefail
 
