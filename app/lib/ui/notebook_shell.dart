@@ -24,8 +24,8 @@ const double notebookWideBreakpoint = 900;
 
 /// The open notebook lying on the table, around every signed-in page.
 ///
-/// Wide: a two-page spread with the spine in the middle and a few pages
-/// showing underneath; coloured index tabs stick out of the right edge, the
+/// Wide: a two-page spread bound with twin wire rings in the middle, a few
+/// pages showing underneath; coloured index tabs stick out of the right edge, the
 /// open one page-coloured and joined to the page. Phone: one page, the tabs
 /// as narrow strips down its right edge. The logo (home) and, inside the
 /// notebook, a back arrow sit in the left page's margin.
@@ -251,6 +251,15 @@ class _SpinePainter extends CustomPainter {
   final Notebook n;
   final bool wide;
 
+  /// The gap between the two pages of a spread, and how far each punched
+  /// hole is from it.
+  static const double gap = 12;
+  static const double holeIn = 13;
+
+  /// Between two pairs of rings, and between the two rings of a pair.
+  static const double pitch = 46;
+  static const double twin = 9;
+
   @override
   void paint(Canvas canvas, Size size) {
     final dark = n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.22);
@@ -262,17 +271,59 @@ class _SpinePainter extends CustomPainter {
       return;
     }
     final x = size.width / 2;
-    final left = Rect.fromLTRB(x - 26, 0, x, size.height);
-    final right = Rect.fromLTRB(x, 0, x + 26, size.height);
-    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [clear, dark]).createShader(left));
-    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [dark, clear]).createShader(right));
-    canvas.drawLine(
-      Offset(x, 0),
-      Offset(x, size.height),
-      Paint()
-        ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.25)
-        ..strokeWidth = 1,
-    );
+
+    // Two sheets with the table showing between them, a soft shadow on each
+    // inner edge.
+    canvas.drawRect(Rect.fromLTRB(x - gap / 2, 0, x + gap / 2, size.height), Paint()..color = n.table);
+    final soft = n.shadow.withValues(alpha: n.isNight ? 0.35 : 0.12);
+    final left = Rect.fromLTRB(x - gap / 2 - 18, 0, x - gap / 2, size.height);
+    final right = Rect.fromLTRB(x + gap / 2, 0, x + gap / 2 + 18, size.height);
+    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
+    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
+
+    // Twin wire rings, through a hole in each page.
+    final metal = n.isNight ? const Color(0xFF8E919C) : const Color(0xFF9A9DA6);
+    final edge = n.isNight ? const Color(0xFF4A4D58) : const Color(0xFF6B6E78);
+    final shine = n.isNight ? const Color(0xFFC9CCD4) : const Color(0xFFF1F2F5);
+    final hole = Paint()..color = n.table;
+    final holeEdge = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final shadow = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    Paint wire(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    final body = wire(edge, 3.6), face = wire(metal, 2.4), light = wire(shine, 0.9);
+
+    final count = ((size.height - pitch) / pitch).floor();
+    final top = (size.height - (count - 1) * pitch) / 2;
+    for (var i = 0; i < count; i++) {
+      for (final dy in [-twin / 2, twin / 2]) {
+        final y = top + i * pitch + dy;
+        final a = Offset(x - holeIn, y), b = Offset(x + holeIn, y);
+        for (final c in [a, b]) {
+          final r = Rect.fromCenter(center: c, width: 5, height: 5);
+          canvas.drawOval(r, hole);
+          canvas.drawOval(r, holeEdge);
+        }
+        // The ring arches over the gap, from one hole to the other.
+        final ring = Path()
+          ..moveTo(a.dx, a.dy)
+          ..quadraticBezierTo(x, y - 9, b.dx, b.dy);
+        canvas.drawPath(ring.shift(const Offset(0, 3)), shadow);
+        canvas.drawPath(ring, body);
+        canvas.drawPath(ring, face);
+        canvas.drawPath(ring.shift(const Offset(0, -0.8)), light);
+      }
+    }
   }
 
   @override
