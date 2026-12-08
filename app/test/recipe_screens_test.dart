@@ -4,6 +4,7 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/recipe_detail_screen.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
+import 'package:cookbook/ui/link/link_recipe_sheet.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
@@ -184,12 +185,84 @@ void main() {
     await pumpNotebook(tester, location: '/new');
     expect(find.text('Record by voice'), findsOneWidget);
     expect(find.textContaining('Your voice is not saved'), findsOneWidget);
+    expect(find.text('From a link'), findsOneWidget);
     expect(_choice('Pot (automatic)'), findsOneWidget);
 
     await tester.ensureVisible(_choice('Fish'));
     await tester.tap(_choice('Fish'));
     await tester.pump();
     expect(tester.widget<Semantics>(_choice('Fish')).properties.selected, isTrue);
+  });
+
+  group('from a link', () {
+    const url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci';
+    setUp(() {
+      linkRecipeClient = (request) async => {
+            'title': 'Pasta e ceci',
+            'kind': 'savoury',
+            'servings': 4,
+            'description': '',
+            'ingredients': ['200 g ceci', '250 g ditalini'],
+            'steps': ['Cuoci i ceci.', 'Aggiungi la pasta.'],
+            'utensils': ['pot'],
+            'source_url': request.url ?? '',
+          };
+    });
+
+    List<String> fields(WidgetTester tester) =>
+        [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
+
+    Future<void> tapText(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> importLink(WidgetTester tester) async {
+      await pumpNotebook(tester, location: '/new');
+      await tapText(tester, find.text('From a link'));
+      await tester.enterText(find.descendant(of: find.byType(LinkRecipeSheet), matching: find.byType(TextField)), url);
+      await tapText(tester, find.widgetWithText(FilledButton, 'Read it'));
+    }
+
+    testWidgets('fills the page and credits the source', (tester) async {
+      await importLink(tester);
+      expect(find.byType(LinkRecipeSheet), findsNothing);
+      expect(fields(tester), containsAll(['Pasta e ceci', '200 g ceci\n250 g ditalini']));
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      expect(find.byTooltip('Remove the source'), findsOneWidget);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, url);
+    });
+
+    testWidgets('the source can be removed before saving', (tester) async {
+      await importLink(tester);
+      await tapText(tester, find.byTooltip('Remove the source'));
+      expect(find.text('Source: giallozafferano.it'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, isNull);
+    });
+
+    testWidgets('editing my recipe keeps its source', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      expect(find.text('From a link'), findsNothing);
+      expect(find.text('Source: blog.example.com'), findsOneWidget);
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, 'https://blog.example.com/torta');
+    });
+
+    testWidgets('my version of a credited recipe keeps the credit, for good', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r6');
+      await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
+      expect(find.text('From a link'), findsNothing);
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      expect(find.byTooltip('Remove the source'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, 'https://www.giallozafferano.it/ricetta/crostata');
+    });
   });
 
   testWidgets('feedback: send is off until something is written, then thanks in place', (tester) async {
