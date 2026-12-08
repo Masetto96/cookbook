@@ -43,3 +43,17 @@ create function storage.foldername(name text) returns text[] language sql immuta
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;
 grant execute on function storage.foldername(text) to authenticated;
+
+-- Vault: secrets as a plain table. pg_net: http_post records the request in
+-- net.sent instead of sending it.
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+
+create schema net;
+create table net.sent (id bigserial primary key, url text, body jsonb, headers jsonb);
+create function net.http_post(
+  url text, body jsonb default '{}', params jsonb default '{}',
+  headers jsonb default '{}', timeout_milliseconds integer default 5000)
+returns bigint language sql as $$
+  insert into net.sent (url, body, headers) values ($1, $2, $4) returning id
+$$;

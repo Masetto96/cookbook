@@ -569,6 +569,35 @@ select t.fails($$delete from public.feedback$$, 'cannot delete feedback');
 reset role;
 select t.ok((select count(*) = 1 and bool_and(user_id = '00000000-0000-0000-0000-00000000000b')
                from public.feedback), 'feedback stored once, under the sender');
+
+-- Admin emails: nothing goes out until Resend is set up in Vault
+select t.ok((select count(*) = 0 from net.sent), 'no email without the Resend settings');
+insert into vault.decrypted_secrets values ('resend_api_key', 're_test'), ('notify_email', 'maker@example.com');
+set role authenticated;
+select t.fails($$select private.email_admin('x', 'y', null)$$, 'members cannot send admin emails');
+insert into public.feedback (body) values ('Il timer ora va benissimo.');
+reset role;
+select t.ok((select count(*) = 1
+                and bool_and(url = 'https://api.resend.com/emails'
+                  and headers ->> 'Authorization' = 'Bearer re_test'
+                  and body -> 'to' = '["maker@example.com"]'
+                  and body ->> 'from' = 'Cookbook <onboarding@resend.dev>'
+                  and body ->> 'reply_to' = 'bob@example.com'
+                  and body ->> 'subject' = 'Cookbook feedback from Roberto 100%'
+                  and body ->> 'text' = E'Feedback from Roberto 100% (@bob, bob@example.com):\n\nIl timer ora va benissimo.')
+               from net.sent), 'feedback is emailed to the maker, replying to the sender');
+-- A failing send still stores the feedback
+alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_ok;
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+  headers jsonb default '{}', timeout_milliseconds integer default 5000)
+returns bigint language plpgsql as $$ begin raise exception 'network down'; end $$;
+set role authenticated;
+insert into public.feedback (body) values ('Terzo messaggio.');
+reset role;
+drop function net.http_post(text, jsonb, jsonb, jsonb, integer);
+alter function net.http_post_ok(text, jsonb, jsonb, jsonb, integer) rename to http_post;
+select t.ok((select count(*) = 3 from public.feedback), 'feedback is stored even when the email fails');
+delete from net.sent;
 set role authenticated;
 
 -- Following ----------------------------------------------------------------------
@@ -679,6 +708,13 @@ select t.fails($$delete from public.recipe_reports$$, 'cannot delete reports');
 reset role;
 select t.ok((select count(*) = 1 and bool_and(reporter_id = '00000000-0000-0000-0000-00000000000b' and recipe_id = '10000000-0000-0000-0000-0000000000a1')
                from public.recipe_reports), 'report stored once, under the reporter');
+select t.ok((select count(*) = 1
+                and bool_and(body ->> 'subject' = 'Cookbook: recipe reported: Pasta e ceci'
+                  and body ->> 'reply_to' = 'bob@example.com'
+                  and body ->> 'text' = E'Roberto 100% (@bob, bob@example.com) reported "Pasta e ceci" by Alice (@alice, alice@example.com).\n'
+                                     || E'Recipe id: 10000000-0000-0000-0000-0000000000a1\n\n'
+                                     || E'Reason:\nCopiata parola per parola da un blog')
+               from net.sent), 'reports are emailed to the maker');
 set role authenticated;
 
 select t.login('00000000-0000-0000-0000-00000000000a');

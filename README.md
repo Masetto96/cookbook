@@ -94,6 +94,21 @@ supabase secrets set DEEPINFRA_API_KEY=...
 Nothing they receive (audio, pages, text, screenshots) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
+Feedback (About page) and recipe reports are emailed to you through
+[Resend](https://resend.com) (free plan). Make an API key there, then add two secrets
+in the Supabase SQL editor; they are kept in Vault, not in the repo:
+
+```sql
+select vault.create_secret('re_...', 'resend_api_key');
+select vault.create_secret('you@example.com', 'notify_email');
+```
+
+Until you verify a domain in Resend, `notify_email` must be the address you signed up to
+Resend with. After verifying one, set a sender too:
+`select vault.create_secret('Cookbook <feedback@yourdomain>', 'notify_from');`.
+Without these secrets nothing is sent, and either way everything is still stored and visible
+in the dashboard. If an email doesn't arrive, look at `net._http_response` for Resend's reply.
+
 The anon key in `env.json` is meant to be public; it only grants what the RLS policies
 allow. Never put the `service_role` key in the app.
 
