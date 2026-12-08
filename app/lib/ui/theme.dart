@@ -165,6 +165,33 @@ class Notebook extends ThemeExtension<Notebook> {
         bodyFamily: bodyFamily,
       );
 
+  /// For writing straight on the cover's cloth (the login, the back cover):
+  /// [n]'s cover is the paper, written on in its [onCover] colour, and the
+  /// lines and quiet text are that colour, fainter. On the day and the night
+  /// cover alike: both are dark cloth.
+  static Notebook onCloth(Notebook n) => Notebook(
+        brightness: Brightness.dark,
+        table: n.table,
+        paper: n.cover,
+        sheets: n.sheets,
+        ink: n.onCover,
+        pencil: n.onCover.withValues(alpha: 0.8),
+        error: const Color(0xFFF7B4A2),
+        rule: n.onCover.withValues(alpha: 0.4),
+        margin: n.margin,
+        shadow: n.shadow,
+        highlight: n.band,
+        tabs: n.tabs,
+        onTabs: n.onTabs,
+        toggleTab: n.toggleTab,
+        cover: n.cover,
+        spine: n.spine,
+        onCover: n.onCover,
+        band: n.band,
+        titleFamily: n.titleFamily,
+        bodyFamily: n.bodyFamily,
+      );
+
   /// The notebook of the current theme (the day one if the theme has none,
   /// e.g. in a bare test app).
   static Notebook of(BuildContext context) => Theme.of(context).extension<Notebook>() ?? day();
@@ -243,8 +270,14 @@ bool useGoogleFonts = true;
 const _radius = BorderRadius.all(Radius.circular(4));
 const _shape = RoundedRectangleBorder(borderRadius: _radius);
 
-/// The app's theme: day ([Brightness.light]) or night notebook.
-ThemeData buildNotebookTheme(Brightness brightness) {
+/// The app's theme: day ([Brightness.light]) or night notebook; with
+/// [onCloth], for writing on that notebook's cover ([Notebook.onCloth]).
+ThemeData buildNotebookTheme(Brightness brightness, {bool onCloth = false}) =>
+    _themes.putIfAbsent((brightness, onCloth, useGoogleFonts), () => _buildTheme(brightness, onCloth));
+
+final _themes = <(Brightness, bool, bool), ThemeData>{};
+
+ThemeData _buildTheme(Brightness brightness, bool onCloth) {
   final title = useGoogleFonts ? GoogleFonts.getFont('Playwrite IT Moderna').fontFamily : null;
   final body = useGoogleFonts ? GoogleFonts.nunito().fontFamily : null;
   // Load the weights the app uses.
@@ -254,9 +287,11 @@ ThemeData buildNotebookTheme(Brightness brightness) {
     }
     GoogleFonts.nunito(fontStyle: FontStyle.italic);
   }
-  final n = brightness == Brightness.dark
+  final notebook = brightness == Brightness.dark
       ? Notebook.night(titleFamily: title, bodyFamily: body)
       : Notebook.day(titleFamily: title, bodyFamily: body);
+  final n = onCloth ? Notebook.onCloth(notebook) : notebook;
+  brightness = n.brightness;
   final night = n.isNight;
   final onInk = n.paper;
 

@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
+import 'widgets/cover.dart';
 import 'widgets/paper.dart';
 
 /// The index tabs of the notebook, top to bottom.
@@ -326,193 +327,48 @@ class _MarginMarks extends StatelessWidget {
 
 /// The shut notebook: a cloth cover with a darker spine, the pages' edges
 /// showing underneath and an elastic band. The front has a pasted label with
-/// the logo; the back ([back]) has a ruled sheet pasted on it,
-/// where [child] is written.
+/// the logo; on the back ([back]) [child] is written straight on the cloth.
 class _Cover extends StatelessWidget {
   const _Cover({super.key, this.back = false, this.child});
 
   final bool back;
   final Widget? child;
 
-  /// Width of the spine, on the left.
-  static const double spine = 26;
-
-  /// The elastic band: its distance from the right edge, and its width.
-  static const double bandRight = 30;
-  static const double bandWidth = 10;
+  static const geometry = CoverGeometry();
 
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
     return RepaintBoundary(
       child: CustomPaint(
-        painter: _ClothPainter(n, band: !back),
-        child: back ? _backSheet(context) : _front(context),
+        painter: ClothPainter(n, geometry: back ? geometry.withoutBand : geometry),
+        child: back ? _back() : _front(context),
       ),
     );
   }
 
   Widget _front(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return LayoutBuilder(builder: (context, box) {
-      final room = box.maxWidth - spine - bandRight - bandWidth;
+      final room = box.maxWidth - geometry.spine - geometry.bandLeft;
       final logo = math.min(180.0, room - 80);
       return Padding(
-        padding: const EdgeInsets.only(left: spine, right: bandRight + bandWidth),
+        padding: EdgeInsets.only(left: geometry.spine, right: geometry.bandLeft),
         child: Column(
           children: [
             SizedBox(height: box.maxHeight * 0.16),
-            _Label(logoSize: logo),
+            CoverLabel(logoSize: logo, semanticLabel: l.appTitle),
           ],
         ),
       );
     });
   }
 
-  /// A ruled sheet pasted on the back cover.
-  Widget _backSheet(BuildContext context) {
-    final n = context.notebook;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(spine + 18, 22, 18, 22),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: n.paper,
-          borderRadius: const BorderRadius.all(Radius.circular(3)),
-          boxShadow: [
-            BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25), blurRadius: 3, offset: const Offset(0, 1.5)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(3)),
-          child: NotebookLayout(wide: false, child: child ?? const SizedBox()),
-        ),
-      ),
-    );
-  }
-}
-
-/// The label on the front cover, like the one on a school exercise book:
-/// paper with a double border and the cookbook's drawing, which says the
-/// name ("cook book") itself; screen readers hear the app's name.
-class _Label extends StatelessWidget {
-  const _Label({required this.logoSize});
-
-  final double logoSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: n.paper,
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
-        boxShadow: [
-          BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          border: Border.all(color: n.ink.withValues(alpha: 0.55), width: 1.2),
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
-        ),
-        child: Semantics(
-          header: true,
-          child: AppLogo.coloured(size: logoSize, semanticLabel: l.appTitle),
-        ),
-      ),
-    );
-  }
-}
-
-/// The cover's cloth: pages underneath at the edges, the cloth with a fine
-/// weave, the spine and its groove, and (front) the elastic band.
-class _ClothPainter extends CustomPainter {
-  const _ClothPainter(this.n, {required this.band});
-
-  final Notebook n;
-  final bool band;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const radius = BorderRadius.horizontal(left: Radius.circular(4), right: Radius.circular(12));
-    final shape = radius.toRRect(Offset.zero & size);
-
-    // A soft shadow on the table, and the pages' edges peeking out below.
-    canvas.drawRRect(
-      shape.shift(const Offset(0, 7)).inflate(2),
-      Paint()
-        ..color = n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.18)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-    );
-    final pages = radius.toRRect(Rect.fromLTRB(_Cover.spine, 4, size.width - 3, size.height + 4));
-    canvas.drawRRect(pages, Paint()..color = n.sheets.last);
-    for (var i = 1; i <= 2; i++) {
-      final y = size.height + i * 1.4;
-      canvas.drawLine(
-        Offset(_Cover.spine + 4, y),
-        Offset(size.width - 10, y),
-        Paint()
-          ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.18)
-          ..strokeWidth = 0.8,
+  /// Written on the back cover, like the blurb on the back of a book.
+  Widget _back() => Padding(
+        padding: EdgeInsets.only(left: geometry.spine),
+        child: OnCloth(child: NotebookLayout(wide: false, child: child ?? const SizedBox())),
       );
-    }
-
-    // The cloth, with a fine diagonal weave.
-    canvas.drawRRect(shape, Paint()..color = n.cover);
-    canvas.save();
-    canvas.clipRRect(shape);
-    final weave = Paint()
-      ..color = n.onCover.withValues(alpha: n.isNight ? 0.025 : 0.035)
-      ..strokeWidth = 1;
-    for (var d = -size.height; d < size.width; d += 4) {
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), weave);
-    }
-
-    // The spine: darker cloth, a light edge and the groove where it bends.
-    canvas.drawRect(Rect.fromLTWH(0, 0, _Cover.spine, size.height), Paint()..color = n.spine);
-    canvas.drawLine(
-      const Offset(_Cover.spine, 0),
-      Offset(_Cover.spine, size.height),
-      Paint()
-        ..color = n.onCover.withValues(alpha: 0.12)
-        ..strokeWidth = 1,
-    );
-    final groove = Rect.fromLTWH(_Cover.spine + 4, 0, 6, size.height);
-    canvas.drawRect(
-      groove,
-      Paint()
-        ..shader = LinearGradient(colors: [
-          n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3),
-          n.shadow.withValues(alpha: 0),
-        ]).createShader(groove),
-    );
-
-    // The elastic band, with its shadow on the cloth.
-    if (band) {
-      final x = size.width - _Cover.bandRight - _Cover.bandWidth;
-      final shadow = Rect.fromLTWH(x - 5, 0, 5, size.height);
-      canvas.drawRect(
-        shadow,
-        Paint()
-          ..shader = LinearGradient(colors: [
-            n.shadow.withValues(alpha: 0),
-            n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.3),
-          ]).createShader(shadow),
-      );
-      canvas.drawRect(Rect.fromLTWH(x, 0, _Cover.bandWidth, size.height), Paint()..color = n.band);
-      final edge = Paint()
-        ..color = n.shadow.withValues(alpha: 0.25)
-        ..strokeWidth = 1;
-      canvas.drawLine(Offset(x + 0.5, 0), Offset(x + 0.5, size.height), edge);
-      canvas.drawLine(Offset(x + _Cover.bandWidth - 0.5, 0), Offset(x + _Cover.bandWidth - 0.5, size.height), edge);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_ClothPainter old) => old.n != n || old.band != band;
 }
 
 // ------------------------------------------------------------- the tabs

@@ -3,23 +3,36 @@ import 'package:material_ui/material_ui.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
+import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 
-/// "What is this?", written on the sheet pasted on the notebook's back
-/// cover: a short note about the cookbook, then a place to tell whoever made
-/// it what you think.
+/// "What is this?", written on the notebook's back cover like the blurb on
+/// the back of a book: a short note about the cookbook, a place to tell
+/// whoever made it what you think, and the logo at the foot.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return RuledPaper(
-      child: PageScroll(
-        maxWidth: 560,
-        children: [PageTitle(l.tabAbout), Lines(l.aboutBody), const Gap(2), const FeedbackNote()],
-      ),
+    final n = context.notebook;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final side = box.maxWidth < 420 ? 24.0 : 44.0;
+        return PageScroll(
+          maxWidth: 460,
+          sides: (left: side, right: side),
+          children: [
+            PageTitle(l.tabAbout),
+            Lines(l.aboutBody),
+            const Gap(2),
+            const FeedbackNote(),
+            const Gap(2),
+            OnRules(centre: true, child: Center(child: AppLogo(size: 40, color: n.pencil))),
+          ],
+        );
+      },
     );
   }
 }
