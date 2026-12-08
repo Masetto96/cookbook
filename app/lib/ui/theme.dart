@@ -14,6 +14,11 @@ abstract final class Palette {
   /// The table the notebook lies on.
   static const table = Color(0xFFE8E2C6);
 
+  /// The ruled lines, beige like the app icon's: [beige] is the icon's,
+  /// [ruleBeige] a shade deeper so a 1 px line still shows on the paper.
+  static const beige = Color(0xFFE4D6B8);
+  static const ruleBeige = Color(0xFFD9C8A2);
+
   // Night notebook.
   static const nightPaper = Color(0xFF2B2D3E);
   static const nightTable = Color(0xFF1D1E28);
@@ -127,7 +132,7 @@ class Notebook extends ThemeExtension<Notebook> {
         ink: Palette.indigo,
         pencil: const Color(0xFF5F6178),
         error: const Color(0xFF9A3B26),
-        rule: Palette.teal.withValues(alpha: 0.55),
+        rule: Palette.ruleBeige,
         margin: Palette.peach,
         shadow: Palette.indigo,
         highlight: Palette.apricot,
@@ -150,7 +155,7 @@ class Notebook extends ThemeExtension<Notebook> {
         ink: Palette.nightInk,
         pencil: const Color(0xFFB5B0A0),
         error: const Color(0xFFF19A83),
-        rule: Palette.teal.withValues(alpha: 0.22),
+        rule: Palette.beige.withValues(alpha: 0.22),
         margin: Palette.peach.withValues(alpha: 0.7),
         shadow: const Color(0xFF000000),
         highlight: const Color(0xFF7A6540),
