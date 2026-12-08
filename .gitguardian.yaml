@@ -1,0 +1,8 @@
+# GitGuardian secret scanning settings.
+# Tests use made-up emails, sign-in codes and password hashes that look like
+# credentials, so they are not scanned. Real keys never belong in these folders.
+version: 2
+secret:
+  ignored_paths:
+    - "app/test/**"
+    - "supabase/tests/**"
