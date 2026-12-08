@@ -35,7 +35,8 @@ class HugIcon extends StatelessWidget {
             t: t,
             ink: color ?? n.ink,
             paper: n.paper,
-            heart: n.margin,
+            // Peach, not the margin's paler pink: a small heart needs the colour.
+            heart: n.isNight ? Palette.peach.withValues(alpha: 0.7) : Palette.peach,
           ),
         ),
       ),
