@@ -8,12 +8,37 @@ import 'theme.dart';
 import 'widgets/cover.dart';
 import 'widgets/paper.dart';
 
-/// Email + password login, written on the shut notebook's cover, seen close
-/// up: the label with the logo, and the sign-in beside it (under it on
-/// phones). Accounts are created by hand in the Supabase dashboard (sign-ups
-/// are off), so no email is sent.
+/// The two calls the sign-in makes. Tests stand in for Supabase with their own.
+abstract class CodeSignIn {
+  /// Emails a 6-digit code. The first time, this also creates the account,
+  /// which the invite list allows or refuses (403).
+  Future<void> sendCode(String email);
+
+  /// Signs in with the code; the router then leaves the login page.
+  Future<void> verifyCode(String email, String code);
+}
+
+class SupabaseCodeSignIn implements CodeSignIn {
+  const SupabaseCodeSignIn();
+
+  GoTrueClient get _auth => Supabase.instance.client.auth;
+
+  @override
+  Future<void> sendCode(String email) => _auth.signInWithOtp(email: email);
+
+  @override
+  Future<void> verifyCode(String email, String code) =>
+      _auth.verifyOTP(type: OtpType.email, email: email, token: code);
+}
+
+/// Sign-in with a code sent by email, written on the shut notebook's cover,
+/// seen close up: the label with the logo, and the sign-in beside it (under it
+/// on phones). Only addresses on the invite list can join (see migration
+/// 20261208000011_invite_list.sql); there are no passwords.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.auth = const SupabaseCodeSignIn()});
+
+  final CodeSignIn auth;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -21,41 +46,100 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _code = TextEditingController();
+
+  /// The address the code went to; null while asking for the email.
+  String? _sentTo;
+  bool _resent = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
+    _code.dispose();
     super.dispose();
   }
 
-  Future<void> _signIn() async {
-    final l = AppLocalizations.of(context);
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = l.loginWrongPassword);
-      return;
-    }
+  Future<void> _run(Future<void> Function() action, String Function(AuthException) onAuthError) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _email.text.trim(),
-        password: _password.text,
-      );
-      // The router redirects to home on sign-in.
-    } on AuthException {
-      if (mounted) setState(() => _error = l.loginWrongPassword);
+      await action();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = onAuthError(e));
     } catch (_) {
-      if (mounted) setState(() => _error = l.genericError);
+      if (mounted) setState(() => _error = AppLocalizations.of(context).genericError);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// The typed email, or null (and the error shown) when it isn't one.
+  String? _typedEmail() {
+    final email = _email.text.trim();
+    if (RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email)) return email;
+    setState(() => _error = AppLocalizations.of(context).loginBadEmail);
+    return null;
+  }
+
+  Future<void> _sendCode({bool again = false}) async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final email = again ? _sentTo! : _typedEmail();
+    if (email == null) return;
+    await _run(() async {
+      await widget.auth.sendCode(email);
+      if (!mounted) return;
+      setState(() {
+        _sentTo = email;
+        _resent = again;
+        _code.clear();
+      });
+    }, (e) {
+      // 403: the invite list refused the address. signup_disabled: sign-ups
+      // are still off in the project, so nobody new can join yet.
+      if (e.statusCode == '403' || e.code == 'signup_disabled') return l.loginNotInvited;
+      if (e.statusCode == '429') return l.loginTooSoon;
+      debugPrint('sendCode: ${e.statusCode} ${e.code} ${e.message}');
+      return l.genericError;
+    });
+  }
+
+  /// A code that came in an earlier email (the page was reloaded while the
+  /// person was reading it, say): straight to the code, nothing is sent.
+  void _haveCode() {
+    final email = _typedEmail();
+    if (email == null) return;
+    setState(() {
+      _sentTo = email;
+      _resent = false;
+      _error = null;
+      _code.clear();
+    });
+  }
+
+  Future<void> _verify() async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final code = _code.text.replaceAll(RegExp(r'\s'), '');
+    if (code.isEmpty) {
+      setState(() => _error = l.loginWrongCode);
+      return;
+    }
+    // The router redirects to home on sign-in.
+    await _run(() => widget.auth.verifyCode(_sentTo!, code),
+        (e) => e.statusCode == '429' ? l.loginTooManyTries : l.loginWrongCode);
+  }
+
+  void _otherEmail() => setState(() {
+        _sentTo = null;
+        _resent = false;
+        _error = null;
+        _code.clear();
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -126,35 +210,51 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Lines(l.appTitle, style: n.title(wide ? 54 : 44), semanticsLabel: l.appTitle),
               ),
               const Gap(),
-              AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    RuledField(
-                      controller: _email,
-                      label: l.email,
-                      keyboardType: TextInputType.emailAddress,
-                      textCapitalization: TextCapitalization.none,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                    ),
-                    RuledField(
-                      controller: _password,
-                      label: l.password,
-                      obscureText: true,
-                      textCapitalization: TextCapitalization.none,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _signIn(),
-                    ),
-                  ],
+              if (_sentTo == null) ...[
+                Lines(l.loginIntro, style: n.body),
+                RuledField(
+                  controller: _email,
+                  label: l.email,
+                  keyboardType: TextInputType.emailAddress,
+                  textCapitalization: TextCapitalization.none,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendCode(),
                 ),
-              ),
+              ] else ...[
+                Lines(_resent ? l.loginNewCodeSent(_sentTo!) : l.loginCodeSent(_sentTo!), style: n.body),
+                RuledField(
+                  key: const ValueKey('code'),
+                  controller: _code,
+                  label: l.loginCode,
+                  keyboardType: TextInputType.number,
+                  textCapitalization: TextCapitalization.none,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  autofocus: true,
+                  onSubmitted: (_) => _verify(),
+                ),
+              ],
               if (_error != null) Lines(_error!, style: n.body.copyWith(color: n.error)),
               const Gap(),
               Align(
                 alignment: Alignment.centerLeft,
-                child: FilledButton(onPressed: _busy ? null : _signIn, child: Text(l.loginSignIn)),
+                child: _sentTo == null
+                    ? FilledButton(onPressed: _busy ? null : _sendCode, child: Text(l.loginSendCode))
+                    : FilledButton(onPressed: _busy ? null : _verify, child: Text(l.loginSignIn)),
               ),
+              if (_sentTo == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: _busy ? null : _haveCode, child: Text(l.loginHaveCode)),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton(onPressed: _busy ? null : () => _sendCode(again: true), child: Text(l.loginResend)),
+                    TextButton(onPressed: _busy ? null : _otherEmail, child: Text(l.loginOtherEmail)),
+                  ],
+                ),
             ])
               OnRules(child: c),
           ],

@@ -1,9 +1,17 @@
 -- Test data for the LOCAL database only. `supabase db reset` loads it after
 -- the migrations; it never runs against the hosted project.
 --
--- Log in with either user, password "cookbook":
+-- Sign in with either user: type the email, then the 6-digit code from the
+-- local mailbox at http://localhost:54324.
 --   anna@example.com   (Anna)
 --   marco@example.com  (Marco)
+-- giulia@example.com is on the invite list but has no account yet: signing in
+-- with it is what joining looks like. Any other address is refused.
+
+insert into private.allowed_emails (email, name) values
+  ('anna@example.com', 'Anna'),
+  ('marco@example.com', 'Marco'),
+  ('giulia@example.com', 'Giulia');
 
 -- ---------------------------------------------------------------------------
 -- Users (the on_auth_user_created trigger creates their profiles)

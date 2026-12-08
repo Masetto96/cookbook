@@ -4,7 +4,8 @@
 
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
-grant anon, authenticated to current_user;
+do $$ begin create role supabase_auth_admin nologin; exception when duplicate_object then null; end $$;
+grant anon, authenticated, supabase_auth_admin to current_user;
 
 create schema extensions;
 create schema auth;
@@ -19,6 +20,8 @@ alter default privileges in schema public grant execute on functions to anon, au
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
+  encrypted_password text,
+  email_confirmed_at timestamptz,
   raw_user_meta_data jsonb default '{}'::jsonb
 );
 
