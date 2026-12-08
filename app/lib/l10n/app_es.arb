@@ -156,5 +156,21 @@
   "feedbackWho": "Solo lo lee quien ha hecho la app.",
   "feedbackHint": "Qué funciona, qué no, qué te gustaría…",
   "feedbackSend": "Enviar",
-  "feedbackThanks": "Gracias, enviado."
+  "feedbackThanks": "Gracias, enviado.",
+  "tabFriends": "Amigos",
+  "follow": "Seguir",
+  "following": "Siguiendo",
+  "unfollow": "Dejar de seguir",
+  "followHint": "Sigue a {name} para ver sus recetas en Recetas.",
+  "friendsNone": "Todavía no sigues a nadie. Sigue a las personas cuyas recetas quieras ver.",
+  "friendsOthers": "Otros cocineros",
+  "friendsNobodyElse": "Todavía no hay nadie más en el recetario.",
+  "recipesNoFriends": "Aquí aparecen las recetas de las personas que sigues. Las encuentras en Amigos.",
+  "noFriendRecipesSavoury": "Tus amigos todavía no han escrito recetas saladas.",
+  "noFriendRecipesSweet": "Tus amigos todavía no han escrito recetas dulces.",
+  "noFriendRecipes": "Las personas que sigues todavía no han escrito recetas.",
+  "latestFromEveryone": "Las últimas de todos",
+  "closeNotebook": "Cerrar el cuaderno",
+  "showMore": "Mostrar",
+  "showLess": "Ocultar"
 }
