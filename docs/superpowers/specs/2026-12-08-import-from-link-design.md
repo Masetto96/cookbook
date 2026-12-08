@@ -1,6 +1,6 @@
 # Import a recipe from a link, text or screenshot; report a recipe
 
-Date: 2026-12-08 · Status: draft, waiting for Stefano's approval
+Date: 2026-12-08 · Status: approved by Stefano in conversation
 Branch: `feature/import-from-link`
 Builds on: 2026-12-07-notebook-voice-moderation-design.md (voice recipes,
 word filter, feedback table, paper look) and commit 9779400 "Remove drafts"
