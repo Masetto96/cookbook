@@ -71,3 +71,8 @@ Deno.test("normalizeDraft survives garbage", () => {
   assertEquals(normalizeDraft({ is_recipe: "yes" }).is_recipe, false);
   assertEquals(normalizeDraft({ kind: "dolce" }).kind, "savoury");
 });
+
+Deno.test("schema descriptions fit any source, not only speech", () => {
+  const text = JSON.stringify(draftSchema).toLowerCase();
+  for (const word of ["speaker", " said", "spoken"]) assertEquals(text.includes(word), false, word);
+});

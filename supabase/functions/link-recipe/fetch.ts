@@ -1,6 +1,11 @@
 // Fetches a recipe page for link-recipe, safely: http/https only, never a
 // private or local address (checked again on every redirect), a few
 // redirects at most, a time limit, HTML only, and at most 2 MB read.
+//
+// Known limit: the name is looked up here and again by fetch, so a DNS
+// server that changes its answer in between (rebinding) is not caught.
+// Wildcard-DNS names are refused outright (url.ts), and the Edge runtime
+// has no private network of ours to reach.
 
 import { Fail } from "../_shared/server.ts";
 import { isBlockedHostName, isPrivateAddress, parseLink } from "./url.ts";
@@ -45,6 +50,18 @@ async function checkHost(url: URL, resolve: Resolver, code: string): Promise<voi
   if (addresses?.some(isPrivateAddress)) throw refuse();
 }
 
+/** The page's declared charset (header, then <meta>), if TextDecoder knows it. */
+function pickDecoder(contentType: string, head: Uint8Array): TextDecoder {
+  const sniff = new TextDecoder("latin1").decode(head.subarray(0, 2048));
+  const label = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ??
+    /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(sniff)?.[1];
+  try {
+    return new TextDecoder(label ?? "utf-8");
+  } catch {
+    return new TextDecoder("utf-8");
+  }
+}
+
 async function readCapped(res: Response): Promise<string> {
   if (!res.body) return "";
   const reader = res.body.getReader();
@@ -68,7 +85,7 @@ async function readCapped(res: Response): Promise<string> {
     bytes.set(c, at);
     at += c.length;
   }
-  return new TextDecoder().decode(bytes);
+  return pickDecoder(res.headers.get("content-type") ?? "", bytes).decode(bytes);
 }
 
 const cantRead = () => new Fail(422, "cant_read", "Couldn't open this page.");
@@ -95,7 +112,12 @@ export async function fetchHtml(start: URL, deps: FetchDeps = {}): Promise<{ htm
 
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       await res.body?.cancel();
-      const next = parseLink(new URL(res.headers.get("location") ?? "", url).href);
+      let next: URL | null = null;
+      try {
+        next = parseLink(new URL(res.headers.get("location") ?? "", url).href);
+      } catch {
+        // an unparseable Location: treated like any page we can't read
+      }
       if (!next) throw cantRead();
       url = next;
       continue;

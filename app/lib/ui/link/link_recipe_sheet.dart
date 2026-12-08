@@ -70,8 +70,10 @@ String _mimeFor(String name) {
 }
 
 Future<List<PickedImage>> _pickFromGallery() async {
-  // Big enough to read a caption, small enough to upload quickly.
-  final files = await ImagePicker().pickMultiImage(limit: maxScreenshots, maxWidth: 2000, imageQuality: 85);
+  // Big enough to read a caption; small enough that 3 stay well under the
+  // server's 3 MB for all screenshots together.
+  final files = await ImagePicker()
+      .pickMultiImage(limit: maxScreenshots, maxWidth: 1440, maxHeight: 3200, imageQuality: 75);
   return [
     for (final f in files.take(maxScreenshots))
       PickedImage(await f.readAsBytes(), f.name, f.mimeType ?? _mimeFor(f.name)),

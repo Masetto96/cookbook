@@ -38,14 +38,14 @@ export const draftSchema = {
   properties: {
     is_recipe: {
       type: "boolean",
-      description: "True only if the speaker is describing a recipe.",
+      description: "True only if the content describes a recipe.",
     },
     title: { type: "string", description: "Short recipe title." },
     kind: { type: "string", enum: [...KINDS] },
-    servings: { type: "integer", description: "Servings said, else 4." },
+    servings: { type: "integer", description: "Servings given, else 4." },
     description: {
       type: "string",
-      description: "One short sentence about the dish, or empty if nothing was said.",
+      description: "One short sentence about the dish, or empty (see the rules).",
     },
     ingredients: {
       type: "array",

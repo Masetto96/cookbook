@@ -82,11 +82,19 @@ export function isPrivateAddress(ip: string): boolean {
   return false;
 }
 
-/** Hosts we never fetch: local names and IP literals on private ranges. */
+/**
+ * Public DNS services that answer any name with the IP written in it
+ * (127.0.0.1.nip.io -> 127.0.0.1) or always with loopback. Refused outright:
+ * where the runtime can't look names up, nothing else would catch them.
+ */
+const WILDCARD_DNS = ["nip.io", "sslip.io", "xip.io", "localtest.me", "lvh.me", "traefik.me", "vcap.me", "lacolhost.com"];
+
+/** Hosts we never fetch: local names, wildcard DNS and private IP literals. */
 export function isBlockedHostName(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (ipv4Parts(h) || h.includes(":")) return isPrivateAddress(h);
   if (!h.includes(".")) return true; // localhost, intranet names
+  if (WILDCARD_DNS.some((d) => h === d || h.endsWith(`.${d}`))) return true;
   return h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal");
 }
 

@@ -1,5 +1,6 @@
 import 'package:cookbook/ui/about_screen.dart';
 import 'package:cookbook/data/models.dart';
+import 'package:cookbook/data/recipe_draft.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/recipe_detail_screen.dart';
@@ -293,6 +294,26 @@ void main() {
     testWidgets('the source can be removed before saving', (tester) async {
       await importLink(tester);
       await tapText(tester, find.byTooltip('Remove the source'));
+      expect(find.text('Source: giallozafferano.it'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, isNull);
+    });
+
+    testWidgets('a recipe recorded by voice after an import has no source', (tester) async {
+      recordVoiceRecipe = (_) async => const RecipeDraft(
+            title: 'La mia pasta',
+            kind: 'savoury',
+            servings: 2,
+            description: '',
+            ingredients: ['200 g pasta'],
+            steps: ['Cuoci la pasta.'],
+            utensils: [],
+          );
+      await importLink(tester);
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      await tapText(tester, find.text('Record by voice'));
+      expect(fields(tester), contains('La mia pasta'));
       expect(find.text('Source: giallozafferano.it'), findsNothing);
 
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));

@@ -613,6 +613,10 @@ select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e
 update public.recipes set source_url = 'https://evil.example/' where id = '10000000-0000-0000-0000-0000000000b1';
 select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
             'a variation cannot change the credit');
+update public.recipes set parent_recipe_id = null where id = '10000000-0000-0000-0000-0000000000b1';
+update public.recipes set source_url = null where id = '10000000-0000-0000-0000-0000000000b1';
+select t.ok((select parent_recipe_id = '10000000-0000-0000-0000-0000000000a1' and source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation cannot be unlinked from its original to drop the credit');
 insert into public.recipes (id, title, parent_recipe_id, source_url)
 values ('10000000-0000-0000-0000-0000000000b3', 'Ragù di Bob', '10000000-0000-0000-0000-000000000002', 'https://x.it/');
 select t.ok((select source_url is null from public.recipes where id = '10000000-0000-0000-0000-0000000000b3'),

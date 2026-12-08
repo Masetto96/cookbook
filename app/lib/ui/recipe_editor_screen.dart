@@ -26,6 +26,9 @@ List<String> splitIngredientLines(String text) =>
 List<String> splitSteps(String text) =>
     text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
 
+/// Records a recipe by voice and returns it as a draft. Replaced in tests.
+Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
+
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
 /// and written straight on the page's lines: drawing, title and ingredients
@@ -113,7 +116,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   /// Records the recipe by voice, then fills the page with what was heard.
   /// Nothing is saved: the person checks it and saves as usual.
   Future<void> _recordByVoice() async {
-    final draft = await showVoiceRecipeSheet(context);
+    final draft = await recordVoiceRecipe(context);
     if (draft == null || !mounted) return;
     _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
   }
@@ -123,12 +126,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   Future<void> _importFromLink() async {
     final draft = await showLinkRecipeSheet(context);
     if (draft == null || !mounted) return;
-    _sourceUrl = draft.sourceUrl;
     _fillFromDraft(draft, AppLocalizations.of(context).editorLinkFilled);
   }
 
+  /// Replaces the page with [draft], including its source: a recording
+  /// after an import has none.
   void _fillFromDraft(RecipeDraft draft, String filledMessage) {
     setState(() {
+      _sourceUrl = draft.sourceUrl;
       if (draft.title.isNotEmpty) _title.text = draft.title;
       if (draft.description.isNotEmpty) _description.text = draft.description;
       if (draft.ingredients.isNotEmpty) _ingredients.text = draft.ingredients.join('\n');

@@ -182,7 +182,7 @@
   "linkErrBadLink": "Non sembra il link di una pagina web. Controllalo e riprova.",
   "linkErrCantRead": "Non riesco ad aprire questa pagina. Incolla il testo o aggiungi uno screenshot.",
   "linkErrNotRecipe": "Non ho trovato una ricetta lì. Incolla il testo o aggiungi uno screenshot.",
-  "linkErrTooLarge": "È troppo da leggere in una volta. Incolla meno testo, o al massimo 3 screenshot.",
+  "linkErrTooLarge": "È troppo da leggere in una volta. Incolla meno testo, o meno screenshot (o più piccoli).",
   "linkErrSignedOut": "Sei uscito dall'account. Accedi di nuovo, poi riprova.",
   "linkErrService": "Il servizio per le ricette non risponde. Riprova tra un minuto.",
   "linkErrNotSetUp": "Leggere le ricette dai link non è ancora attivo. Chiedi a chi gestisce il ricettario.",

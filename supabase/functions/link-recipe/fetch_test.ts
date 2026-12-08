@@ -119,3 +119,35 @@ Deno.test("fetches when the runtime can't resolve names", async () => {
   const out = await fetchHtml(new URL("https://blog.it/r"), { fetch, resolve: () => Promise.resolve(null) });
   assertEquals(out.html, "ok");
 });
+
+Deno.test("a broken redirect is cant_read, not a crash", async () => {
+  const { fetch } = fakeFetch({ "https://blog.it/r": () => redirect("http://") });
+  assertEquals(await failCode(fetchHtml(new URL("https://blog.it/r"), { fetch, resolve: publicDns })), "cant_read");
+});
+
+const latin1 = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+
+Deno.test("decodes the charset the page declares in its header", async () => {
+  const { fetch } = fakeFetch({
+    "https://old.it/": () =>
+      new Response(latin1("<p>Perché è buona</p>"), { headers: { "content-type": "text/html; charset=ISO-8859-1" } }),
+  });
+  const out = await fetchHtml(new URL("https://old.it/"), { fetch, resolve: publicDns });
+  assertEquals(out.html, "<p>Perché è buona</p>");
+});
+
+Deno.test("decodes the charset the page declares in a meta tag", async () => {
+  const { fetch } = fakeFetch({
+    "https://old.it/": () =>
+      new Response(latin1('<meta charset="windows-1252"><p>Più sale</p>'), { headers: { "content-type": "text/html" } }),
+  });
+  const out = await fetchHtml(new URL("https://old.it/"), { fetch, resolve: publicDns });
+  assertEquals(out.html.endsWith("<p>Più sale</p>"), true);
+});
+
+Deno.test("an unknown charset falls back to UTF-8", async () => {
+  const { fetch } = fakeFetch({
+    "https://x.it/": () => new Response("<p>ciao</p>", { headers: { "content-type": "text/html; charset=klingon" } }),
+  });
+  assertEquals((await fetchHtml(new URL("https://x.it/"), { fetch, resolve: publicDns })).html, "<p>ciao</p>");
+});

@@ -6,7 +6,13 @@ import { parseLink } from "./url.ts";
 
 export const MAX_TEXT_CHARS = 20_000;
 export const MAX_IMAGES = 3;
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/**
+ * Screenshots go to the vision model as base64 (a third bigger) in one
+ * request, and Groq accepts about 4 MB of images: 3 MB in all. The app
+ * shrinks them before sending, so real screenshots are far smaller.
+ */
+export const MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = MAX_TOTAL_IMAGE_BYTES;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 export interface Image {
@@ -30,7 +36,7 @@ export async function readInput(req: Request): Promise<Input> {
   if (type.includes("multipart/form-data")) {
     // Cheap early refusal before buffering (multipart adds a little).
     const declared = Number(req.headers.get("content-length") ?? "0");
-    if (declared > MAX_IMAGES * MAX_IMAGE_BYTES + 64 * 1024) {
+    if (declared > MAX_TOTAL_IMAGE_BYTES + 64 * 1024) {
       throw new Fail(413, "too_large", "Too many or too big screenshots.");
     }
     let form: FormData;
@@ -42,6 +48,9 @@ export async function readInput(req: Request): Promise<Input> {
     const files = form.getAll("image").filter((f): f is File => f instanceof File);
     if (files.length === 0) throw new Fail(400, "cant_read", "No screenshot received.");
     if (files.length > MAX_IMAGES) throw new Fail(413, "too_large", "At most 3 screenshots.");
+    if (files.reduce((sum, f) => sum + f.size, 0) > MAX_TOTAL_IMAGE_BYTES) {
+      throw new Fail(413, "too_large", "The screenshots are too big together.");
+    }
     const images: Image[] = [];
     for (const f of files) {
       if (f.size > MAX_IMAGE_BYTES) throw new Fail(413, "too_large", "A screenshot is too big.");

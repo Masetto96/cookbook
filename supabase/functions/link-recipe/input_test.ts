@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { Fail } from "../_shared/server.ts";
-import { MAX_IMAGE_BYTES, MAX_TEXT_CHARS, readInput } from "./input.ts";
+import { MAX_IMAGE_BYTES, MAX_TEXT_CHARS, MAX_TOTAL_IMAGE_BYTES, readInput } from "./input.ts";
 
 const post = (body: BodyInit, type?: string) =>
   new Request("https://fn.test/link-recipe", {
@@ -70,4 +70,13 @@ Deno.test("readInput: screenshot limits", async () => {
 Deno.test("readInput: unreadable bodies", async () => {
   assertEquals(await failCode(readInput(post("{nope", "application/json"))), "bad_link");
   assertEquals(await failCode(readInput(post("hello", "text/plain"))), "bad_link");
+});
+
+Deno.test("readInput: screenshots together stay under what the AI provider accepts", async () => {
+  // Sent as base64 (a third bigger); Groq takes about 4 MB of images.
+  assertEquals(MAX_TOTAL_IMAGE_BYTES * 4 / 3 <= 4 * 1024 * 1024, true);
+  assertEquals(MAX_IMAGE_BYTES <= MAX_TOTAL_IMAGE_BYTES, true);
+  const half = Math.floor(MAX_TOTAL_IMAGE_BYTES / 2) + 1;
+  assertEquals(await failCode(readInput(imageForm([png(half), png(half)]))), "too_large");
+  assertEquals((await readInput(imageForm([png(half - 2), png(half - 2)]))).images.length, 2);
 });

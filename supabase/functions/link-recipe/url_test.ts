@@ -42,3 +42,10 @@ Deno.test("isInstagramPost: posts and reels only", () => {
   assertEquals(isInstagramPost(new URL("https://www.instagram.com/nonnapina/")), false);
   assertEquals(isInstagramPost(new URL("https://evil-instagram.com/p/abc/")), false);
 });
+
+Deno.test("isBlockedHostName: wildcard DNS services that point names at any IP", () => {
+  for (const h of ["127.0.0.1.nip.io", "10-0-0-1.sslip.io", "app.localtest.me", "lvh.me", "x.127.0.0.1.xip.io", "a.traefik.me"]) {
+    assertEquals(isBlockedHostName(h), true, h);
+  }
+  assertEquals(isBlockedHostName("ricette.it"), false);
+});

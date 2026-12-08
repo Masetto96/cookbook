@@ -258,7 +258,7 @@
   "linkErrBadLink": "That doesn't look like a link to a web page. Check it and try again.",
   "linkErrCantRead": "Couldn't open this page. Paste the text or add a screenshot instead.",
   "linkErrNotRecipe": "We couldn't find a recipe there. Paste the text or add a screenshot instead.",
-  "linkErrTooLarge": "That's too much to read at once. Paste less text, or up to 3 screenshots.",
+  "linkErrTooLarge": "That's too much to read at once. Paste less text, or fewer or smaller screenshots.",
   "linkErrSignedOut": "You've been signed out. Sign in again, then try once more.",
   "linkErrService": "The recipe service isn't answering right now. Try again in a minute.",
   "linkErrNotSetUp": "Reading recipes from links isn't set up yet. Ask whoever runs the cookbook.",

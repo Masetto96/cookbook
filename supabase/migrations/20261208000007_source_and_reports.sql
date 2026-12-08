@@ -15,6 +15,10 @@ alter table public.recipes
 
 -- As in 006 (utensils deduped), plus the locked credit on variations. The
 -- parent is readable by every member, so this works as the caller.
+-- A variation stays linked to its original: members can't change
+-- parent_recipe_id (which would also free the credit). Only the foreign key
+-- clears it when the original is deleted; that update runs from the
+-- foreign key's own trigger, so pg_trigger_depth() is above 1 then.
 create or replace function public.recipes_before_write()
 returns trigger
 language plpgsql
@@ -30,8 +34,13 @@ begin
 
   if tg_op = 'INSERT' and new.parent_recipe_id is not null then
     new.source_url := (select r.source_url from public.recipes r where r.id = new.parent_recipe_id);
-  elsif tg_op = 'UPDATE' and old.parent_recipe_id is not null then
-    new.source_url := old.source_url;
+  elsif tg_op = 'UPDATE' then
+    if pg_trigger_depth() = 1 then
+      new.parent_recipe_id := old.parent_recipe_id;
+    end if;
+    if old.parent_recipe_id is not null then
+      new.source_url := old.source_url;
+    end if;
   end if;
   return new;
 end;
