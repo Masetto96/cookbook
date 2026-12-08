@@ -18,3 +18,13 @@ Future<void> reloadMyProfile() async {
 final recipesChanged = ValueNotifier<int>(0);
 
 void notifyRecipesChanged() => recipesChanged.value++;
+
+/// Bumped whenever I follow or stop following someone, so the Friends and
+/// Recipes sections can reload.
+final followsChanged = ValueNotifier<int>(0);
+
+/// Follows or stops following [userId], then tells the lists.
+Future<void> setFollowing(String userId, bool follow) async {
+  await Repository.instance.setFollowing(userId, follow);
+  followsChanged.value++;
+}

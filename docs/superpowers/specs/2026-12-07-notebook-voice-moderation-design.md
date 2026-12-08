@@ -156,3 +156,32 @@ a notebook with bookmarks. Chosen from a specimen page (fonts 1, layout A):
   `public.feedback (user_id, body 1..2000, created_at)`: members can only
   insert their own; nobody reads it through the API; read in the dashboard.
   No word filter (private).
+
+## Round 3 (same day; Stefano: "just build it", skipping the specimen)
+
+- **Following.** One-way, no approval, private: you see whom you follow,
+  never who follows you. Table `public.follows (follower_id, followee_id,
+  created_at)`, no self-follow; RPCs `following_recipes(kind, page_size,
+  page)` and `list_people()` (everyone but me, recipe count, `following`).
+  Migration `20261207000005_follows.sql`. Follow button on someone's page and
+  in the Friends list: a drawing of two people apart ("Follow") who step
+  together and hug, with a small peach heart, when you follow ("Following");
+  they let go when you stop (Stefano's request). Instant without animations.
+- **Tabs, top to bottom:** Search, Friends, Recipes, Favorites, + New recipe,
+  Me, What is this?
+  - Friends: the people I follow; everyone else below / on the right page.
+  - Recipes: the latest recipes of the people I follow only (savoury left,
+    sweet right). Following nobody: a note pointing to Friends.
+  - Search with nothing typed lists the latest recipes from everyone.
+- **Covers.** The app opens on the shut notebook (`/`): indigo cloth cover,
+  darker spine, peach elastic band, pasted label with the logo, the name and
+  "Recipes of friends and family", and "Pick a bookmark to open the notebook".
+  Tapping a bookmark opens it (the book slides into place, tabs follow); the
+  logo in the margin shuts it again. A link straight to a page skips the
+  cover. "What is this?" (`/about`) is the back cover: the note and the
+  feedback form on a ruled sheet pasted on it. Night versions of both.
+- **Recipe page.** Ingredients and method in larger text (18 px on the 28 px
+  rules), a blank line between steps. The description sits under the title.
+  Actions are one row of small drawings with tooltips (favourite, made it,
+  my version, edit, delete) plus "Made by N people". Variations and comments
+  are folded under their heading, closed by default.

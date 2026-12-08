@@ -232,5 +232,28 @@
   "feedbackWho": "Only the person who made the app reads it.",
   "feedbackHint": "What works, what doesn't, what you'd like…",
   "feedbackSend": "Send",
-  "feedbackThanks": "Thanks, sent."
+  "feedbackThanks": "Thanks, sent.",
+  "tabFriends": "Friends",
+  "follow": "Follow",
+  "following": "Following",
+  "unfollow": "Stop following",
+  "followHint": "Follow {name} to see their recipes in Recipes.",
+  "friendsNone": "You don't follow anyone yet. Follow the people whose recipes you want to see.",
+  "friendsOthers": "Other cooks",
+  "friendsNobodyElse": "Nobody else is in the cookbook yet.",
+  "recipesNoFriends": "Recipes from the people you follow appear here. Find them in Friends.",
+  "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",
+  "noFriendRecipesSweet": "No sweet recipes from your friends yet.",
+  "noFriendRecipes": "The people you follow haven't written any recipes yet.",
+  "latestFromEveryone": "Latest from everyone",
+  "closeNotebook": "Close the notebook",
+  "showMore": "Show",
+  "showLess": "Hide",
+  "@followHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

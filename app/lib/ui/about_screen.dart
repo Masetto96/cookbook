@@ -6,20 +6,20 @@ import 'theme.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 
-/// "What is this?": a short note about the cookbook on the left page, and on
-/// the right a place to tell whoever made it what you think.
+/// "What is this?", written on the sheet pasted on the notebook's back
+/// cover: a short note about the cookbook, then a place to tell whoever made
+/// it what you think.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final note = [PageTitle(l.tabAbout), Lines(l.aboutBody)];
-    const feedback = [FeedbackNote()];
-    return NotebookPages(
-      left: PageScroll(children: note),
-      right: const PageScroll(children: [Gap(3), ...feedback]),
-      phone: PageScroll(children: [...note, const Gap(2), ...feedback]),
+    return RuledPaper(
+      child: PageScroll(
+        maxWidth: 560,
+        children: [PageTitle(l.tabAbout), Lines(l.aboutBody), const Gap(2), const FeedbackNote()],
+      ),
     );
   }
 }

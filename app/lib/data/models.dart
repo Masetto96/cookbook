@@ -231,6 +231,9 @@ class PersonResult {
   final String avatarColor;
   final int recipeCount;
 
+  /// Whether I follow them (only known from [Repository.listPeople]).
+  final bool following;
+
   const PersonResult({
     required this.id,
     required this.username,
@@ -238,6 +241,7 @@ class PersonResult {
     this.avatarKey = 'spoon',
     this.avatarColor = 'ink',
     required this.recipeCount,
+    this.following = false,
   });
 
   factory PersonResult.fromMap(Map<String, dynamic> m) => PersonResult(
@@ -247,5 +251,6 @@ class PersonResult {
         avatarKey: (m['avatar_key'] as String?) ?? 'spoon',
         avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         recipeCount: _int(m['recipe_count']) ?? 0,
+        following: (m['following'] as bool?) ?? false,
       );
 }

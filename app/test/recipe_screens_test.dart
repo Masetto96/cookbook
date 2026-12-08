@@ -110,7 +110,8 @@ void main() {
   }
 
   testWidgets('lists show each recipe with its drawing', (tester) async {
-    await pumpNotebook(tester, location: '/');
+    // An empty search lists the latest recipes from everyone.
+    await pumpNotebook(tester, location: '/search');
     final svgs = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).map(_asset).toList();
     expect(svgs, containsAll(['assets/recipe_icons/pizza.svg', 'assets/recipe_icons/fish.svg']));
     // "Ragù del giovedì" has no drawing chosen: the savoury default.

@@ -42,6 +42,10 @@ class Notebook extends ThemeExtension<Notebook> {
     required this.tabs,
     required this.onTabs,
     required this.toggleTab,
+    required this.cover,
+    required this.spine,
+    required this.onCover,
+    required this.band,
     required this.titleFamily,
     required this.bodyFamily,
   });
@@ -76,7 +80,7 @@ class Notebook extends ThemeExtension<Notebook> {
   /// A highlighter stroke: chosen utensils, selected text.
   final Color highlight;
 
-  /// The index tabs, in order: recipes, search, favorites, new, me, about.
+  /// The index tabs, in order: search, friends, recipes, favorites, new, me, about.
   final List<Color> tabs;
 
   /// The writing on each of [tabs].
@@ -85,24 +89,34 @@ class Notebook extends ThemeExtension<Notebook> {
   /// The little tab with the day/night switch.
   final Color toggleTab;
 
+  /// The notebook's cloth cover, its spine, the writing on it (never small
+  /// text), and the elastic band that keeps it shut.
+  final Color cover;
+  final Color spine;
+  final Color onCover;
+  final Color band;
+
   /// Font families (null in tests, without google_fonts).
   final String? titleFamily;
   final String? bodyFamily;
 
   bool get isNight => brightness == Brightness.dark;
 
-  static const _dayTabs = [Palette.apricot, Palette.teal, Palette.peach, Palette.indigo, Palette.apricot, Palette.teal];
+  static const _dayTabs = [
+    Palette.apricot, Palette.teal, Palette.peach, Palette.apricot, //
+    Palette.indigo, Palette.teal, Palette.peach,
+  ];
   static const _dayOnTabs = [
-    Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
+    Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
     Palette.eggshell, Color(0xFF2B2D40), Color(0xFF2B2D40),
   ];
   static const _nightTabs = [
-    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), //
-    Color(0xFF4A4E6E), Color(0xFFC8A974), Color(0xFF6A9481),
+    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), Color(0xFFC8A974), //
+    Color(0xFF4A4E6E), Color(0xFF6A9481), Color(0xFFC87259),
   ];
   static const _nightOnTabs = [
-    Palette.nightTable, Palette.nightTable, Color(0xFF16171F), //
-    Palette.nightInk, Palette.nightTable, Palette.nightTable,
+    Palette.nightTable, Palette.nightTable, Color(0xFF16171F), Palette.nightTable, //
+    Palette.nightInk, Palette.nightTable, Color(0xFF16171F),
   ];
 
   static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(
@@ -120,6 +134,10 @@ class Notebook extends ThemeExtension<Notebook> {
         tabs: _dayTabs,
         onTabs: _dayOnTabs,
         toggleTab: const Color(0xFFD8D0AF),
+        cover: Palette.indigo,
+        spine: const Color(0xFF2E3046),
+        onCover: Palette.eggshell,
+        band: Palette.peach,
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -139,6 +157,10 @@ class Notebook extends ThemeExtension<Notebook> {
         tabs: _nightTabs,
         onTabs: _nightOnTabs,
         toggleTab: const Color(0xFF3A3C50),
+        cover: const Color(0xFF3C3F5C),
+        spine: const Color(0xFF2A2C42),
+        onCover: Palette.nightInk,
+        band: const Color(0xFFB4634F),
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -192,6 +214,10 @@ class Notebook extends ThemeExtension<Notebook> {
   TextStyle get body => _body(16);
   TextStyle get bodyStrong => _body(16, weight: FontWeight.w700);
   TextStyle get bodyItalic => _body(16, style: FontStyle.italic);
+
+  /// A recipe's ingredients and method: a little bigger, to read while cooking.
+  TextStyle get recipeText => _body(18);
+  TextStyle get recipeTextStrong => _body(18, weight: FontWeight.w700);
 
   /// Secondary text, on the lines.
   TextStyle get small => _body(14, color: pencil);

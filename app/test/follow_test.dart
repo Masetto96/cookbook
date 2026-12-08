@@ -1,0 +1,188 @@
+import 'dart:ui' show PictureRecorder;
+
+import 'package:cookbook/data/repository.dart';
+import 'package:cookbook/l10n/app_localizations.dart';
+import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/session.dart';
+import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/hug_icon.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_repository.dart';
+import 'shell_test.dart' show pumpNotebook;
+
+Finder _button(String label) =>
+    find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
+
+bool _toggled(WidgetTester tester, Finder f) => tester.widget<Semantics>(f).properties.toggled == true;
+
+Widget _app(Widget child, {bool still = false}) => MaterialApp(
+      theme: buildNotebookTheme(Brightness.light),
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Scaffold(body: Center(child: child)),
+      ),
+    );
+
+void main() {
+  late FakeRepository repo;
+  setUp(() {
+    repo = FakeRepository(); // follows Giulia (u2) and Nonna Lia (u3)
+    Repository.instance = repo;
+    myProfile.value = null;
+    themeMode.value = ThemeMode.light;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: Recipes lists only the recipes of the people I follow', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipes');
+      expect(tester.takeException(), isNull);
+      expect(find.text('Branzino al forno'), findsOneWidget); // Giulia
+      expect(find.text('Pasta e ceci della nonna'), findsOneWidget); // Nonna Lia
+      expect(find.text('Pizza del venerdì'), findsNothing); // Marco: not followed
+      expect(find.text('Ragù del giovedì'), findsNothing); // mine
+    });
+  }
+
+  testWidgets('following nobody, Recipes says where to find people', (tester) async {
+    repo.follows.clear();
+    final router = await pumpNotebook(tester, location: '/recipes');
+    expect(find.textContaining('Recipes from the people you follow appear here'), findsOneWidget);
+    expect(find.text('Savoury'), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Friends'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: Friends: whom I follow, then everyone else, each with a follow button', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(tester.takeException(), isNull);
+
+      final giulia = _button('Stop following: Giulia Rossi');
+      final marco = _button('Follow: Marco Bianchi');
+      expect(giulia, findsOneWidget);
+      expect(_toggled(tester, giulia), isTrue);
+      expect(_button('Stop following: Nonna Lia'), findsOneWidget);
+      expect(marco, findsOneWidget);
+      expect(_toggled(tester, marco), isFalse);
+      expect(_button('Follow: Anna'), findsOneWidget);
+      // I am not in my own list.
+      expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
+      expect(find.byType(PersonRow), findsNWidgets(4));
+
+      // My friends come before the others.
+      final others = tester.getTopLeft(find.text('Other cooks'));
+      if (name == 'phone') {
+        expect(tester.getTopLeft(find.text('Giulia Rossi')).dy, lessThan(others.dy));
+        expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, greaterThan(others.dy));
+      }
+
+      await tester.ensureVisible(marco);
+      await tester.tap(marco);
+      await tester.pumpAndSettle();
+      expect(repo.follows, contains('u4'));
+      expect(_toggled(tester, _button('Stop following: Marco Bianchi')), isTrue);
+      if (name == 'phone') {
+        // Marco moved up among my friends.
+        expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, lessThan(tester.getTopLeft(find.text('Other cooks')).dy));
+      }
+
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+  }
+
+  testWidgets('someone\'s page: Follow, then they hug; and back', (tester) async {
+    await pumpNotebook(tester, location: '/user/u4');
+    final follow = _button('Follow: Marco Bianchi');
+    expect(follow, findsOneWidget);
+    expect(find.text('Follow'), findsOneWidget);
+    expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isFalse);
+
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(repo.follows, contains('u4'));
+    expect(find.text('Following'), findsOneWidget);
+    expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isTrue);
+
+    await tester.tap(_button('Stop following: Marco Bianchi'));
+    await tester.pumpAndSettle();
+    expect(repo.follows, isNot(contains('u4')));
+    expect(find.text('Follow'), findsOneWidget);
+  });
+
+  testWidgets('my own page has no follow button', (tester) async {
+    await pumpNotebook(tester, location: '/me');
+    expect(find.byType(FollowButton), findsNothing);
+  });
+
+  testWidgets('a follow that fails lets go again', (tester) async {
+    await tester.pumpWidget(_app(FollowButton(
+      following: false,
+      name: 'Anna',
+      onChanged: (_) async => throw StateError('offline'),
+    )));
+    await tester.tap(_button('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(_toggled(tester, _button('Follow: Anna')), isFalse);
+    expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isFalse);
+  });
+
+  testWidgets('the hug plays out over time, and at once without animations', (tester) async {
+    HugPainter painter() => tester.widget<CustomPaint>(
+          find.descendant(of: find.byType(HugIcon), matching: find.byType(CustomPaint)),
+        ).painter! as HugPainter;
+
+    await tester.pumpWidget(_app(const HugIcon(hugging: false)));
+    expect(painter().t, 0);
+    await tester.pumpWidget(_app(const HugIcon(hugging: true)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(painter().t, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(painter().t, 1);
+
+    await tester.pumpWidget(_app(const HugIcon(hugging: false), still: true));
+    await tester.pump();
+    expect(painter().t, 0);
+  });
+
+  test('the hug paints at every step without errors', () {
+    for (final t in [0.0, 0.2, 0.4, 0.5, 0.7, 0.85, 1.0]) {
+      final recorder = PictureRecorder();
+      HugPainter(t: t, ink: Colors.black, paper: Colors.white, heart: Colors.red)
+          .paint(Canvas(recorder), const Size(40, 40));
+      recorder.endRecording();
+    }
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the recipe page keeps comments folded until asked', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipe/r1');
+      expect(tester.takeException(), isNull);
+      const comment = 'Brava! I add a drop of Marsala to the coffee.';
+      expect(find.text(comment), findsNothing);
+      final heading = find.text('2 comments');
+      expect(heading, findsOneWidget);
+
+      await tester.ensureVisible(heading);
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      expect(find.text(comment), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // The actions are one row of small drawings with names.
+      // (I made this one already.)
+      for (final label in ['Favorite', 'You made this', 'Make my version']) {
+        expect(find.byTooltip(label), findsOneWidget, reason: label);
+      }
+    });
+  }
+}

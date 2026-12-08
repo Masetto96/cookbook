@@ -23,7 +23,8 @@ void main() {
   });
 
   test('each location opens its bookmark tab', () {
-    expect(NotebookShell.tabFor('/', 'me'), NotebookTab.recipes);
+    expect(NotebookShell.tabFor('/recipes', 'me'), NotebookTab.recipes);
+    expect(NotebookShell.tabFor('/friends', 'me'), NotebookTab.friends);
     expect(NotebookShell.tabFor('/search', 'me'), NotebookTab.search);
     expect(NotebookShell.tabFor('/favorites', 'me'), NotebookTab.favorites);
     expect(NotebookShell.tabFor('/new', 'me'), NotebookTab.newRecipe);
@@ -33,5 +34,21 @@ void main() {
     // Inside the notebook (a recipe, someone else): the last tab stays open.
     expect(NotebookShell.tabFor('/recipe/r1', 'me'), isNull);
     expect(NotebookShell.tabFor('/user/someone', 'me'), isNull);
+    // The shut notebook has no tab open.
+    expect(NotebookShell.tabFor('/', 'me'), isNull);
+  });
+
+  test('the app opens on the front cover; What is this? is the back cover', () {
+    expect(NotebookShell.faceFor('/'), NotebookFace.front);
+    expect(NotebookShell.faceFor('/about'), NotebookFace.back);
+    for (final path in ['/recipes', '/friends', '/search', '/recipe/r1', '/user/u2', '/new']) {
+      expect(NotebookShell.faceFor(path), NotebookFace.open, reason: path);
+    }
+  });
+
+  test('the tabs, top to bottom', () {
+    expect(NotebookTab.values.first, NotebookTab.search);
+    expect(NotebookTab.values.take(3), [NotebookTab.search, NotebookTab.friends, NotebookTab.recipes]);
+    expect(NotebookTab.values.last, NotebookTab.about);
   });
 }

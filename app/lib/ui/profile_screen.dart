@@ -11,6 +11,7 @@ import 'session.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
@@ -31,6 +32,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Profile? _profile;
   List<RecipeCard>? _recipes;
   Object? _error;
+
+  /// Whether I follow them (not asked on my own page).
+  bool _following = false;
   bool _editing = false;
 
   bool get _isMe => widget.userId == Repository.instance.myId;
@@ -56,12 +60,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _load() async {
     try {
-      final (profile, recipes) =
-          await (Repository.instance.profile(widget.userId), Repository.instance.recipesBy(widget.userId)).wait;
+      final repo = Repository.instance;
+      final (profile, recipes, following) = await (
+        repo.profile(widget.userId),
+        repo.recipesBy(widget.userId),
+        _isMe ? Future.value(false) : repo.isFollowing(widget.userId),
+      ).wait;
       if (!mounted) return;
       setState(() {
         _profile = profile;
         _recipes = recipes;
+        _following = following;
         _error = null;
       });
     } catch (e) {
@@ -142,6 +151,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
       PageTitle(profile.displayName),
       Lines('@${profile.username}', style: n.small),
       if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
+      if (!_isMe) ...[
+        const Gap(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FollowButton(
+            following: _following,
+            name: profile.displayName,
+            onChanged: (follow) async {
+              try {
+                await setFollowing(profile.id, follow);
+                if (mounted) setState(() => _following = follow);
+              } catch (e) {
+                if (mounted) showError(context, e);
+                rethrow;
+              }
+            },
+          ),
+        ),
+        if (!_following) Lines(l.followHint(profile.displayName), style: n.small),
+      ],
       if (_isMe) ...[
         const Gap(),
         Align(

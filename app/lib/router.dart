@@ -39,6 +39,7 @@ Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void
     );
 
 /// All pages but the login live inside the notebook (its tabs and page).
+/// '/' is the notebook shut (its front cover), '/about' its back cover.
 ///
 /// [signedIn] and [refresh] default to Supabase's session; tests pass their own.
 GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String initialLocation = '/'}) {
@@ -57,7 +58,10 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
       ShellRoute(
         builder: (_, __, child) => NotebookShell(child: child),
         routes: [
-          GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
+          // The shut notebook: the shell draws its front cover.
+          GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const SizedBox.shrink())),
+          GoRoute(path: '/recipes', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
+          GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),

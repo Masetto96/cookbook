@@ -10,6 +10,8 @@ import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
+import 'widgets/dialogs.dart';
+import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 
 /// "All  Savoury  Sweet": which recipes to show (null = all).
@@ -34,9 +36,10 @@ class KindChoice extends StatelessWidget {
   }
 }
 
-/// The "Recipes" tab: the latest recipes. On a spread, savoury ones on the
-/// left page and sweet ones on the right, like the two halves of a family
-/// cookbook; on a phone one list with the All / Savoury / Sweet switch.
+/// The "Recipes" tab: the latest recipes of the people I follow. On a
+/// spread, savoury ones on the left page and sweet ones on the right, like
+/// the two halves of a family cookbook; on a phone one list with the
+/// All / Savoury / Sweet switch. Following nobody, it says where to find people.
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
 
@@ -45,9 +48,12 @@ class RecipesScreen extends StatefulWidget {
 }
 
 class _RecipesScreenState extends State<RecipesScreen> {
-  final _savoury = RecipePager(kind: RecipeKind.savoury);
-  final _sweet = RecipePager(kind: RecipeKind.sweet);
-  final _all = RecipePager();
+  final _savoury = RecipePager(kind: RecipeKind.savoury, following: true);
+  final _sweet = RecipePager(kind: RecipeKind.sweet, following: true);
+  final _all = RecipePager(following: true);
+
+  /// Whether I follow anyone; null until known.
+  bool? _hasFriends;
 
   List<RecipePager> get _pagers => [_savoury, _sweet, _all];
 
@@ -58,11 +64,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
       p.addListener(_changed);
     }
     recipesChanged.addListener(_reload);
+    followsChanged.addListener(_reload);
+    _loadFriends();
   }
 
   @override
   void dispose() {
     recipesChanged.removeListener(_reload);
+    followsChanged.removeListener(_reload);
     for (final p in _pagers) {
       p.dispose();
     }
@@ -71,13 +80,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   void _changed() => setState(() {});
 
+  Future<void> _loadFriends() async {
+    try {
+      final people = await Repository.instance.listPeople();
+      if (mounted) setState(() => _hasFriends = people.any((p) => p.following));
+    } catch (e) {
+      // The lists show their own error; assume friends so they are shown.
+      if (mounted) setState(() => _hasFriends = true);
+    }
+  }
+
   void _reload() {
+    _loadFriends();
     for (final p in _pagers) {
       if (p.started) p.reset();
     }
   }
 
-  Future<void> _refresh() => Future.wait([for (final p in _pagers) if (p.started) p.reset()]);
+  Future<void> _refresh() async {
+    await Future.wait([_loadFriends(), for (final p in _pagers) if (p.started) p.reset()]);
+  }
 
   /// Starts loading what this layout shows, the first time it is shown.
   void _ensure(List<RecipePager> pagers) {
@@ -89,8 +111,29 @@ class _RecipesScreenState extends State<RecipesScreen> {
     }
   }
 
-  List<Widget> _list(RecipePager p, String empty) =>
-      recipeLines(context, p.items, emptyText: empty, loading: p.loading, error: p.error);
+  List<Widget> _list(RecipePager p, String empty) => _hasFriends == false
+      ? const []
+      : recipeLines(context, p.items, emptyText: empty, loading: p.loading || _hasFriends == null, error: p.error);
+
+  /// Following nobody: where to find people.
+  List<Widget> get _noFriends {
+    final l = AppLocalizations.of(context);
+    if (_hasFriends != false) return const [];
+    return [
+      PencilNote(l.recipesNoFriends),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Transform.translate(
+          offset: const Offset(-10, 0),
+          child: TextButton.icon(
+            onPressed: () => context.go('/friends'),
+            icon: const HugIcon(hugging: false, size: 28),
+            label: Text(l.tabFriends),
+          ),
+        ),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,22 +151,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
           onRefresh: _refresh,
           children: [
             PageTitle(l.tabRecent),
-            KindChoice(
-              kind: kind,
-              onChanged: (k) {
-                _all.kind = k;
-                _all.reset();
-              },
-            ),
-            const Gap(),
-            ..._list(
-              _all,
-              switch (kind) {
-                RecipeKind.savoury => l.noSavouryYet,
-                RecipeKind.sweet => l.noSweetYet,
-                _ => l.noRecipesYet,
-              },
-            ),
+            if (_hasFriends == false)
+              ..._noFriends
+            else ...[
+              KindChoice(
+                kind: kind,
+                onChanged: (k) {
+                  _all.kind = k;
+                  _all.reset();
+                },
+              ),
+              const Gap(),
+              ..._list(
+                _all,
+                switch (kind) {
+                  RecipeKind.savoury => l.noFriendRecipesSavoury,
+                  RecipeKind.sweet => l.noFriendRecipesSweet,
+                  _ => l.noFriendRecipes,
+                },
+              ),
+            ],
           ],
         ),
       );
@@ -134,18 +181,113 @@ class _RecipesScreenState extends State<RecipesScreen> {
         onNearEnd: _savoury.loadMore,
         children: [
           PageTitle(l.tabRecent),
-          SectionHeading(l.kindSavoury),
-          ..._list(_savoury, l.noSavouryYet),
+          if (_hasFriends == false)
+            ..._noFriends
+          else ...[
+            SectionHeading(l.kindSavoury),
+            ..._list(_savoury, l.noFriendRecipesSavoury),
+          ],
         ],
       ),
       right: PageScroll(
         onNearEnd: _sweet.loadMore,
         children: [
           const Gap(3),
-          SectionHeading(l.kindSweet),
-          ..._list(_sweet, l.noSweetYet),
+          if (_hasFriends != false) ...[
+            SectionHeading(l.kindSweet),
+            ..._list(_sweet, l.noFriendRecipesSweet),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// The "Friends" tab: the people I follow (left page), and everyone else in
+/// the cookbook to follow (right page; below on a phone).
+class FriendsScreen extends StatefulWidget {
+  const FriendsScreen({super.key});
+
+  @override
+  State<FriendsScreen> createState() => _FriendsScreenState();
+}
+
+class _FriendsScreenState extends State<FriendsScreen> {
+  List<PersonResult>? _people;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    followsChanged.addListener(_load);
+    recipesChanged.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    followsChanged.removeListener(_load);
+    recipesChanged.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final people = await Repository.instance.listPeople();
+      if (mounted) {
+        setState(() {
+          _people = people;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final people = _people;
+
+    List<Widget> rows(Iterable<PersonResult> list, String empty) {
+      if (people == null) return [_error != null ? PencilNote(l.genericError) : const LoadingLine()];
+      if (list.isEmpty) return [PencilNote(empty)];
+      return [
+        for (final p in list)
+          PersonRow(
+            key: ValueKey(p.id),
+            person: p,
+            trailing: FollowButton(
+              following: p.following,
+              name: p.displayName,
+              compact: true,
+              onChanged: (follow) async {
+                try {
+                  await setFollowing(p.id, follow);
+                } catch (e) {
+                  if (context.mounted) showError(context, e);
+                  rethrow;
+                }
+              },
+            ),
+          ),
+      ];
+    }
+
+    final friends = [
+      PageTitle(l.tabFriends),
+      ...rows(people?.where((p) => p.following) ?? const [], l.friendsNone),
+    ];
+    final others = [
+      SectionHeading(l.friendsOthers),
+      ...rows(people?.where((p) => !p.following) ?? const [], l.friendsNobodyElse),
+    ];
+
+    return NotebookPages(
+      left: PageScroll(onRefresh: _load, children: friends),
+      right: PageScroll(children: [const Gap(3), ...others]),
+      phone: PageScroll(onRefresh: _load, children: [...friends, const Gap(), ...others]),
     );
   }
 }
@@ -165,7 +307,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Timer? _debounce;
   List<PersonResult> _people = [];
 
-  /// Nothing is listed until something is typed.
+  /// Nothing typed: the latest recipes from everyone, no people.
   bool get _idle => _search.text.trim().isEmpty;
 
   @override
@@ -173,6 +315,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _recipes.addListener(_changed);
     recipesChanged.addListener(_reload);
+    scheduleMicrotask(_recipes.loadMore);
   }
 
   @override
@@ -188,11 +331,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _reload() async {
     final query = _search.text;
+    _recipes.query = query.trim().isEmpty ? null : query;
     if (query.trim().isEmpty) {
       setState(() => _people = []);
+      await _recipes.reset();
       return;
     }
-    _recipes.query = query;
     await Future.wait([_recipes.reset(), _loadPeople(query)]);
   }
 
@@ -235,7 +379,7 @@ class _SearchScreenState extends State<SearchScreen> {
         kind: _recipes.kind,
         onChanged: (k) {
           _recipes.kind = k;
-          if (!_idle) _recipes.reset();
+          _recipes.reset();
           setState(() {});
         },
       ),
@@ -245,34 +389,31 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!_idle && _people.isNotEmpty) ...[
         const Gap(),
         SectionHeading(l.searchPeople),
-        for (final p in _people) _PersonRow(person: p),
+        for (final p in _people) PersonRow(person: p),
       ],
     ];
 
-    final recipes = _idle
-        ? [if (wide) PencilNote(l.searchStart)]
-        : [
-            SectionHeading(l.searchRecipes),
-            ...recipeLines(
-              context,
-              _recipes.items,
-              emptyText: l.noSearchResults,
-              loading: _recipes.loading,
-              error: _recipes.error,
-            ),
-          ];
+    final recipes = [
+      SectionHeading(_idle ? l.latestFromEveryone : l.searchRecipes),
+      ...recipeLines(
+        context,
+        _recipes.items,
+        emptyText: _idle ? l.noRecipesYet : l.noSearchResults,
+        loading: _recipes.loading,
+        error: _recipes.error,
+      ),
+    ];
 
     if (!wide) {
       return NotebookPages(
         left: const SizedBox(),
         right: const SizedBox(),
         phone: PageScroll(
-          onNearEnd: _idle ? null : _recipes.loadMore,
+          onNearEnd: _recipes.loadMore,
           children: [
             ...search,
-            if (_idle) PencilNote(l.searchStart),
             ...people,
-            if (!_idle) const Gap(),
+            const Gap(),
             ...recipes,
           ],
         ),
@@ -280,9 +421,9 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     return NotebookPages(
-      left: PageScroll(children: [...search, ...people]),
+      left: PageScroll(children: [...search, if (_idle) PencilNote(l.searchStart), ...people]),
       right: PageScroll(
-        onNearEnd: _idle ? null : _recipes.loadMore,
+        onNearEnd: _recipes.loadMore,
         children: [const Gap(3), ...recipes],
       ),
     );
@@ -291,10 +432,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
 /// Someone found by the search, written like an entry in an address book:
 /// their drawing, name, a dotted leader, how many recipes.
-class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.person});
+class PersonRow extends StatelessWidget {
+  const PersonRow({super.key, required this.person, this.trailing});
 
   final PersonResult person;
+
+  /// After the count (a follow button).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -324,10 +468,17 @@ class _PersonRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: n.bodyStrong,
                   ),
-                  trailing: Text(l.recipeCount(p.recipeCount), style: n.small),
+                  trailing: Text(
+                    l.recipeCount(p.recipeCount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: n.small,
+                  ),
                 ),
               ),
             ),
+            if (trailing != null)
+              Padding(padding: const EdgeInsets.only(left: 8, top: 10), child: trailing),
           ],
         ),
       ),

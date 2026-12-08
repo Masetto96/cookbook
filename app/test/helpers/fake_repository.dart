@@ -10,6 +10,7 @@ class FakeRepository extends Repository {
   final feedback = <String>[];
   final favorites = <String>{'r1', 'r3', 'r12'};
   final cooked = <String>{'r1'};
+  final follows = <String>{'u2', 'u3'};
 
   static const me = Profile(
     id: 'u1',
@@ -244,4 +245,32 @@ class FakeRepository extends Repository {
 
   @override
   Future<List<RecipeCard>> favoriteRecipes() async => [for (final c in cards) if (favorites.contains(c.id)) c];
+
+  @override
+  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async => [
+        for (final c in await recipes(kind: kind, page: page))
+          if (follows.contains(c.authorId)) c
+      ];
+
+  @override
+  Future<List<PersonResult>> listPeople() async => [
+        for (final p in cooks)
+          if (p.id != myId)
+            PersonResult(
+              id: p.id,
+              username: p.username,
+              displayName: p.displayName,
+              avatarKey: p.avatarKey,
+              avatarColor: p.avatarColor,
+              recipeCount: cards.where((c) => c.authorId == p.id && c.isPublished).length,
+              following: follows.contains(p.id),
+            ),
+      ];
+
+  @override
+  Future<bool> isFollowing(String userId) async => follows.contains(userId);
+
+  @override
+  Future<void> setFollowing(String userId, bool follow) async =>
+      follow ? follows.add(userId) : follows.remove(userId);
 }

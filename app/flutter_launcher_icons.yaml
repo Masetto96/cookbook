@@ -1,0 +1,18 @@
+# App icons for every platform, from assets/icon/ (drawn by tool/logo/draw_logo.py).
+#
+# flutter_launcher_icons is not kept as a dependency (it pins older versions of
+# packages flutter_svg uses). To regenerate:
+#   flutter pub add dev:flutter_launcher_icons && dart run flutter_launcher_icons
+#   flutter pub remove flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/icon/icon.png
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#F4F1DE"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  web:
+    generate: true
+    image_path: assets/icon/icon.png
+    background_color: "#F4F1DE"
+    theme_color: "#F4F1DE"

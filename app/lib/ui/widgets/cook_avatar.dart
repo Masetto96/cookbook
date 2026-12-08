@@ -97,24 +97,33 @@ class CookAvatar extends StatelessWidget {
   }
 }
 
-/// The cookbook's mark: a small notebook with a wooden spoon for a bookmark.
+/// The cookbook's mark: a sketched, tilted book with "cook book" on its
+/// cover, two bookmark tabs and a ribbon. The same drawing as the app icon.
 class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel});
+  const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel}) : coloured = false;
+
+  /// In the app icon's colours (apricot cover, teal and peach bookmarks)
+  /// instead of one ink. The book is filled, so it reads on day and night paper.
+  const AppLogo.coloured({super.key, this.size = 40, this.semanticLabel})
+      : coloured = true,
+        color = null;
 
   final double size;
 
-  /// Defaults to the notebook's ink.
+  /// Defaults to the notebook's ink. Not used by [AppLogo.coloured].
   final Color? color;
+
+  final bool coloured;
 
   /// Usually the app's name; without it the logo is decoration.
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) => SvgPicture.asset(
-        'assets/logo.svg',
+        coloured ? 'assets/logo_colour.svg' : 'assets/logo.svg',
         width: size,
         height: size,
-        colorFilter: _tint(color ?? context.notebook.ink),
+        colorFilter: coloured ? null : _tint(color ?? context.notebook.ink),
         semanticsLabel: semanticLabel,
         excludeFromSemantics: semanticLabel == null,
       );
