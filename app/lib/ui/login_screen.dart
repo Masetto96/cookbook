@@ -123,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
             for (final c in [
               Semantics(
                 header: true,
-                child: Lines(l.appTitle, style: n.title(wide ? 40 : 32), semanticsLabel: l.appTitle),
+                child: Lines(l.appTitle, style: n.title(wide ? 54 : 44), semanticsLabel: l.appTitle),
               ),
               Lines(l.loginSubtitle, style: n.small.copyWith(fontSize: 15)),
               const Gap(),

@@ -209,7 +209,7 @@ class Notebook extends ThemeExtension<Notebook> {
         fontFamilyFallback: bodyFamily == null ? null : [bodyFamily!],
         fontSize: size,
         height: lines * pitch / size,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w700,
         color: color ?? ink,
         letterSpacing: 0,
       );
@@ -226,16 +226,16 @@ class Notebook extends ThemeExtension<Notebook> {
       );
 
   /// A page's title ("Recipes", "Search"): two lines of the page.
-  TextStyle get pageTitle => _title(26, 2);
+  TextStyle get pageTitle => _title(38, 2);
 
   /// A recipe's title on its own page.
-  TextStyle recipeTitle({required bool compact}) => _title(compact ? 24 : 28, 2);
+  TextStyle recipeTitle({required bool compact}) => _title(compact ? 34 : 40, 2);
 
   /// A recipe's title in a list, on one line.
-  TextStyle get listTitle => _title(17, 1);
+  TextStyle get listTitle => _title(22, 1);
 
   /// The writing on a wide index tab.
-  TextStyle get tabLabel => _title(14, 1).copyWith(height: 1.3);
+  TextStyle get tabLabel => _title(20, 1).copyWith(height: 1.1);
 
   /// Body text, on the lines.
   TextStyle get body => _body(16);
@@ -278,7 +278,8 @@ ThemeData buildNotebookTheme(Brightness brightness, {bool onCloth = false}) =>
 final _themes = <(Brightness, bool, bool), ThemeData>{};
 
 ThemeData _buildTheme(Brightness brightness, bool onCloth) {
-  final title = useGoogleFonts ? GoogleFonts.getFont('Playwrite IT Moderna').fontFamily : null;
+  // Handwriting: Caveat's bold cut (google_fonts names each cut a family of its own).
+  final title = useGoogleFonts ? GoogleFonts.caveat(fontWeight: FontWeight.w700).fontFamily : null;
   final body = useGoogleFonts ? GoogleFonts.nunito().fontFamily : null;
   // Load the weights the app uses.
   if (useGoogleFonts) {
