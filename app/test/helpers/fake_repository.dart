@@ -9,7 +9,6 @@ class FakeRepository extends Repository {
 
   final feedback = <String>[];
   final favorites = <String>{'r1', 'r3', 'r12'};
-  final cooked = <String>{'r1'};
   final follows = <String>{'u2', 'u3'};
 
   static const me = Profile(
@@ -168,15 +167,15 @@ class FakeRepository extends Repository {
 
   @override
   Future<RecipeDetail> recipe(String id) async {
-    final card = cards.firstWhere((c) => c.id == id);
+    final card = _find(id);
+    final source = _copiedFrom[id] ?? id;
     return RecipeDetail(
       card: card,
-      ingredients: [for (final l in _ingredients[id] ?? _ingredients['r2']!) Ingredient(l)],
-      steps: [for (final s in _steps[id] ?? _steps['r2']!) RecipeStep(s)],
-      parent: card.parentRecipeId == null ? null : cards.firstWhere((c) => c.id == card.parentRecipeId),
+      ingredients: [for (final l in _ingredients[source] ?? _ingredients['r2']!) Ingredient(l)],
+      steps: [for (final s in _steps[source] ?? _steps['r2']!) RecipeStep(s)],
+      parent: card.parentRecipeId == null ? null : _find(card.parentRecipeId!),
       forks: [for (final c in cards) if (c.parentRecipeId == id) c],
       isFavorite: favorites.contains(id),
-      cookedByMe: cooked.contains(id),
     );
   }
 
@@ -224,7 +223,25 @@ class FakeRepository extends Repository {
   Future<void> deleteRecipe(String id) async {}
 
   @override
-  Future<String> forkRecipe(String sourceId) async => 'fork';
+  Future<String> forkRecipe(String sourceId) async {
+    final src = _find(sourceId);
+    final id = 'fork${drafts.length + 1}';
+    drafts.add(_card(id, src.title, me.id, src.kind,
+        icon: src.icon,
+        servings: src.servings,
+        utensils: src.utensils,
+        description: src.description,
+        parent: src.id,
+        published: false));
+    _copiedFrom[id] = sourceId;
+    return id;
+  }
+
+  /// My copies made with [forkRecipe]: drafts, with the source's content.
+  final drafts = <RecipeCard>[];
+  final _copiedFrom = <String, String>{};
+
+  RecipeCard _find(String id) => [...cards, ...drafts].firstWhere((c) => c.id == id);
 
   @override
   Future<void> addComment(String recipeId, String body) async {}
@@ -234,10 +251,6 @@ class FakeRepository extends Repository {
 
   @override
   Future<void> sendFeedback(String body) async => feedback.add(body.trim());
-
-  @override
-  Future<void> setCooked(String recipeId, bool cooked) async =>
-      cooked ? this.cooked.add(recipeId) : this.cooked.remove(recipeId);
 
   @override
   Future<void> setFavorite(String recipeId, bool favorite) async =>

@@ -176,7 +176,6 @@ class RecipeDetail {
   final RecipeCard? parent; // null if not a fork, or parent no longer visible
   final List<RecipeCard> forks;
   final bool isFavorite;
-  final bool cookedByMe;
 
   const RecipeDetail({
     required this.card,
@@ -185,7 +184,6 @@ class RecipeDetail {
     this.parent,
     required this.forks,
     required this.isFavorite,
-    required this.cookedByMe,
   });
 }
 

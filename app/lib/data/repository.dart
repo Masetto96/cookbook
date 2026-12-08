@@ -138,14 +138,9 @@ class Repository {
         .select('recipe_id')
         .eq('recipe_id', id)
         .eq('user_id', myId);
-    final Future<List<Map<String, dynamic>>> cookedF = _db
-        .from('cooked_it')
-        .select('recipe_id')
-        .eq('recipe_id', id)
-        .eq('user_id', myId);
 
-    final (cardRow, ingredientRows, stepRows, forkRows, favRows, cookedRows) =
-        await (cardF, ingredientsF, stepsF, forksF, favF, cookedF).wait;
+    final (cardRow, ingredientRows, stepRows, forkRows, favRows) =
+        await (cardF, ingredientsF, stepsF, forksF, favF).wait;
 
     final card = RecipeCard.fromMap(cardRow);
     RecipeCard? parent;
@@ -165,7 +160,6 @@ class Repository {
       parent: parent,
       forks: forkRows.map(RecipeCard.fromMap).toList(),
       isFavorite: favRows.isNotEmpty,
-      cookedByMe: cookedRows.isNotEmpty,
     );
   }
 
@@ -243,20 +237,6 @@ class Repository {
   /// Sends private feedback about the app (only the developer can read it).
   Future<void> sendFeedback(String body) =>
       _db.from('feedback').insert({'body': body.trim()});
-
-  Future<void> setCooked(String recipeId, bool cooked) async {
-    if (cooked) {
-      await _db.from('cooked_it').upsert(
-          {'recipe_id': recipeId, 'user_id': myId},
-          ignoreDuplicates: true);
-    } else {
-      await _db
-          .from('cooked_it')
-          .delete()
-          .eq('recipe_id', recipeId)
-          .eq('user_id', myId);
-    }
-  }
 
   // --------------------------------------------------------------- favorites
 

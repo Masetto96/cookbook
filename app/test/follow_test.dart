@@ -178,11 +178,9 @@ void main() {
       expect(find.text(comment), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // The actions are one row of small drawings with names.
-      // (I made this one already.)
-      for (final label in ['Favorite', 'You made this', 'Make my version']) {
-        expect(find.byTooltip(label), findsOneWidget, reason: label);
-      }
+      // "Make it my way" written out, then small drawings with names.
+      expect(find.text('Make it my way'), findsOneWidget);
+      expect(find.byTooltip('Favorite'), findsOneWidget);
     });
   }
 }

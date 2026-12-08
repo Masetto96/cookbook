@@ -37,6 +37,33 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: "Make it my way" is a labelled button and opens my own copy in the editor', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/recipe/r2');
+      expect(tester.takeException(), isNull);
+
+      // Written out on the page, not hidden in a tooltip.
+      final label = find.text('Make it my way');
+      expect(label, findsOneWidget);
+      final button = find.ancestor(of: label, matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
+      expect(button, findsOneWidget);
+      // No "I made this" any more.
+      expect(find.byTooltip('I made this'), findsNothing);
+      expect(find.textContaining('made this'), findsNothing);
+
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsNothing, reason: 'no error');
+      expect(router.routerDelegate.currentConfiguration.uri.path, matches(RegExp(r'^/recipe/[^/]+/edit$')));
+      expect(router.routerDelegate.currentConfiguration.uri.path, isNot('/recipe/r2/edit'));
+      final fields = [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
+      expect(fields, contains('Pasta e ceci della nonna'));
+      expect(fields.any((t) => t.contains('ceci')), isTrue);
+    });
+  }
+
   testWidgets('every recipe drawing has a name, in English and Italian', (tester) async {
     for (final locale in AppLocalizations.supportedLocales) {
       final l = lookupAppLocalizations(locale);
