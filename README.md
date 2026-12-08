@@ -97,6 +97,42 @@ shows a drawn icon the author picks.
 The anon key in `env.json` is meant to be public; it only grants what the RLS policies
 allow. Never put the `service_role` key in the app.
 
+## Branches and deploys
+
+- **`main` is production.** A push to `main` publishes the web app to GitHub Pages
+  (`.github/workflows/pages.yml`) and the Supabase GitHub integration applies new
+  migrations to the hosted project.
+- **`develop` holds the latest changes.** Feature branches merge into `develop`; a push
+  there only runs `flutter analyze` and `flutter test` (`.github/workflows/ci.yml`) and
+  deploys nothing.
+- **To release**, merge `develop` into `main`. If `supabase/functions/` changed, also run
+  `supabase functions deploy voice-recipe`.
+
+Never run `supabase db push` from `develop`: the CLI is linked to the production project,
+so it would apply unreleased migrations there.
+
+## Local staging
+
+A full Supabase (database, auth, API, edge functions) running on your machine in Docker,
+so `develop` can be tried without touching production data.
+
+```bash
+supabase start          # first time downloads the Docker images; later starts take seconds
+supabase db reset       # rebuilds the local DB from supabase/migrations + supabase/seed.sql
+cd app && flutter run -d chrome --dart-define-from-file=env.local.json
+```
+
+- Log in as `anna@example.com` or `marco@example.com`, password `cookbook`
+  (created by `supabase/seed.sql`, along with a few recipes).
+- `app/env.local.json` points the app at the local API; `app/env.json` stays the
+  production one.
+- Local Studio (table editor, SQL): http://localhost:54323. Emails the local auth sends
+  land in http://localhost:54324 instead of a real inbox.
+- Voice recipes: copy `supabase/functions/.env.example` to `supabase/functions/.env`, add
+  a key, and run `supabase functions serve` in a second terminal.
+- Run `supabase db reset` after adding a migration, or whenever you want clean data.
+  `supabase stop` shuts everything down.
+
 ## Tests
 
 ```bash

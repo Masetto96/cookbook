@@ -232,7 +232,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       RuledField(
         controller: _title,
         hint: l.titleHint,
-        style: n.title(wide ? 24 : 21),
+        style: n.title(wide ? 34 : 30),
         maxLines: null,
         validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
       ),

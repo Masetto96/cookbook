@@ -142,6 +142,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _Header(recipe: recipe, compact: !wide),
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
       if (card.sourceUrl != null) _SourceLine(card: card),
+      if (card.description?.isNotEmpty == true || card.sourceUrl != null) const Gap(),
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,

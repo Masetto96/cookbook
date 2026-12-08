@@ -14,6 +14,7 @@ app/env.json
 # Supabase CLI
 supabase/.temp/
 supabase/.branches/
+supabase/functions/.env
 
 # macOS
 .DS_Store
