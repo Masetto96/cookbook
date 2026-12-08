@@ -85,6 +85,8 @@ Future<List<PickedImage>> _pickFromGallery() async {
 Future<RecipeDraft?> showLinkRecipeSheet(BuildContext context) {
   return showModalBottomSheet<RecipeDraft>(
     context: context,
+    // Above the notebook: the shell paints its spine over its own pages.
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
