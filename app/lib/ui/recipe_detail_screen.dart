@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,12 +75,18 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   bool get _isMine => _recipe?.card.authorId == _repo.myId;
 
+  /// While copying: a second tap would make a second copy.
+  bool _forking = false;
+
   Future<void> _fork() async {
+    setState(() => _forking = true);
     try {
       final id = await _repo.forkRecipe(widget.recipeId);
       if (mounted) context.pushReplacement('/recipe/$id/edit?fork=1');
     } catch (e) {
       if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _forking = false);
     }
   }
 
@@ -194,13 +201,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  /// What you do with a recipe: one quiet row of small drawings (their
-  /// names in tooltips), then how many people made it.
+  /// What you do with a recipe: "Make it my way" written out, the one
+  /// thing to do with a recipe you like; then small drawings, their names
+  /// in tooltips.
   Widget _actions(RecipeDetail recipe) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final card = recipe.card;
     final canFavorite = card.isPublished || _isMine;
+    final canFork = card.isPublished;
 
     Widget action(String label, IconData icon, VoidCallback onPressed, {bool? on, Color? color}) => Semantics(
           toggled: on,
@@ -212,44 +221,56 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           ),
         );
 
-    return Transform.translate(
-      // The first drawing lines up with the writing.
-      offset: const Offset(-8, 0),
-      child: Row(
-        children: [
-          if (canFavorite)
-            action(
-              l.favorite,
-              recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
-              () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
-              on: recipe.isFavorite,
-              color: recipe.isFavorite ? n.margin : null,
-            ),
-          if (card.isPublished) ...[
-            action(
-              recipe.cookedByMe ? l.cookedItDone : l.cookedIt,
-              recipe.cookedByMe ? Icons.check_box : Icons.check_box_outline_blank,
-              () => _run(() => _repo.setCooked(card.id, !recipe.cookedByMe)),
-              on: recipe.cookedByMe,
-            ),
-            action(l.forkAction, Icons.call_split, _fork),
-          ],
-          if (_isMine) ...[
-            action(l.edit, Icons.edit_outlined, _edit),
-            action(l.delete, Icons.delete_outline, _delete, color: n.pencil),
-          ],
-          if (card.isPublished) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                l.cookedCount(card.cookedCount),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: n.small.copyWith(height: 1.3),
-              ),
-            ),
-          ],
+    final drawings = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (canFavorite)
+          action(
+            l.favorite,
+            recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
+            () => _run(() => _repo.setFavorite(card.id, !recipe.isFavorite)),
+            on: recipe.isFavorite,
+            color: recipe.isFavorite ? n.margin : null,
+          ),
+        if (_isMine) ...[
+          action(l.edit, Icons.edit_outlined, _edit),
+          action(l.delete, Icons.delete_outline, _delete, color: n.pencil),
         ],
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Transform.translate(
+        // Whatever comes first lines up with the writing (a drawing has
+        // some room around it).
+        offset: Offset(canFork ? 0 : -8, 0),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            if (canFork)
+              TextButton.icon(
+                onPressed: _forking ? null : _fork,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
+                  foregroundColor: n.ink,
+                  side: BorderSide(color: n.ink, width: 1.5),
+                  shape: const StadiumBorder(),
+                ),
+                // A pencil writing your own line on a dog-eared page.
+                icon: SvgPicture.asset(
+                  'assets/make_it_mine.svg',
+                  width: 26,
+                  height: 26,
+                  colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
+                ),
+                label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
+              ),
+            drawings,
+          ],
+        ),
       ),
     );
   }

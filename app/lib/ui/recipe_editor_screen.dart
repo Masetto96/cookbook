@@ -361,7 +361,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Widget _servingsRow(AppLocalizations l) {
     return Row(children: [
-      Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3)),
+      Flexible(child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3))),
       const SizedBox(width: 4),
       IconButton(
         tooltip: l.fewerPeople,

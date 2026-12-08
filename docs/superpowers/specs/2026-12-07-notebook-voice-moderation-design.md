@@ -185,3 +185,14 @@ a notebook with bookmarks. Chosen from a specimen page (fonts 1, layout A):
   Actions are one row of small drawings with tooltips (favourite, made it,
   my version, edit, delete) plus "Made by N people". Variations and comments
   are folded under their heading, closed by default.
+
+## Round 4 (2026-12-08): "Make it my way"
+
+- Forking is now a labelled, outlined button first in the recipe's action row:
+  "Make it my way" / "Rifalla a modo mio", with a drawn icon (a pencil
+  writing on a dog-eared page, `assets/make_it_mine.svg`). A second tap
+  while copying is ignored.
+- "I made this" and the "Made by N people" line are gone from the app (the
+  `cooked_it` table stays in the database, unused).
+- Fixed: in the sample-data preview the fake fork returned an id with no
+  recipe, so the editor showed an error.
