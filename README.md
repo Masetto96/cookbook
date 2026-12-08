@@ -6,9 +6,10 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 ## What's in the MVP
 
 - Invite-only login with a 6-digit email code (no passwords)
-- Profiles: name, photo, bio, the person's recipes
+- Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
+  the person's recipes
 - Recipes with structured ingredients (quantity, unit, name, note), steps, optional
-  section headings ("For the sauce"), cover photo, servings, times, tags, language
+  section headings ("For the sauce"), a drawn dish icon, servings, times, tags, language
 - Every recipe is visible to everyone in the cookbook as soon as it is saved
 - "Recently added" list and search by title, description, ingredient or tag
 - Serving scaler on the recipe page
@@ -25,8 +26,10 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
   screenshots of them instead.
 - "Report" at the bottom of someone else's recipe; reports are read in the Supabase
   dashboard (table `recipe_reports`)
-
-There's no follow system and no feed, on purpose.
+- Following: one-way, no approval. The Friends tab shows the latest recipes of the
+  people you follow, and lists everyone else in the cookbook to follow. Whom you follow
+  is private, and nobody can see who follows them. Search finds people by name or
+  username as well as recipes.
 
 ## Layout
 
@@ -204,7 +207,7 @@ picks it up.
 
 ## Known gaps / next steps
 
-- Replaced or removed cover photos stay in storage (needs a cleanup job)
+- The old "photos" storage bucket is closed but still exists: delete it in the dashboard
 - Reports have no admin screen yet: read `recipe_reports` in the dashboard and delete
   a recipe there if needed
 - Public launch: server-rendered recipe pages with schema.org `Recipe` markup for SEO,
