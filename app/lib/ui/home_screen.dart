@@ -153,8 +153,9 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
   }
 }
 
-/// My drawing and name, then "Your page and settings": opens my own page.
-/// Always two lines tall, so the pages stay level.
+/// My drawing, then "Your page and settings": opens my own page. The page
+/// heading above already gives my name. Two lines tall, so it is big
+/// enough to tap and the pages stay level.
 class _MyPageLine extends StatelessWidget {
   const _MyPageLine();
 
@@ -168,34 +169,32 @@ class _MyPageLine extends StatelessWidget {
         valueListenable: myProfile,
         builder: (context, me, _) {
           if (me == null) return const SizedBox();
-          Widget line(Widget child) => SizedBox(
-                height: Rules.pitch,
-                child: Baseline(baseline: Rules.baseline, baselineType: TextBaseline.alphabetic, child: child),
-              );
           return PaperTap(
             onTap: () => context.push('/me'),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The drawing spans both lines, standing on the second rule.
+                // The drawing spans both lines; it and the words stand on the second rule.
                 Padding(
                   padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 34),
                   child: CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 34),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      line(Text(me.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.bodyStrong)),
-                      line(Text(
+                  child: Container(
+                    height: Rules.lines(2),
+                    padding: const EdgeInsets.only(top: Rules.pitch),
+                    child: Baseline(
+                      baseline: Rules.baseline,
+                      baselineType: TextBaseline.alphabetic,
+                      child: Text(
                         '${l.myPage} ›',
                         semanticsLabel: l.myPage,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: n.small,
-                      )),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
               ],
