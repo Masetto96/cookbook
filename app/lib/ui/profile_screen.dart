@@ -5,6 +5,7 @@ import '../app.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'language_names.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -182,7 +183,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const Gap(2),
         SectionHeading(l.language),
         WordChoice<String>(
-          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, _languageName(loc.languageCode))],
+          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, languageName(loc.languageCode))],
           selected: profile.preferredLocale,
           onSelected: _setLanguage,
         ),
@@ -201,17 +202,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     ];
   }
-
-  static String _languageName(String code) =>
-      const {
-        'it': 'Italiano',
-        'en': 'English',
-        'es': 'Español',
-        'de': 'Deutsch',
-        'fr': 'Français',
-        'el': 'Ελληνικά',
-      }[code] ??
-      code;
 }
 
 /// Your drawing and ink, name and a few words about you, written on the page.

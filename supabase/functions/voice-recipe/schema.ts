@@ -1,7 +1,7 @@
 // Pure helpers for the voice-recipe function: upload limits and the audio
 // file names Whisper accepts. The draft schema lives in ../_shared/draft.ts.
 
-/** Largest accepted upload: 2 minutes of compressed audio is far below this. */
+/** Largest accepted upload: 3 minutes of 16 kHz mono WAV (web) is about 5.8 MB; compressed audio is far smaller. */
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 /** Audio types Whisper accepts, by file extension. */

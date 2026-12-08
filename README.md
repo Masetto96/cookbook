@@ -16,7 +16,7 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Comments (authors can remove comments on their own recipes)
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
-- UI in Italian and English; recipes can be written in it/en/es/de/fr/el
+- UI in Italian, English, Spanish and French; recipes can be written in it/en/es/de/fr/el
 - New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
   site, an Instagram caption): ingredients are kept, the method is rewritten, and the
   recipe shows "Adapted from …" with a link. Variations keep that credit for good.

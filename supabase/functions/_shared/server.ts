@@ -45,14 +45,19 @@ export async function requireUser(req: Request): Promise<void> {
   if (error || !data.user) throw new Fail(401, "unauthorized", "Please sign in.");
 }
 
-/** POSTs to the provider; maps failures to [Fail] without echoing its body. */
+/**
+ * POSTs to the provider; maps failures to [Fail] without echoing its body.
+ * Each call gets PROVIDER_TIMEOUT_MS; [deadline], when given, also bounds it
+ * (one budget for all the calls of a request).
+ */
 export async function callProvider(
   p: Provider,
   path: string,
   body: BodyInit,
   isJson = false,
-  timeoutMs = PROVIDER_TIMEOUT_MS,
+  deadline?: AbortSignal,
 ): Promise<unknown> {
+  const timeout = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(`${p.baseUrl}${path}`, {
@@ -62,7 +67,7 @@ export async function callProvider(
         ...(isJson ? { "Content-Type": "application/json" } : {}),
       },
       body,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: deadline ? AbortSignal.any([deadline, timeout]) : timeout,
     });
   } catch {
     throw new Fail(502, "provider_error", "The recipe service did not answer.");
@@ -95,12 +100,14 @@ export type UserContent =
  * Asks [model] for a recipe draft following the shared JSON schema, then
  * cleans it with normalizeDraft. Tries strict structured output first; some
  * models refuse strict schemas (400/422), then it retries in plain JSON mode.
+ * [deadline], when given, bounds both attempts together.
  */
 export async function structureDraft(
   p: Provider,
   model: string,
   systemPrompt: string,
   user: UserContent,
+  deadline?: AbortSignal,
 ): Promise<ModelOutput> {
   const ask = (strict: boolean) =>
     callProvider(p, "/chat/completions", JSON.stringify({
@@ -119,7 +126,7 @@ export async function structureDraft(
       response_format: strict
         ? { type: "json_schema", json_schema: { name: "recipe_draft", strict: true, schema: draftSchema } }
         : { type: "json_object" },
-    }), true);
+    }), true, deadline);
 
   type Chat = { choices?: { message?: { content?: unknown } }[] };
   let out: Chat;

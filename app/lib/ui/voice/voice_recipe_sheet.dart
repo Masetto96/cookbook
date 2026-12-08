@@ -12,7 +12,15 @@ import '../../l10n/app_localizations.dart';
 import 'recording_store.dart';
 
 /// Longest recording; it stops by itself here.
-const maxVoiceRecording = Duration(minutes: 2);
+const maxVoiceRecording = Duration(minutes: 3);
+
+/// Languages a recipe can be dictated in (the voice function knows these).
+const voiceLanguages = ['it', 'en', 'es', 'fr'];
+
+/// The recipe's language: the app's, or Italian if the voice function
+/// doesn't know it.
+String voiceLanguageFor(Locale locale) =>
+    voiceLanguages.contains(locale.languageCode) ? locale.languageCode : 'it';
 
 /// Records a spoken recipe and returns it as a draft for the editor, or null
 /// when the user cancels. The audio stays in memory (on mobile a temporary
@@ -62,6 +70,9 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
   _Phase _phase = _Phase.ready;
   _Problem? _problem;
 
+  /// The language the recipe is spoken and written in: the app's.
+  late String _language;
+
   /// The take in progress: a temporary file path (mobile) or '' (web).
   String? _takePath;
 
@@ -73,6 +84,12 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
   /// Lets Cancel abort an upload; [_attempt] ignores stale answers.
   Completer<void>? _abort;
   int _attempt = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _language = voiceLanguageFor(Localizations.localeOf(context));
+  }
 
   @override
   void dispose() {
@@ -117,7 +134,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     );
     if (kIsWeb) {
       // WAV works in every browser and every speech-to-text provider (webm is
-      // not documented by DeepInfra). 2 minutes at 16 kHz mono is about 4 MB.
+      // not documented by DeepInfra). 3 minutes at 16 kHz mono is about 6 MB.
       if (await _recorder.isEncoderSupported(AudioEncoder.wav)) {
         return (speech.copyWith(encoder: AudioEncoder.wav, sampleRate: 16000), 'wav', 'audio/wav');
       }
@@ -210,7 +227,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
     try {
       final response = await Supabase.instance.client.functions.invoke(
         'voice-recipe',
-        body: {'duration_ms': '${_clock.elapsedMilliseconds}'},
+        body: {'duration_ms': '${_clock.elapsedMilliseconds}', 'language': _language},
         files: [
           http.MultipartFile.fromBytes(
             'audio',
@@ -357,6 +374,8 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
           const SizedBox(height: 12),
           ...body,
           const SizedBox(height: 24),
+          _Note(icon: Icons.translate, text: l.voiceLanguageNote),
+          const SizedBox(height: 8),
           _Note(icon: Icons.lock_outline, text: l.voicePrivacy),
           const SizedBox(height: 8),
           _Note(icon: Icons.edit_note, text: l.voiceReview),
