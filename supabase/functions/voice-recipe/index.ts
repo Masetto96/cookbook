@@ -6,22 +6,14 @@
 // transcript }. The recipe icon is not guessed: the user picks it.
 //
 // Provider: DeepInfra if the DEEPINFRA_API_KEY secret is set, else Groq if
-// GROQ_API_KEY is set (both OpenAI-compatible; see pickProvider in schema.ts).
+// GROQ_API_KEY is set (both OpenAI-compatible; see pickProvider in ../_shared/provider.ts).
 //
 // Privacy: audio and transcript live only in this request's memory. Nothing is
 // written to storage, the database or the logs (only error codes are logged).
 
-import { createClient } from "npm:@supabase/supabase-js@2";
-import {
-  draftSchema,
-  MAX_AUDIO_BYTES,
-  normalizeDraft,
-  pickProvider,
-  type Provider,
-  whisperFileName,
-} from "./schema.ts";
-
-const PROVIDER_TIMEOUT_MS = 60_000;
+import { pickProvider, type Provider } from "../_shared/provider.ts";
+import { CORS, callProvider, Fail, json, requireUser, structureDraft } from "../_shared/server.ts";
+import { MAX_AUDIO_BYTES, whisperFileName } from "./schema.ts";
 
 // Hints the vocabulary only; Whisper still detects the language itself.
 const WHISPER_PROMPT =
@@ -42,44 +34,6 @@ Rules:
 - servings: the number of people or portions the speaker said; if not said, 4.
 - utensils: only from the allowed keys, and only those clearly needed by what was said (e.g. "oven" if something is baked). If unsure, leave it out. Keys: oven (forno), stove (fornelli), pot (pentola), pan (padella), baking_tin (teglia, stampo), mixer (planetaria, sbattitore elettrico), blender (frullatore), whisk (frusta), rolling_pin (mattarello), scale (bilancia).
 - is_recipe: false if the transcript is not someone describing a recipe (silence, noise, unrelated talk). Then leave the other fields empty, servings 4.`;
-
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-/** An error with an HTTP status and a stable code the app understands. */
-class Fail extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    /** The provider's HTTP status, when the provider refused the request. */
-    readonly providerStatus?: number,
-  ) {
-    super(message);
-  }
-}
-
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, "Content-Type": "application/json" },
-  });
-}
-
-async function requireUser(req: Request): Promise<void> {
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) throw new Fail(401, "unauthorized", "Please sign in.");
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) throw new Fail(401, "unauthorized", "Please sign in.");
-}
 
 async function readAudio(req: Request): Promise<{ file: File; name: string }> {
   // Cheap early refusal before buffering anything (multipart adds ~1 KB).
@@ -108,83 +62,18 @@ async function readAudio(req: Request): Promise<{ file: File; name: string }> {
   return { file, name };
 }
 
-async function call(p: Provider, path: string, body: BodyInit, isJson = false): Promise<unknown> {
-  let res: Response;
-  try {
-    res = await fetch(`${p.baseUrl}${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${p.key}`,
-        ...(isJson ? { "Content-Type": "application/json" } : {}),
-      },
-      body,
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-    });
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service did not answer.");
-  }
-  if (res.status === 413) {
-    await res.body?.cancel();
-    throw new Fail(413, "too_large", "The recording is too long.");
-  }
-  if (!res.ok) {
-    // The body may echo our input: drop it, keep only the status.
-    await res.body?.cancel();
-    throw new Fail(502, "provider_error", `The voice service failed (${res.status}).`, res.status);
-  }
-  try {
-    return await res.json();
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service sent an unreadable answer.");
-  }
-}
-
 async function transcribe(file: File, name: string, p: Provider): Promise<string> {
   const form = new FormData();
   form.append("file", file, name);
   form.append("model", p.whisperModel);
   form.append("response_format", "json");
   form.append("prompt", WHISPER_PROMPT);
-  const out = await call(p, "/audio/transcriptions", form) as { text?: unknown };
+  const out = await callProvider(p, "/audio/transcriptions", form) as { text?: unknown };
   return typeof out.text === "string" ? out.text.trim() : "";
 }
 
-async function structure(transcript: string, p: Provider) {
-  const ask = (strict: boolean) =>
-    call(p, "/chat/completions", JSON.stringify({
-      model: p.chatModel,
-      temperature: 0.2,
-      messages: [
-        {
-          role: "system",
-          // Without strict mode the model only sees the schema in the prompt.
-          content: strict
-            ? SYSTEM_PROMPT
-            : `${SYSTEM_PROMPT}\n\nAnswer with one JSON object matching this JSON Schema:\n${JSON.stringify(draftSchema)}`,
-        },
-        { role: "user", content: `Transcript:\n"""\n${transcript}\n"""` },
-      ],
-      response_format: strict
-        ? { type: "json_schema", json_schema: { name: "recipe_draft", strict: true, schema: draftSchema } }
-        : { type: "json_object" },
-    }), true);
-
-  type Chat = { choices?: { message?: { content?: unknown } }[] };
-  let out: Chat;
-  try {
-    out = await ask(true) as Chat;
-  } catch (e) {
-    // Some models refuse strict schemas (400/422): retry in plain JSON mode;
-    // normalizeDraft below cleans whatever comes back.
-    if (!(e instanceof Fail) || (e.providerStatus !== 400 && e.providerStatus !== 422)) throw e;
-    out = await ask(false) as Chat;
-  }
-  const content = out.choices?.[0]?.message?.content;
-  try {
-    return normalizeDraft(JSON.parse(typeof content === "string" ? content : ""));
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service sent an unreadable answer.");
-  }
+function structure(transcript: string, p: Provider) {
+  return structureDraft(p, p.chatModel, SYSTEM_PROMPT, `Transcript:\n"""\n${transcript}\n"""`);
 }
 
 Deno.serve(async (req) => {
