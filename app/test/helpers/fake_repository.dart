@@ -41,6 +41,7 @@ class FakeRepository extends Repository {
     String? parent,
     String? forkNote,
     int cookedCount = 0,
+    String? sourceUrl,
   }) {
     final a = cooks.firstWhere((p) => p.id == authorId);
     return RecipeCard(
@@ -58,6 +59,7 @@ class FakeRepository extends Repository {
       description: description,
       parentRecipeId: parent,
       forkNote: forkNote,
+      sourceUrl: sourceUrl,
       cookedCount: cookedCount,
       commentCount: 0,
       forkCount: 0,
@@ -217,6 +219,7 @@ class FakeRepository extends Repository {
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
+    String? sourceUrl,
   }) async {
     final savedId = id ?? 'new${saved.length + 1}';
     saved.add(_card(savedId, title, me.id, kind,
@@ -225,7 +228,8 @@ class FakeRepository extends Repository {
         utensils: utensils,
         description: description,
         parent: id == null ? parentRecipeId : _find(id).parentRecipeId,
-        forkNote: forkNote));
+        forkNote: forkNote,
+        sourceUrl: sourceUrl));
     _savedContent[savedId] = (ingredients: ingredients, steps: steps);
     return savedId;
   }
@@ -235,6 +239,13 @@ class FakeRepository extends Repository {
   final _savedContent = <String, ({List<Ingredient> ingredients, List<RecipeStep> steps})>{};
 
   RecipeCard _find(String id) => [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
+
+  @override
+  Future<void> reportRecipe(String recipeId, {String? reason}) async =>
+      reports.add((recipeId: recipeId, reason: reason));
+
+  /// What [reportRecipe] was given, in order.
+  final reports = <({String recipeId, String? reason})>[];
 
   @override
   Future<void> deleteRecipe(String id) async {}

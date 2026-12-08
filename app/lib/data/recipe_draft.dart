@@ -1,7 +1,15 @@
-/// A recipe heard from a voice recording, ready to fill the editor.
+/// A recipe heard from a voice recording or read from a link, ready to fill
+/// the editor.
 ///
-/// Comes from the `voice-recipe` Edge Function. It is never saved as is: the
+/// Comes from the `voice-recipe` or `link-recipe` Edge Function. It is never saved as is: the
 /// editor shows it and the user checks and changes it before saving.
+/// [value] if it is an http(s) link, else null.
+String? webLink(Object? value) {
+  if (value is! String) return null;
+  final uri = Uri.tryParse(value.trim());
+  return uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty ? value.trim() : null;
+}
+
 class RecipeDraft {
   const RecipeDraft({
     required this.title,
@@ -11,7 +19,8 @@ class RecipeDraft {
     required this.ingredients,
     required this.steps,
     required this.utensils,
-    required this.transcript,
+    this.transcript = '',
+    this.sourceUrl,
   });
 
   final String title;
@@ -34,8 +43,11 @@ class RecipeDraft {
   /// Utensil keys, e.g. 'oven', 'whisk'.
   final List<String> utensils;
 
-  /// What the speech-to-text heard, so the user can compare.
+  /// What the speech-to-text heard, so the user can compare ('' from links).
   final String transcript;
+
+  /// The page the recipe was read from, to credit it; null for voice.
+  final String? sourceUrl;
 
   static const _kinds = {'savoury', 'sweet'};
   static const _utensils = {
@@ -60,6 +72,7 @@ class RecipeDraft {
       steps: lines(json['steps']),
       utensils: lines(json['utensils']).where(_utensils.contains).toSet().toList(growable: false),
       transcript: text(json['transcript']),
+      sourceUrl: webLink(json['source_url']),
     );
   }
 }

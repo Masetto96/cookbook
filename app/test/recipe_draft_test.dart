@@ -1,3 +1,4 @@
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/recipe_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,5 +52,29 @@ void main() {
     expect(d.utensils, ['oven']);
     expect(RecipeDraft.fromJson({'servings': 0}).servings, 1);
     expect(RecipeDraft.fromJson({'servings': 2.6}).servings, 3);
+  });
+
+  test('a draft from a link carries its source', () {
+    expect(RecipeDraft.fromJson({'source_url': 'https://x.it/a'}).sourceUrl, 'https://x.it/a');
+    expect(RecipeDraft.fromJson({'source_url': ''}).sourceUrl, isNull);
+    expect(RecipeDraft.fromJson({'source_url': 'javascript:alert(1)'}).sourceUrl, isNull);
+    expect(RecipeDraft.fromJson({}).sourceUrl, isNull);
+  });
+
+  test('a recipe card reads its source and names the site', () {
+    RecipeCard card(Object? source) => RecipeCard.fromMap({
+          'id': 'r',
+          'author_id': 'u',
+          'author_username': 'u',
+          'author_display_name': 'U',
+          'title': 'T',
+          'source_url': source,
+        });
+    final c = card('https://www.giallozafferano.it/ricetta/pasta');
+    expect(c.sourceUrl, 'https://www.giallozafferano.it/ricetta/pasta');
+    expect(c.sourceHost, 'giallozafferano.it');
+    expect(card('https://blog.example.com/x').sourceHost, 'blog.example.com');
+    expect(card(null).sourceUrl, isNull);
+    expect(card(null).sourceHost, isNull);
   });
 }
