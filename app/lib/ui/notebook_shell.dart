@@ -8,10 +8,11 @@ import '../l10n/app_localizations.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
+import 'widgets/cover.dart';
 import 'widgets/paper.dart';
 
 /// The index tabs of the notebook, top to bottom.
-enum NotebookTab { search, friends, recipes, favorites, newRecipe, me, about }
+enum NotebookTab { search, mine, friends, favorites, newRecipe, about }
 
 /// What you see of the notebook: its front cover (when the app opens), the
 /// open notebook, or its back cover ("What is this?").
@@ -23,8 +24,8 @@ const double notebookWideBreakpoint = 900;
 
 /// The open notebook lying on the table, around every signed-in page.
 ///
-/// Wide: a two-page spread with the spine in the middle and a few pages
-/// showing underneath; coloured index tabs stick out of the right edge, the
+/// Wide: a two-page spread bound with twin wire rings in the middle, a few
+/// pages showing underneath; coloured index tabs stick out of the right edge, the
 /// open one page-coloured and joined to the page. Phone: one page, the tabs
 /// as narrow strips down its right edge. The logo (home) and, inside the
 /// notebook, a back arrow sit in the left page's margin.
@@ -34,14 +35,14 @@ class NotebookShell extends StatefulWidget {
   final Widget child;
 
   /// The tab a location belongs to; null for pages inside the notebook
-  /// (a recipe, someone's profile).
+  /// (a recipe, someone else's profile). My own page belongs to My recipes,
+  /// the list of people to follow to Friends.
   static NotebookTab? tabFor(String path, String? myId) {
-    if (path == '/recipes') return NotebookTab.recipes;
-    if (path == '/friends') return NotebookTab.friends;
+    if (path == '/mine' || path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.mine;
+    if (path == '/friends' || path == '/people') return NotebookTab.friends;
     if (path == '/search') return NotebookTab.search;
     if (path == '/favorites') return NotebookTab.favorites;
     if (path == '/new') return NotebookTab.newRecipe;
-    if (path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.me;
     if (path == '/about') return NotebookTab.about;
     return null;
   }
@@ -60,7 +61,7 @@ class _NotebookShellState extends State<NotebookShell> {
   GoRouter? _router;
 
   /// Inside a recipe, the tab you came from stays open.
-  NotebookTab _tab = NotebookTab.recipes;
+  NotebookTab _tab = NotebookTab.friends;
   NotebookFace _face = NotebookFace.front;
   bool _canPop = false;
 
@@ -125,8 +126,8 @@ class _NotebookShellState extends State<NotebookShell> {
   void _open(NotebookTab tab) {
     final router = GoRouter.of(context);
     switch (tab) {
-      case NotebookTab.recipes:
-        router.go('/recipes');
+      case NotebookTab.mine:
+        router.go('/mine');
       case NotebookTab.friends:
         router.go('/friends');
       case NotebookTab.search:
@@ -135,8 +136,6 @@ class _NotebookShellState extends State<NotebookShell> {
         router.go('/favorites');
       case NotebookTab.newRecipe:
         if (router.routerDelegate.currentConfiguration.uri.path != '/new') router.push('/new');
-      case NotebookTab.me:
-        router.go('/me');
       case NotebookTab.about:
         router.go('/about');
     }
@@ -250,6 +249,15 @@ class _SpinePainter extends CustomPainter {
   final Notebook n;
   final bool wide;
 
+  /// The gap between the two pages of a spread, and how far each punched
+  /// hole is from it.
+  static const double gap = 12;
+  static const double holeIn = 13;
+
+  /// Between two pairs of rings, and between the two rings of a pair.
+  static const double pitch = 46;
+  static const double twin = 9;
+
   @override
   void paint(Canvas canvas, Size size) {
     final dark = n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.22);
@@ -261,17 +269,59 @@ class _SpinePainter extends CustomPainter {
       return;
     }
     final x = size.width / 2;
-    final left = Rect.fromLTRB(x - 26, 0, x, size.height);
-    final right = Rect.fromLTRB(x, 0, x + 26, size.height);
-    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [clear, dark]).createShader(left));
-    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [dark, clear]).createShader(right));
-    canvas.drawLine(
-      Offset(x, 0),
-      Offset(x, size.height),
-      Paint()
-        ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.25)
-        ..strokeWidth = 1,
-    );
+
+    // Two sheets with the table showing between them, a soft shadow on each
+    // inner edge.
+    canvas.drawRect(Rect.fromLTRB(x - gap / 2, 0, x + gap / 2, size.height), Paint()..color = n.table);
+    final soft = n.shadow.withValues(alpha: n.isNight ? 0.35 : 0.12);
+    final left = Rect.fromLTRB(x - gap / 2 - 18, 0, x - gap / 2, size.height);
+    final right = Rect.fromLTRB(x + gap / 2, 0, x + gap / 2 + 18, size.height);
+    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
+    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
+
+    // Twin wire rings, through a hole in each page.
+    final metal = n.isNight ? const Color(0xFF8E919C) : const Color(0xFF9A9DA6);
+    final edge = n.isNight ? const Color(0xFF4A4D58) : const Color(0xFF6B6E78);
+    final shine = n.isNight ? const Color(0xFFC9CCD4) : const Color(0xFFF1F2F5);
+    final hole = Paint()..color = n.table;
+    final holeEdge = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final shadow = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    Paint wire(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    final body = wire(edge, 3.6), face = wire(metal, 2.4), light = wire(shine, 0.9);
+
+    final count = ((size.height - pitch) / pitch).floor();
+    final top = (size.height - (count - 1) * pitch) / 2;
+    for (var i = 0; i < count; i++) {
+      for (final dy in [-twin / 2, twin / 2]) {
+        final y = top + i * pitch + dy;
+        final a = Offset(x - holeIn, y), b = Offset(x + holeIn, y);
+        for (final c in [a, b]) {
+          final r = Rect.fromCenter(center: c, width: 5, height: 5);
+          canvas.drawOval(r, hole);
+          canvas.drawOval(r, holeEdge);
+        }
+        // The ring arches over the gap, from one hole to the other.
+        final ring = Path()
+          ..moveTo(a.dx, a.dy)
+          ..quadraticBezierTo(x, y - 9, b.dx, b.dy);
+        canvas.drawPath(ring.shift(const Offset(0, 3)), shadow);
+        canvas.drawPath(ring, body);
+        canvas.drawPath(ring, face);
+        canvas.drawPath(ring.shift(const Offset(0, -0.8)), light);
+      }
+    }
   }
 
   @override
@@ -326,193 +376,48 @@ class _MarginMarks extends StatelessWidget {
 
 /// The shut notebook: a cloth cover with a darker spine, the pages' edges
 /// showing underneath and an elastic band. The front has a pasted label with
-/// the logo; the back ([back]) has a ruled sheet pasted on it,
-/// where [child] is written.
+/// the logo; on the back ([back]) [child] is written straight on the cloth.
 class _Cover extends StatelessWidget {
   const _Cover({super.key, this.back = false, this.child});
 
   final bool back;
   final Widget? child;
 
-  /// Width of the spine, on the left.
-  static const double spine = 26;
-
-  /// The elastic band: its distance from the right edge, and its width.
-  static const double bandRight = 30;
-  static const double bandWidth = 10;
+  static const geometry = CoverGeometry();
 
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
     return RepaintBoundary(
       child: CustomPaint(
-        painter: _ClothPainter(n, band: !back),
-        child: back ? _backSheet(context) : _front(context),
+        painter: ClothPainter(n, geometry: back ? geometry.withoutBand : geometry),
+        child: back ? _back() : _front(context),
       ),
     );
   }
 
   Widget _front(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return LayoutBuilder(builder: (context, box) {
-      final room = box.maxWidth - spine - bandRight - bandWidth;
+      final room = box.maxWidth - geometry.spine - geometry.bandLeft;
       final logo = math.min(180.0, room - 80);
       return Padding(
-        padding: const EdgeInsets.only(left: spine, right: bandRight + bandWidth),
+        padding: EdgeInsets.only(left: geometry.spine, right: geometry.bandLeft),
         child: Column(
           children: [
             SizedBox(height: box.maxHeight * 0.16),
-            _Label(logoSize: logo),
+            CoverLabel(logoSize: logo, semanticLabel: l.appTitle),
           ],
         ),
       );
     });
   }
 
-  /// A ruled sheet pasted on the back cover.
-  Widget _backSheet(BuildContext context) {
-    final n = context.notebook;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(spine + 18, 22, 18, 22),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: n.paper,
-          borderRadius: const BorderRadius.all(Radius.circular(3)),
-          boxShadow: [
-            BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25), blurRadius: 3, offset: const Offset(0, 1.5)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(3)),
-          child: NotebookLayout(wide: false, child: child ?? const SizedBox()),
-        ),
-      ),
-    );
-  }
-}
-
-/// The label on the front cover, like the one on a school exercise book:
-/// paper with a double border and the cookbook's drawing, which says the
-/// name ("cook book") itself; screen readers hear the app's name.
-class _Label extends StatelessWidget {
-  const _Label({required this.logoSize});
-
-  final double logoSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: n.paper,
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
-        boxShadow: [
-          BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          border: Border.all(color: n.ink.withValues(alpha: 0.55), width: 1.2),
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
-        ),
-        child: Semantics(
-          header: true,
-          child: AppLogo.coloured(size: logoSize, semanticLabel: l.appTitle),
-        ),
-      ),
-    );
-  }
-}
-
-/// The cover's cloth: pages underneath at the edges, the cloth with a fine
-/// weave, the spine and its groove, and (front) the elastic band.
-class _ClothPainter extends CustomPainter {
-  const _ClothPainter(this.n, {required this.band});
-
-  final Notebook n;
-  final bool band;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const radius = BorderRadius.horizontal(left: Radius.circular(4), right: Radius.circular(12));
-    final shape = radius.toRRect(Offset.zero & size);
-
-    // A soft shadow on the table, and the pages' edges peeking out below.
-    canvas.drawRRect(
-      shape.shift(const Offset(0, 7)).inflate(2),
-      Paint()
-        ..color = n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.18)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-    );
-    final pages = radius.toRRect(Rect.fromLTRB(_Cover.spine, 4, size.width - 3, size.height + 4));
-    canvas.drawRRect(pages, Paint()..color = n.sheets.last);
-    for (var i = 1; i <= 2; i++) {
-      final y = size.height + i * 1.4;
-      canvas.drawLine(
-        Offset(_Cover.spine + 4, y),
-        Offset(size.width - 10, y),
-        Paint()
-          ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.18)
-          ..strokeWidth = 0.8,
+  /// Written on the back cover, like the blurb on the back of a book.
+  Widget _back() => Padding(
+        padding: EdgeInsets.only(left: geometry.spine),
+        child: OnCloth(child: NotebookLayout(wide: false, child: child ?? const SizedBox())),
       );
-    }
-
-    // The cloth, with a fine diagonal weave.
-    canvas.drawRRect(shape, Paint()..color = n.cover);
-    canvas.save();
-    canvas.clipRRect(shape);
-    final weave = Paint()
-      ..color = n.onCover.withValues(alpha: n.isNight ? 0.025 : 0.035)
-      ..strokeWidth = 1;
-    for (var d = -size.height; d < size.width; d += 4) {
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), weave);
-    }
-
-    // The spine: darker cloth, a light edge and the groove where it bends.
-    canvas.drawRect(Rect.fromLTWH(0, 0, _Cover.spine, size.height), Paint()..color = n.spine);
-    canvas.drawLine(
-      const Offset(_Cover.spine, 0),
-      Offset(_Cover.spine, size.height),
-      Paint()
-        ..color = n.onCover.withValues(alpha: 0.12)
-        ..strokeWidth = 1,
-    );
-    final groove = Rect.fromLTWH(_Cover.spine + 4, 0, 6, size.height);
-    canvas.drawRect(
-      groove,
-      Paint()
-        ..shader = LinearGradient(colors: [
-          n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3),
-          n.shadow.withValues(alpha: 0),
-        ]).createShader(groove),
-    );
-
-    // The elastic band, with its shadow on the cloth.
-    if (band) {
-      final x = size.width - _Cover.bandRight - _Cover.bandWidth;
-      final shadow = Rect.fromLTWH(x - 5, 0, 5, size.height);
-      canvas.drawRect(
-        shadow,
-        Paint()
-          ..shader = LinearGradient(colors: [
-            n.shadow.withValues(alpha: 0),
-            n.shadow.withValues(alpha: n.isNight ? 0.45 : 0.3),
-          ]).createShader(shadow),
-      );
-      canvas.drawRect(Rect.fromLTWH(x, 0, _Cover.bandWidth, size.height), Paint()..color = n.band);
-      final edge = Paint()
-        ..color = n.shadow.withValues(alpha: 0.25)
-        ..strokeWidth = 1;
-      canvas.drawLine(Offset(x + 0.5, 0), Offset(x + 0.5, size.height), edge);
-      canvas.drawLine(Offset(x + _Cover.bandWidth - 0.5, 0), Offset(x + _Cover.bandWidth - 0.5, size.height), edge);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_ClothPainter old) => old.n != n || old.band != band;
 }
 
 // ------------------------------------------------------------- the tabs
@@ -554,22 +459,23 @@ class _Tabs extends StatelessWidget {
             );
     }
 
-    final me = ValueListenableBuilder(
+    // My recipes carries my drawing and my name, so it is easy to tell from
+    // my friends'. Until my profile loads it reads "My recipes".
+    final mine = ValueListenableBuilder(
       valueListenable: myProfile,
       builder: (context, me, _) => tab(
-        NotebookTab.me,
-        me?.displayName ?? l.tabMe,
+        NotebookTab.mine,
+        myRecipesTitle(me, l.tabMine),
         leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: wide ? 26 : 24),
       ),
     );
 
     final tabs = [
       tab(NotebookTab.search, l.tabSearch),
+      mine,
       tab(NotebookTab.friends, l.tabFriends),
-      tab(NotebookTab.recipes, l.tabRecent),
       tab(NotebookTab.favorites, l.tabSaved),
       tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
-      me,
       tab(NotebookTab.about, l.tabAbout),
     ];
 
@@ -611,7 +517,7 @@ class _IndexTab extends StatefulWidget {
   });
 
   /// How far a tab sticks out of the page, and how much of it is under it.
-  static const double out = 136;
+  static const double out = 164;
   static const double under = 10;
   static const double height = 46;
 

@@ -291,6 +291,7 @@ class PageScroll extends StatelessWidget {
     this.onRefresh,
     this.controller,
     this.maxWidth = 640,
+    this.sides,
   });
 
   final List<Widget> children;
@@ -305,11 +306,15 @@ class PageScroll extends StatelessWidget {
   /// The longest line, so text stays readable on very wide pages.
   final double maxWidth;
 
+  /// Where writing starts and how far it keeps from the right edge, instead
+  /// of the page's margins (writing on something else than a page).
+  final ({double left, double right})? sides;
+
   @override
   Widget build(BuildContext context) {
     final layout = NotebookLayout.maybeOf(context);
-    final left = layout?.textLeft ?? 54;
-    final right = layout?.textRight ?? 16;
+    final left = sides?.left ?? layout?.textLeft ?? 54;
+    final right = sides?.right ?? layout?.textRight ?? 16;
     Widget list = LayoutBuilder(
       builder: (context, box) {
         final extra = math.max(0.0, box.maxWidth - left - right - maxWidth);
@@ -366,11 +371,13 @@ class NotebookPages extends StatelessWidget {
 
 // ------------------------------------------------------------ writing
 
-/// A page's title, in handwriting, on two lines of the page, then a blank line.
+/// A page's title, in handwriting, on two lines of the page, then a blank
+/// line (unless [gap] is false: a line that belongs to the title follows).
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.text, {super.key});
+  const PageTitle(this.text, {super.key, this.gap = true});
 
   final String text;
+  final bool gap;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -382,7 +389,7 @@ class PageTitle extends StatelessWidget {
               child: Text(text, style: context.notebook.pageTitle, strutStyle: strutFor(context.notebook.pageTitle)),
             ),
           ),
-          const Gap(),
+          if (gap) const Gap(),
         ],
       );
 }

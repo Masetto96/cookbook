@@ -5,6 +5,7 @@ import '../app.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'language_names.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -14,13 +15,12 @@ import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
-/// their recipes on the right. Your own ([isTab], the "Me" tab) also lets
+/// their recipes on the right. Your own (opened from My recipes) also lets
 /// you change your page, the app's language, and sign out. Changes are written on the page itself, not in a dialog.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.userId, this.isTab = false});
+  const ProfileScreen({super.key, required this.userId});
 
   final String userId;
-  final bool isTab;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -128,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return NotebookPages(
       left: PageScroll(onRefresh: _load, children: left),
       right: PageScroll(children: [const Gap(3), ...recipes]),
-      phone: PageScroll(onRefresh: _load, children: [...left, const Gap(), ...recipes]),
+      phone: PageScroll(onRefresh: _load, children: [...left, const Gap(2), ...recipes]),
     );
   }
 
@@ -146,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-      PageTitle(profile.displayName),
+      PageTitle(profile.displayName, gap: false),
       Lines('@${profile.username}', style: n.small),
       if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
       if (!_isMe) ...[
@@ -179,10 +179,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: Text(l.editProfile),
           ),
         ),
-        const Gap(),
+        const Gap(2),
         SectionHeading(l.language),
         WordChoice<String>(
-          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, _languageName(loc.languageCode))],
+          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, languageName(loc.languageCode))],
           selected: profile.preferredLocale,
           onSelected: _setLanguage,
         ),
@@ -201,17 +201,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     ];
   }
-
-  static String _languageName(String code) =>
-      const {
-        'it': 'Italiano',
-        'en': 'English',
-        'es': 'Español',
-        'de': 'Deutsch',
-        'fr': 'Français',
-        'el': 'Ελληνικά',
-      }[code] ??
-      code;
 }
 
 /// Your drawing and ink, name and a few words about you, written on the page.

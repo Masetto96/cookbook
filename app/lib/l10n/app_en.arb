@@ -1,15 +1,39 @@
 {
   "@@locale": "en",
   "appTitle": "Cookbook",
-  "loginSubtitle": "Recipes from friends and family",
   "email": "Email",
-  "password": "Password",
-  "loginWrongPassword": "That email and password don't match. If you've forgotten your password, ask whoever runs the cookbook for a new one.",
+  "loginIntro": "Type your email and we'll send you a 6-digit code. No password needed.",
+  "loginSendCode": "Send me a code",
+  "loginCodeSent": "We sent a code to {email}. It can take a minute: look in spam too.",
+  "@loginCodeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "loginNewCodeSent": "We sent a new code to {email}. Use the newest one.",
+  "@loginNewCodeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "loginCode": "Code",
+  "loginResend": "Send a new code",
+  "loginOtherEmail": "Use a different email",
+  "loginBadEmail": "Type your email address.",
+  "loginNotInvited": "This cookbook is invite-only and this email isn't on the list yet. Ask whoever invited you to add it.",
+  "loginTooSoon": "A code was sent a moment ago. Wait a minute before asking for another.",
+  "loginWrongCode": "That code isn't right or has expired. Use the newest email, or ask for a new code.",
+  "loginHaveCode": "I already have a code",
+  "loginTooManyTries": "Too many tries. Wait a few minutes, then try again.",
   "loginSignIn": "Sign in",
   "genericError": "Something went wrong. Please try again.",
-  "tabRecent": "Recipes",
   "tabSaved": "Favorites",
-  "tabMe": "Me",
+  "tabMine": "My recipes",
+  "myPage": "Your page and settings",
   "newRecipe": "New recipe",
   "editRecipe": "Edit recipe",
   "searchHint": "Search people, recipes or ingredients",
@@ -130,17 +154,18 @@
   "utensilRollingPin": "Rolling pin",
   "utensilScale": "Scale",
   "editorVoiceButton": "Record by voice",
-  "editorVoiceNote": "Tell the recipe out loud and it is written down for you to check. Your voice is not saved.",
+  "editorStartNote": "Tell the recipe out loud, or paste the link, the text or a screenshot of one you found online. Your voice is not saved.",
   "editorVoiceFilled": "Written down from your recording. Check everything, then save.",
   "editProfile": "Edit profile",
   "language": "Language",
   "searchStart": "Type a name, a dish or an ingredient.",
   "voiceAction": "Record by voice",
   "voiceTitle": "Record a recipe",
+  "voiceLanguageNote": "Speak in English: the recipe will be written in English. To record in another language, change the language on your page.",
   "voiceIntro": "Tell the recipe as you would tell a friend: its name, how many people it serves, the ingredients, then the steps.",
   "voicePrivacy": "Your voice is not saved: it's turned into text and then discarded.",
   "voiceReview": "You'll be able to check and change everything before saving.",
-  "voiceLimit": "Up to 2 minutes. Recording stops by itself at 2:00.",
+  "voiceLimit": "Up to 3 minutes. Recording stops by itself at 3:00.",
   "voiceStart": "Start recording",
   "voiceStop": "Stop",
   "voiceRecording": "Recording",
@@ -161,7 +186,7 @@
   "voiceErrMicBlocked": "The microphone is blocked. Allow it for this app in your browser or phone settings, then try again.",
   "voiceErrMicFailed": "The microphone didn't start. Check that no other app is using it, then try again.",
   "voiceErrSignedOut": "You've been signed out. Sign in again, then record once more.",
-  "voiceErrTooLong": "The recording is too long. Please keep it under 2 minutes.",
+  "voiceErrTooLong": "The recording is too long. Please keep it under 3 minutes.",
   "voiceErrNoAudio": "The recording didn't arrive. Please record it again.",
   "voiceErrNoSpeech": "We couldn't hear anything. Speak close to the microphone and try again.",
   "voiceErrNotRecipe": "That didn't sound like a recipe. Say the ingredients and the steps, then try again.",
@@ -196,8 +221,8 @@
   "recipeIconBiscuits": "Biscuits",
   "recipeIconTart": "Tart",
   "recipeIconJar": "Jar",
-  "recipeIconHeading": "Drawing",
   "recipeIconHelper": "Pick a drawing for the recipe. Tap it again to go back to the automatic one.",
+  "recipeIconChange": "Change the drawing",
   "recipeIconAutomatic": "{name} (automatic)",
   "@recipeIconAutomatic": {
     "placeholders": {
@@ -218,14 +243,15 @@
   "feedbackSend": "Send",
   "feedbackThanks": "Thanks, sent.",
   "tabFriends": "Friends",
+  "findPeople": "Find people",
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",
-  "followHint": "Follow {name} to see their recipes in Recipes.",
+  "followHint": "Follow {name} to see their recipes in Friends.",
   "friendsNone": "You don't follow anyone yet. Follow the people whose recipes you want to see.",
   "friendsOthers": "Other cooks",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
-  "recipesNoFriends": "Recipes from the people you follow appear here. Find them in Friends.",
+  "recipesNoFriends": "Recipes from the people you follow appear here. Find some cooks to follow.",
   "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",
   "noFriendRecipesSweet": "No sweet recipes from your friends yet.",
   "noFriendRecipes": "The people you follow haven't written any recipes yet.",
@@ -236,6 +262,49 @@
   "@followHint": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorLinkButton": "From a link",
+  "editorLinkFilled": "Filled in from the link. Check everything, then save.",
+  "editorSource": "Source: {site}",
+  "editorSourceRemove": "Remove the source",
+  "linkTitle": "A recipe from a link",
+  "linkIntro": "Paste the link to a recipe: a blog, a recipe site or an Instagram post.",
+  "linkHint": "https://…",
+  "linkRead": "Read it",
+  "linkPasteText": "Paste the text",
+  "linkAddScreenshots": "Add screenshots",
+  "linkTextHint": "Paste the recipe here, e.g. the caption of an Instagram post",
+  "linkReadText": "Read the text",
+  "linkCredit": "We keep the ingredients, write the method in our own words and link back to the original.",
+  "linkWorking": "Reading the recipe…",
+  "linkErrBadLink": "That doesn't look like a link to a web page. Check it and try again.",
+  "linkErrCantRead": "Couldn't open this page. Paste the text or add a screenshot instead.",
+  "linkErrNotRecipe": "We couldn't find a recipe there. Paste the text or add a screenshot instead.",
+  "linkErrTooLarge": "That's too much to read at once. Paste less text, or fewer or smaller screenshots.",
+  "linkErrSignedOut": "You've been signed out. Sign in again, then try once more.",
+  "linkErrService": "The recipe service isn't answering right now. Try again in a minute.",
+  "linkErrNotSetUp": "Reading recipes from links isn't set up yet. Ask whoever runs the cookbook.",
+  "linkErrUnknown": "Something went wrong. Please try again.",
+  "@editorSource": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "adaptedFrom": "Adapted from {site}",
+  "reportLink": "Report",
+  "reportTitle": "Report this recipe",
+  "reportIntro": "Tell us what's wrong, for example text copied from another site, or something offensive. Only the people who run the cookbook will see it.",
+  "reportReasonHint": "What's wrong? (optional)",
+  "reportSend": "Send",
+  "reportThanks": "Thanks, we'll take a look.",
+  "@adaptedFrom": {
+    "placeholders": {
+      "site": {
         "type": "String"
       }
     }

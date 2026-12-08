@@ -1,14 +1,18 @@
 import 'package:cookbook/ui/about_screen.dart';
 import 'package:cookbook/data/models.dart';
+import 'package:cookbook/data/recipe_draft.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/recipe_detail_screen.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
+import 'package:cookbook/ui/link/link_recipe_sheet.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
 import 'package:cookbook/ui/widgets/utensil_icon.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,12 +188,255 @@ void main() {
     await pumpNotebook(tester, location: '/new');
     expect(find.text('Record by voice'), findsOneWidget);
     expect(find.textContaining('Your voice is not saved'), findsOneWidget);
-    expect(_choice('Pot (automatic)'), findsOneWidget);
+    expect(find.text('From a link'), findsOneWidget);
+    expect(find.text('Drawing'), findsNothing, reason: 'no section of drawings on the page');
 
-    await tester.ensureVisible(_choice('Fish'));
+    // Only the drawing itself, faint; the twelve are behind it.
+    final drawing = _choice('Change the drawing');
+    expect(drawing, findsOneWidget);
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
+    expect(_choice('Fish'), findsNothing);
+    String shown() => _asset(tester
+        .widget<SvgPicture>(find.descendant(of: find.byType(RecipeIconMenu), matching: find.byType(SvgPicture)).first));
+    expect(shown(), 'assets/recipe_icons/pot.svg');
+
+    await tester.ensureVisible(drawing);
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
+    expect(_choice('Pot (automatic)'), findsOneWidget);
+    expect(find.textContaining('Tap it again'), findsOneWidget);
+
+    // Picking one closes the menu and puts it on the page.
     await tester.tap(_choice('Fish'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(_choice('Fish'), findsNothing);
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Fish');
+    expect(shown(), 'assets/recipe_icons/fish.svg');
+
+    // Tapping the chosen one again goes back to automatic.
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(_choice('Fish')).properties.selected, isTrue);
+    await tester.tap(_choice('Fish'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
+  });
+
+  testWidgets('the drawing menu works from the keyboard', (tester) async {
+    String? selected;
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeIconMenu(
+        selected: selected,
+        fallback: RecipeIcons.fallback(RecipeKind.savoury),
+        onChanged: (key) => setState(() => selected = key),
+      ),
+    )));
+    final drawing = _choice('Change the drawing');
+    bool expanded() => tester.widget<Semantics>(drawing).properties.expanded == true;
+    // Whether the keyboard focus is on (or in) what [f] finds.
+    bool focusedOn(Finder f) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      return focused != null &&
+          find.ancestor(of: find.byElementPredicate((e) => e == focused), matching: f).evaluate().isNotEmpty;
+    }
+
+    bool anchorFocused() => focusedOn(drawing);
+
+    // Enter opens it, with the circled drawing focused.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(anchorFocused(), isTrue);
+    expect(expanded(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(expanded(), isTrue);
+    expect(focusedOn(_choice('Pot (automatic)')), isTrue);
+
+    // Escape closes it and gives the focus back to the drawing.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_choice('Fish'), findsNothing);
+    expect(anchorFocused(), isTrue);
+
+    // Tab to the next drawing and pick it with Enter.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(selected, 'pasta');
+    expect(expanded(), isFalse);
+    expect(anchorFocused(), isTrue);
+  });
+
+  testWidgets('the editor: a few words come right under the title, the two ways to start side by side', (tester) async {
+    for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+      await pumpNotebook(tester, size: size, location: '/new');
+      expect(tester.takeException(), isNull);
+      final title = tester.getTopLeft(find.byWidgetPredicate((w) => w is RuledField && w.hint == 'Name of the dish'));
+      final about = tester.getTopLeft(find.text('A few words about it'));
+      final kind = tester.getTopLeft(find.text('Savoury'));
+      expect(about.dy, greaterThan(title.dy), reason: '$size');
+      expect(about.dy, lessThan(kind.dy), reason: '$size: before savoury or sweet');
+      expect((about.dx - title.dx).abs(), lessThan(1), reason: '$size: on the same page');
+
+      // One note for both buttons, which sit side by side when there is
+      // room; a button that drops to the next line still stands on a rule.
+      expect(find.textContaining('Your voice is not saved'), findsOneWidget);
+      final voice = tester.getTopLeft(find.text('Record by voice'));
+      final link = tester.getTopLeft(find.text('From a link'));
+      if (link.dy == voice.dy) {
+        expect(link.dx, greaterThan(voice.dx), reason: '$size');
+      } else {
+        expect((link.dy - voice.dy) % Rules.pitch, 0, reason: '$size');
+      }
+    }
+  });
+
+  group('recipe page', () {
+    Future<void> tapIt(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: credits the source with a link to it', (tester) async {
+        final opened = <Uri>[];
+        openExternalLink = (uri) async => opened.add(uri);
+        await pumpNotebook(tester, size: size, location: '/recipe/r6');
+        expect(tester.takeException(), isNull);
+        await tapIt(tester, find.text('Adapted from giallozafferano.it'));
+        expect(opened, [Uri.parse('https://www.giallozafferano.it/ricetta/crostata')]);
+      });
+    }
+
+    testWidgets('says nothing about a source when there is none', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      expect(find.textContaining('Adapted from'), findsNothing);
+    });
+
+    testWidgets("Report sends someone else's recipe, with the reason, and thanks", (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      expect(find.text('Report this recipe'), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
+          '  Copied word for word from a blog  ');
+      await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
+
+      expect(repo.reports, [(recipeId: 'r2', reason: 'Copied word for word from a blog')]);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text("Thanks, we'll take a look."), findsOneWidget);
+    });
+
+    testWidgets('Report without a reason, or cancelled', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(TextButton, 'Cancel'));
+      expect(repo.reports, isEmpty);
+
+      await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
+      expect(repo.reports, [(recipeId: 'r2', reason: null)]);
+    });
+
+    testWidgets('no Report on my own recipe', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12');
+      expect(find.text('Adapted from blog.example.com'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Report'), findsNothing);
+    });
+  });
+
+  group('from a link', () {
+    const url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci';
+    setUp(() {
+      linkRecipeClient = (request) async => {
+            'title': 'Pasta e ceci',
+            'kind': 'savoury',
+            'servings': 4,
+            'description': '',
+            'ingredients': ['200 g ceci', '250 g ditalini'],
+            'steps': ['Cuoci i ceci.', 'Aggiungi la pasta.'],
+            'utensils': ['pot'],
+            'source_url': request.url ?? '',
+          };
+    });
+
+    List<String> fields(WidgetTester tester) =>
+        [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
+
+    Future<void> tapText(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> importLink(WidgetTester tester) async {
+      await pumpNotebook(tester, location: '/new');
+      await tapText(tester, find.text('From a link'));
+      await tester.enterText(find.descendant(of: find.byType(LinkRecipeSheet), matching: find.byType(TextField)), url);
+      await tapText(tester, find.widgetWithText(FilledButton, 'Read it'));
+    }
+
+    testWidgets('fills the page and credits the source', (tester) async {
+      await importLink(tester);
+      expect(find.byType(LinkRecipeSheet), findsNothing);
+      expect(fields(tester), containsAll(['Pasta e ceci', '200 g ceci\n250 g ditalini']));
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      expect(find.byTooltip('Remove the source'), findsOneWidget);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, url);
+    });
+
+    testWidgets('the source can be removed before saving', (tester) async {
+      await importLink(tester);
+      await tapText(tester, find.byTooltip('Remove the source'));
+      expect(find.text('Source: giallozafferano.it'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, isNull);
+    });
+
+    testWidgets('a recipe recorded by voice after an import has no source', (tester) async {
+      recordVoiceRecipe = (_) async => const RecipeDraft(
+            title: 'La mia pasta',
+            kind: 'savoury',
+            servings: 2,
+            description: '',
+            ingredients: ['200 g pasta'],
+            steps: ['Cuoci la pasta.'],
+            utensils: [],
+          );
+      await importLink(tester);
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      await tapText(tester, find.text('Record by voice'));
+      expect(fields(tester), contains('La mia pasta'));
+      expect(find.text('Source: giallozafferano.it'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, isNull);
+    });
+
+    testWidgets('editing my recipe keeps its source', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      expect(find.text('From a link'), findsNothing);
+      expect(find.text('Source: blog.example.com'), findsOneWidget);
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, 'https://blog.example.com/torta');
+    });
+
+    testWidgets('my version of a credited recipe keeps the credit, for good', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r6');
+      await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
+      expect(find.text('From a link'), findsNothing);
+      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
+      expect(find.byTooltip('Remove the source'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.sourceUrl, 'https://www.giallozafferano.it/ricetta/crostata');
+    });
   });
 
   testWidgets('feedback: send is off until something is written, then thanks in place', (tester) async {

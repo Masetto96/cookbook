@@ -16,7 +16,12 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Comments (authors can remove comments on their own recipes)
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
-- UI in Italian and English; recipes can be written in it/en/es/de/fr/el
+- UI in Italian, English, Spanish and French; recipes can be written in it/en/es/de/fr/el
+- New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
+  site, an Instagram caption): ingredients are kept, the method is rewritten, and the
+  recipe shows "Adapted from …" with a link. Variations keep that credit for good.
+- "Report" at the bottom of someone else's recipe; reports are read in the Supabase
+  dashboard (table `recipe_reports`)
 
 There's no follow system and no feed, on purpose.
 
@@ -46,16 +51,32 @@ public anon key and never filters for permissions itself.
    supabase db push
    ```
    or by pasting the files from `supabase/migrations/` into the SQL editor, in order.
-3. **Authentication → Sign In / Providers**: keep Email enabled and turn off
-   "Allow new users to sign up". Invited users can still log in.
-4. **Authentication → Emails → Magic Link** template: the app logs in with a code, so the
-   email must contain the code. Add something like:
-   `Your code: {{ .Token }}`
-5. **Authentication → Users → Invite user** for each person. When they open the app they
-   type their email and get a code.
+3. **Authentication → Emails → SMTP Settings**: Supabase Auth sends the sign-in codes,
+   and its built-in sender only delivers to your own Supabase team (about 2 emails an
+   hour), so friends would never get one. Use [Resend](https://resend.com)'s SMTP:
+   host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key, and a
+   sender on a domain you verified in Resend.
+4. **Authentication → Emails → Templates**: the app signs in with a code, so both
+   **Confirm sign up** (sent the first time, when the account is made) and **Magic Link**
+   (every time after) must show `{{ .Token }}` instead of a link. Paste
+   `supabase/templates/sign_in_code.html` into both.
+5. **Authentication → Hooks → Add hook → Before User Created**: Postgres, function
+   `private.before_user_created`. It refuses every address that isn't on the invite list.
+6. **Authentication → Sign In / Providers**: keep Email enabled and **"Confirm email" on**,
+   then turn **on** "Allow new users to sign up". The hook does the gatekeeping. Do this
+   last, after step 5. "Confirm email" matters: it's what stops a stranger from claiming
+   an invited address with a password before its owner joins (see the migration).
 
-For more than a few invites a day, configure your own SMTP (Authentication → Emails);
-the built-in sender is heavily rate-limited.
+**Inviting someone** is one line in the SQL editor (`name` is what the cookbook calls
+them until they change it):
+
+```sql
+insert into private.allowed_emails (email, name) values ('maria@example.com', 'Zia Maria');
+```
+
+They open the app, type that email, and get a 6-digit code; the first time, that makes
+their account. Taking someone off the list only stops them joining: to remove a member,
+delete them in Authentication → Users.
 
 ## 2. Flutter app
 
@@ -73,17 +94,95 @@ flutter run -d chrome --dart-define-from-file=env.json
 Change `--org com.example` to your own reverse domain before publishing anywhere.
 
 For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist`
-and Android needs `RECORD_AUDIO` (both already set). Recipes have no photos: each one
+and Android needs `RECORD_AUDIO` (both already set). Screenshots for "From a link" need
+`NSPhotoLibraryUsageDescription` on iOS (set).
+
+Voice and link imports run in two Edge Functions, `voice-recipe` and `link-recipe`
+(shared code in `supabase/functions/_shared/`). Deploy both and set one AI key as a
+function secret, `DEEPINFRA_API_KEY` or `GROQ_API_KEY`:
+
+```bash
+supabase functions deploy voice-recipe
+supabase functions deploy link-recipe
+supabase secrets set DEEPINFRA_API_KEY=...
+```
+
+Nothing they receive (audio, pages, text, screenshots) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
+
+Feedback (About page) and recipe reports are emailed to you through
+[Resend](https://resend.com) (free plan). Make an API key there, then add two secrets
+in the Supabase SQL editor; they are kept in Vault, not in the repo:
+
+```sql
+select vault.create_secret('re_...', 'resend_api_key');
+select vault.create_secret('you@example.com', 'notify_email');
+```
+
+Until you verify a domain in Resend, `notify_email` must be the address you signed up to
+Resend with. After verifying one, set a sender too:
+`select vault.create_secret('Cookbook <feedback@yourdomain>', 'notify_from');`.
+Without these secrets nothing is sent, and either way everything is still stored and visible
+in the dashboard. If an email doesn't arrive, look at `net._http_response` for Resend's reply.
 
 The anon key in `env.json` is meant to be public; it only grants what the RLS policies
 allow. Never put the `service_role` key in the app.
+
+## Branches and deploys
+
+- **`main` is production.** A push to `main` publishes the web app to GitHub Pages
+  (`.github/workflows/pages.yml`) and the Supabase GitHub integration applies new
+  migrations to the hosted project.
+- **`develop` holds the latest changes.** Feature branches merge into `develop`; a push
+  there only runs `flutter analyze` and `flutter test` (`.github/workflows/ci.yml`) and
+  deploys nothing.
+- **To release**, merge `develop` into `main`. If `supabase/functions/` changed, also run
+  `supabase functions deploy voice-recipe`.
+
+Never run `supabase db push` from `develop`: the CLI is linked to the production project,
+so it would apply unreleased migrations there.
+
+## Local staging
+
+A full Supabase (database, auth, API, edge functions) running on your machine in Docker,
+so `develop` can be tried without touching production data.
+
+```bash
+scripts/local.sh              # pull, start Docker + Supabase, rebuild the DB, run the app
+scripts/local.sh --keep-data  # same, without wiping the local data
+scripts/local.sh --no-pull    # same, without git pull
+scripts/local.sh --debug      # debug mode with hot reload, for editing code (much slower)
+```
+
+By hand, that is:
+
+```bash
+supabase start          # first time downloads the Docker images; later starts take seconds
+supabase db reset       # rebuilds the local DB from supabase/migrations + supabase/seed.sql
+cd app && flutter run -d chrome --dart-define-from-file=env.local.json
+```
+
+The script uses Chrome, or Brave/Edge when Chrome isn't installed.
+
+- Sign in as `anna@example.com` or `marco@example.com` (created by `supabase/seed.sql`,
+  along with a few recipes): the code arrives in http://localhost:54324.
+  `giulia@example.com` is invited but has no account yet, to try joining; any other
+  address is refused.
+- `app/env.local.json` points the app at the local API; `app/env.json` stays the
+  production one.
+- Local Studio (table editor, SQL): http://localhost:54323. Emails the local auth sends
+  land in http://localhost:54324 instead of a real inbox.
+- Voice recipes: copy `supabase/functions/.env.example` to `supabase/functions/.env`, add
+  a key, and run `supabase functions serve` in a second terminal.
+- Run `supabase db reset` after adding a migration, or whenever you want clean data.
+  `supabase stop` shuts everything down.
 
 ## Tests
 
 ```bash
 cd app && flutter test                          # quantity parsing/scaling
 ./supabase/tests/run_local_tests.sh             # RLS tests (needs local Postgres + psql)
+deno test --allow-read supabase/functions/      # Edge Function helpers (link checks, page reading)
 ```
 
 The RLS tests use a small stub of Supabase's `auth` and `storage` schemas
@@ -100,7 +199,10 @@ picks it up.
 ## Known gaps / next steps
 
 - Replaced or removed cover photos stay in storage (needs a cleanup job)
-- No moderation/reporting yet: fine while invite-only, needed before going public
+- Reports have no admin screen yet: read `recipe_reports` in the dashboard and delete
+  a recipe there if needed
 - Public launch: server-rendered recipe pages with schema.org `Recipe` markup for SEO,
   an `anon` read policy for recipes, signups back on
-- Cooking mode with timers, shopping list, unit conversion, import from URL
+- Cooking mode with timers, shopping list, unit conversion
+- Import recipes that are only in a video (reels, YouTube); share to the app from
+  Instagram

@@ -47,15 +47,139 @@ class RecipeIcon extends StatelessWidget {
   }
 }
 
-/// Pick the recipe's drawing from the twelve. The chosen one is circled in
-/// ink; tapping it again goes back to automatic ([selected] null), where the
-/// kind's default ([fallback]) is circled faintly.
-class RecipeIconPicker extends StatelessWidget {
-  const RecipeIconPicker({super.key, required this.selected, required this.fallback, required this.onChanged});
+/// The recipe's drawing, big, with a pencil mark: tapping it opens a menu of
+/// the twelve to pick from ([RecipeIconPicker]); picking one closes it.
+/// Faint while it is the automatic one ([selected] null, showing [fallback]).
+class RecipeIconMenu extends StatefulWidget {
+  const RecipeIconMenu({
+    super.key,
+    required this.selected,
+    required this.fallback,
+    required this.onChanged,
+    this.size = 72,
+  });
 
   final String? selected;
   final String fallback;
   final ValueChanged<String?> onChanged;
+  final double size;
+
+  @override
+  State<RecipeIconMenu> createState() => _RecipeIconMenuState();
+}
+
+class _RecipeIconMenuState extends State<RecipeIconMenu> {
+  final _menu = MenuController();
+  // The menu hands focus back here when it closes.
+  final _anchorFocus = FocusNode(debugLabel: 'RecipeIconMenu');
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _anchorFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final shown = widget.selected ?? widget.fallback;
+    final name = widget.selected == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
+
+    return MenuAnchor(
+      controller: _menu,
+      childFocusNode: _anchorFocus,
+      alignmentOffset: const Offset(0, 6),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: SizedBox(
+            // Six to a row: 46 each, 2 apart.
+            width: 6 * 46 + 5 * 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.recipeIconHelper, style: n.small.copyWith(color: n.pencil, height: 1.3)),
+                const SizedBox(height: 10),
+                RecipeIconPicker(
+                  selected: widget.selected,
+                  fallback: widget.fallback,
+                  // Into the menu, so the keyboard can pick and Escape closes it.
+                  autofocus: true,
+                  onChanged: (key) {
+                    widget.onChanged(key);
+                    _menu.close();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => Semantics(
+        container: true,
+        button: true,
+        expanded: menu.isOpen,
+        label: l.recipeIconChange,
+        value: name,
+        child: Tooltip(
+          message: l.recipeIconChange,
+          excludeFromSemantics: true,
+          child: InkWell(
+            focusNode: _anchorFocus,
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            onFocusChange: (f) => setState(() => _focused = f),
+            borderRadius: const BorderRadius.all(Radius.circular(6)),
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                foregroundDecoration: _focused
+                    ? BoxDecoration(
+                        border: Border.all(color: n.ink, width: 2),
+                        borderRadius: const BorderRadius.all(Radius.circular(6)),
+                      )
+                    : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    RecipeIcon(
+                      shown,
+                      size: widget.size,
+                      color: widget.selected == null ? n.ink.withValues(alpha: 0.35) : n.ink,
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(Icons.edit_outlined, size: 18, color: n.pencil),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pick the recipe's drawing from the twelve. The chosen one is circled in
+/// ink; tapping it again goes back to automatic ([selected] null), where the
+/// kind's default ([fallback]) is circled faintly. With [autofocus], the
+/// circled one takes the focus when it appears.
+class RecipeIconPicker extends StatelessWidget {
+  const RecipeIconPicker({
+    super.key,
+    required this.selected,
+    required this.fallback,
+    required this.onChanged,
+    this.autofocus = false,
+  });
+
+  final String? selected;
+  final String fallback;
+  final ValueChanged<String?> onChanged;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +197,7 @@ class RecipeIconPicker extends StatelessWidget {
             seed: i,
             selected: key == selected,
             automatic: selected == null && key == fallback,
+            autofocus: autofocus && key == (selected ?? fallback),
             onTap: () => onChanged(key == selected ? null : key),
           ),
       ],
@@ -88,6 +213,7 @@ class _IconChoice extends StatefulWidget {
     required this.selected,
     required this.automatic,
     required this.onTap,
+    this.autofocus = false,
   });
 
   final String label;
@@ -96,6 +222,7 @@ class _IconChoice extends StatefulWidget {
   final bool selected;
   final bool automatic;
   final VoidCallback onTap;
+  final bool autofocus;
 
   @override
   State<_IconChoice> createState() => _IconChoiceState();
@@ -122,6 +249,7 @@ class _IconChoiceState extends State<_IconChoice> {
         excludeFromSemantics: true,
         child: InkWell(
           onTap: widget.onTap,
+          autofocus: widget.autofocus,
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(

@@ -80,7 +80,7 @@ class Notebook extends ThemeExtension<Notebook> {
   /// A highlighter stroke: chosen utensils, selected text.
   final Color highlight;
 
-  /// The index tabs, in order: search, friends, recipes, favorites, new, me, about.
+  /// The index tabs, in order: search, my recipes, friends' recipes, favorites, new, about.
   final List<Color> tabs;
 
   /// The writing on each of [tabs].
@@ -104,19 +104,19 @@ class Notebook extends ThemeExtension<Notebook> {
 
   static const _dayTabs = [
     Palette.apricot, Palette.teal, Palette.peach, Palette.apricot, //
-    Palette.indigo, Palette.teal, Palette.peach,
+    Palette.indigo, Palette.peach,
   ];
   static const _dayOnTabs = [
     Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
-    Palette.eggshell, Color(0xFF2B2D40), Color(0xFF2B2D40),
+    Palette.eggshell, Color(0xFF2B2D40),
   ];
   static const _nightTabs = [
     Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC87259), Color(0xFFC8A974), //
-    Color(0xFF4A4E6E), Color(0xFF6A9481), Color(0xFFC87259),
+    Color(0xFF4A4E6E), Color(0xFFC87259),
   ];
   static const _nightOnTabs = [
     Palette.nightTable, Palette.nightTable, Color(0xFF16171F), Palette.nightTable, //
-    Palette.nightInk, Palette.nightTable, Color(0xFF16171F),
+    Palette.nightInk, Color(0xFF16171F),
   ];
 
   static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(
@@ -165,6 +165,33 @@ class Notebook extends ThemeExtension<Notebook> {
         bodyFamily: bodyFamily,
       );
 
+  /// For writing straight on the cover's cloth (the login, the back cover):
+  /// [n]'s cover is the paper, written on in its [onCover] colour, and the
+  /// lines and quiet text are that colour, fainter. On the day and the night
+  /// cover alike: both are dark cloth.
+  static Notebook onCloth(Notebook n) => Notebook(
+        brightness: Brightness.dark,
+        table: n.table,
+        paper: n.cover,
+        sheets: n.sheets,
+        ink: n.onCover,
+        pencil: n.onCover.withValues(alpha: 0.8),
+        error: const Color(0xFFF7B4A2),
+        rule: n.onCover.withValues(alpha: 0.4),
+        margin: n.margin,
+        shadow: n.shadow,
+        highlight: n.band,
+        tabs: n.tabs,
+        onTabs: n.onTabs,
+        toggleTab: n.toggleTab,
+        cover: n.cover,
+        spine: n.spine,
+        onCover: n.onCover,
+        band: n.band,
+        titleFamily: n.titleFamily,
+        bodyFamily: n.bodyFamily,
+      );
+
   /// The notebook of the current theme (the day one if the theme has none,
   /// e.g. in a bare test app).
   static Notebook of(BuildContext context) => Theme.of(context).extension<Notebook>() ?? day();
@@ -182,7 +209,7 @@ class Notebook extends ThemeExtension<Notebook> {
         fontFamilyFallback: bodyFamily == null ? null : [bodyFamily!],
         fontSize: size,
         height: lines * pitch / size,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w700,
         color: color ?? ink,
         letterSpacing: 0,
       );
@@ -199,16 +226,16 @@ class Notebook extends ThemeExtension<Notebook> {
       );
 
   /// A page's title ("Recipes", "Search"): two lines of the page.
-  TextStyle get pageTitle => _title(26, 2);
+  TextStyle get pageTitle => _title(38, 2);
 
   /// A recipe's title on its own page.
-  TextStyle recipeTitle({required bool compact}) => _title(compact ? 24 : 28, 2);
+  TextStyle recipeTitle({required bool compact}) => _title(compact ? 34 : 40, 2);
 
   /// A recipe's title in a list, on one line.
-  TextStyle get listTitle => _title(17, 1);
+  TextStyle get listTitle => _title(22, 1);
 
   /// The writing on a wide index tab.
-  TextStyle get tabLabel => _title(14, 1).copyWith(height: 1.3);
+  TextStyle get tabLabel => _title(20, 1).copyWith(height: 1.1);
 
   /// Body text, on the lines.
   TextStyle get body => _body(16);
@@ -243,9 +270,16 @@ bool useGoogleFonts = true;
 const _radius = BorderRadius.all(Radius.circular(4));
 const _shape = RoundedRectangleBorder(borderRadius: _radius);
 
-/// The app's theme: day ([Brightness.light]) or night notebook.
-ThemeData buildNotebookTheme(Brightness brightness) {
-  final title = useGoogleFonts ? GoogleFonts.getFont('Playwrite IT Moderna').fontFamily : null;
+/// The app's theme: day ([Brightness.light]) or night notebook; with
+/// [onCloth], for writing on that notebook's cover ([Notebook.onCloth]).
+ThemeData buildNotebookTheme(Brightness brightness, {bool onCloth = false}) =>
+    _themes.putIfAbsent((brightness, onCloth, useGoogleFonts), () => _buildTheme(brightness, onCloth));
+
+final _themes = <(Brightness, bool, bool), ThemeData>{};
+
+ThemeData _buildTheme(Brightness brightness, bool onCloth) {
+  // Handwriting: Caveat's bold cut (google_fonts names each cut a family of its own).
+  final title = useGoogleFonts ? GoogleFonts.caveat(fontWeight: FontWeight.w700).fontFamily : null;
   final body = useGoogleFonts ? GoogleFonts.nunito().fontFamily : null;
   // Load the weights the app uses.
   if (useGoogleFonts) {
@@ -254,9 +288,11 @@ ThemeData buildNotebookTheme(Brightness brightness) {
     }
     GoogleFonts.nunito(fontStyle: FontStyle.italic);
   }
-  final n = brightness == Brightness.dark
+  final notebook = brightness == Brightness.dark
       ? Notebook.night(titleFamily: title, bodyFamily: body)
       : Notebook.day(titleFamily: title, bodyFamily: body);
+  final n = onCloth ? Notebook.onCloth(notebook) : notebook;
+  brightness = n.brightness;
   final night = n.isNight;
   final onInk = n.paper;
 
@@ -445,6 +481,16 @@ ThemeData buildNotebookTheme(Brightness brightness) {
       titleTextStyle: text.titleLarge,
       contentTextStyle: text.bodyLarge,
       barrierColor: n.shadow.withValues(alpha: 0.35),
+    ),
+    // A slip of the same paper, outlined in pencil, lifted a little off the page.
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(n.paper),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        shadowColor: WidgetStatePropertyAll(n.shadow),
+        elevation: const WidgetStatePropertyAll(3),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: _radius, side: BorderSide(color: n.pencil))),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

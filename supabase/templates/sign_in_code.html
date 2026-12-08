@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" rel="stylesheet">
+<title>Ricettario</title>
+</head>
+<body style="margin:0; padding:0; background:#E8E2C6;">
+<!-- Inbox preview line -->
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Il tuo codice: {{ .Token }} · Your code: {{ .Token }}</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#E8E2C6;">
+  <tr>
+    <td align="center" style="padding:32px 12px;">
+
+      <!-- The page -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="max-width:460px; background:#F4F1DE; border-radius:6px; box-shadow:0 2px 8px rgba(61,64,91,0.18);">
+        <tr>
+          <!-- Margin, with the peach margin line -->
+          <td width="28" style="width:28px; border-right:2px solid #E07A5F; font-size:0; line-height:0;">&nbsp;</td>
+
+          <td style="padding:28px 28px 8px 24px; font-family:Georgia, 'Times New Roman', serif; color:#3D405B;">
+
+            <!-- Logo and name -->
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding-right:10px; vertical-align:middle;">
+                  <img src="https://masetto96.github.io/cookbook/icons/Icon-192.png" width="52" height="52" alt=""
+                       style="display:block; border:0; border-radius:10px;">
+                </td>
+                <td style="vertical-align:middle; font-family:'Caveat', Georgia, serif; font-size:34px; font-weight:600; color:#3D405B;">
+                  Ricettario
+                </td>
+              </tr>
+            </table>
+
+            <!-- Ruled lines -->
+            <p style="margin:22px 0 0; padding-bottom:6px; border-bottom:1px solid #B5CEB9; font-size:19px; line-height:28px;">
+              Ecco il tuo codice per entrare:
+            </p>
+            <p style="margin:0; padding-bottom:6px; border-bottom:1px solid #B5CEB9; font-size:15px; line-height:28px; font-style:italic; color:#5F6178;">
+              Here is your sign-in code:
+            </p>
+
+            <!-- The code, highlighted -->
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;">
+              <tr>
+                <td style="background:#F2CC8F; border-radius:4px; padding:12px 18px 12px 26px;
+                           font-family:'Helvetica Neue', Arial, sans-serif; font-size:36px; font-weight:bold;
+                           letter-spacing:10px; color:#3D405B;">
+                  {{ .Token }}
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:0; padding-bottom:6px; border-bottom:1px solid #B5CEB9; font-size:15px; line-height:28px;">
+              Scrivilo nell'app. Scade tra un'ora.
+            </p>
+            <p style="margin:0; padding-bottom:6px; border-bottom:1px solid #B5CEB9; font-size:15px; line-height:28px; font-style:italic; color:#5F6178;">
+              Type it in the app. It expires in one hour.
+            </p>
+
+            <!-- Footnote -->
+            <p style="margin:22px 0 20px; font-size:12px; line-height:18px; color:#5F6178;">
+              Non l'hai chiesto tu? Ignora questa email: senza il codice nessuno può entrare.<br>
+              <span style="font-style:italic;">Didn't ask for this? Ignore this email: nobody can sign in without the code.</span>
+            </p>
+
+          </td>
+        </tr>
+      </table>
+
+    </td>
+  </tr>
+</table>
+</body>
+</html>
