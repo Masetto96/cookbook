@@ -482,6 +482,16 @@ ThemeData _buildTheme(Brightness brightness, bool onCloth) {
       contentTextStyle: text.bodyLarge,
       barrierColor: n.shadow.withValues(alpha: 0.35),
     ),
+    // A slip of the same paper, outlined in pencil, lifted a little off the page.
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(n.paper),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        shadowColor: WidgetStatePropertyAll(n.shadow),
+        elevation: const WidgetStatePropertyAll(3),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: _radius, side: BorderSide(color: n.pencil))),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: n.ink,

@@ -8,6 +8,7 @@ import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/link/link_recipe_sheet.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
 import 'package:cookbook/ui/widgets/utensil_icon.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -187,12 +188,61 @@ void main() {
     expect(find.text('Record by voice'), findsOneWidget);
     expect(find.textContaining('Your voice is not saved'), findsOneWidget);
     expect(find.text('From a link'), findsOneWidget);
-    expect(_choice('Pot (automatic)'), findsOneWidget);
+    expect(find.text('Drawing'), findsNothing, reason: 'no section of drawings on the page');
 
-    await tester.ensureVisible(_choice('Fish'));
+    // Only the drawing itself, faint; the twelve are behind it.
+    final drawing = _choice('Change the drawing');
+    expect(drawing, findsOneWidget);
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
+    expect(_choice('Fish'), findsNothing);
+    String shown() => _asset(tester
+        .widget<SvgPicture>(find.descendant(of: find.byType(RecipeIconMenu), matching: find.byType(SvgPicture)).first));
+    expect(shown(), 'assets/recipe_icons/pot.svg');
+
+    await tester.ensureVisible(drawing);
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
+    expect(_choice('Pot (automatic)'), findsOneWidget);
+    expect(find.textContaining('Tap it again'), findsOneWidget);
+
+    // Picking one closes the menu and puts it on the page.
     await tester.tap(_choice('Fish'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(_choice('Fish'), findsNothing);
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Fish');
+    expect(shown(), 'assets/recipe_icons/fish.svg');
+
+    // Tapping the chosen one again goes back to automatic.
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(_choice('Fish')).properties.selected, isTrue);
+    await tester.tap(_choice('Fish'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
+  });
+
+  testWidgets('the editor: a few words come right under the title, the two ways to start side by side', (tester) async {
+    for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+      await pumpNotebook(tester, size: size, location: '/new');
+      expect(tester.takeException(), isNull);
+      final title = tester.getTopLeft(find.byWidgetPredicate((w) => w is RuledField && w.hint == 'Name of the dish'));
+      final about = tester.getTopLeft(find.text('A few words about it'));
+      final kind = tester.getTopLeft(find.text('Savoury'));
+      expect(about.dy, greaterThan(title.dy), reason: '$size');
+      expect(about.dy, lessThan(kind.dy), reason: '$size: before savoury or sweet');
+      expect((about.dx - title.dx).abs(), lessThan(1), reason: '$size: on the same page');
+
+      // One note for both buttons, which sit side by side when there is
+      // room; a button that drops to the next line still stands on a rule.
+      expect(find.textContaining('Your voice is not saved'), findsOneWidget);
+      final voice = tester.getTopLeft(find.text('Record by voice'));
+      final link = tester.getTopLeft(find.text('From a link'));
+      if (link.dy == voice.dy) {
+        expect(link.dx, greaterThan(voice.dx), reason: '$size');
+      } else {
+        expect((link.dy - voice.dy) % Rules.pitch, 0, reason: '$size');
+      }
+    }
   });
 
   group('recipe page', () {

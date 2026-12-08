@@ -31,8 +31,8 @@ Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoic
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
-/// and written straight on the page's lines: drawing, title and ingredients
-/// on the left page; the method, a few words and saving on the right.
+/// and written straight on the page's lines: drawing, title, a few words and
+/// ingredients on the left page; the method and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
   const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
 
@@ -214,17 +214,21 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     final fallback = RecipeIcons.fallback(_kind ?? RecipeKind.savoury);
 
     final top = <Widget>[
-      // The drawing, big; faint while it is the automatic one.
+      // The drawing, big; faint while it is the automatic one. Tapping it
+      // opens the others to pick from.
       SizedBox(
         height: Rules.lines(3),
         child: Align(
           alignment: Alignment.bottomLeft,
           child: Padding(
             padding: const EdgeInsets.only(bottom: Rules.pitch - Rules.rule),
-            child: RecipeIcon(
-              _icon ?? fallback,
-              size: 72,
-              color: _icon == null ? n.ink.withValues(alpha: 0.35) : n.ink,
+            child: Transform.translate(
+              offset: const Offset(-2, 2),
+              child: RecipeIconMenu(
+                selected: _icon,
+                fallback: fallback,
+                onChanged: (key) => setState(() => _icon = key),
+              ),
             ),
           ),
         ),
@@ -237,13 +241,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
       ),
       const Gap(),
-      SectionHeading(l.recipeIconHeading),
-      PencilNote(l.recipeIconHelper),
-      RecipeIconPicker(
-        selected: _icon,
-        fallback: fallback,
-        onChanged: (key) => setState(() => _icon = key),
-      ),
+      SectionHeading(l.aboutRecipe),
+      RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
+      if (_sourceLine(l) case final source?) source,
       const Gap(),
       _kindPicker(l),
       const Gap(),
@@ -276,10 +276,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         hint: l.methodHint,
         note: l.methodHelper,
       ),
-      const Gap(),
-      SectionHeading(l.aboutRecipe),
-      RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
-      if (_sourceUrl != null) _sourceLine(l),
       if (_isFork) ...[
         const Gap(),
         SectionHeading(l.whatChanged),
@@ -318,37 +314,42 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     );
   }
 
-  /// "Record by voice" and "From a link", each with a plain note.
+  /// "Record by voice" and "From a link" side by side, under one plain
+  /// note. Each button sits on the rules by itself, so on a narrow page the
+  /// second one drops to the next line and still stands on a rule.
   Widget _startActions(AppLocalizations l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PencilNote(l.editorVoiceNote),
+        PencilNote(l.editorStartNote),
         const Gap(),
-        OnRules(
-          child: OutlinedButton.icon(
-            onPressed: _saving ? null : _recordByVoice,
-            icon: const Icon(Icons.mic_none, size: 20),
-            label: Text(l.editorVoiceButton),
-          ),
-        ),
-        const Gap(),
-        PencilNote(l.editorLinkNote),
-        const Gap(),
-        OnRules(
-          child: OutlinedButton.icon(
-            onPressed: _saving ? null : _importFromLink,
-            icon: const Icon(Icons.link, size: 20),
-            label: Text(l.editorLinkButton),
-          ),
+        Wrap(
+          spacing: 12,
+          children: [
+            OnRules(
+              child: OutlinedButton.icon(
+                onPressed: _saving ? null : _recordByVoice,
+                icon: const Icon(Icons.mic_none, size: 20),
+                label: Text(l.editorVoiceButton),
+              ),
+            ),
+            OnRules(
+              child: OutlinedButton.icon(
+                onPressed: _saving ? null : _importFromLink,
+                icon: const Icon(Icons.link, size: 20),
+                label: Text(l.editorLinkButton),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
   /// "Source: giallozafferano.it", removable unless this is a variation
-  /// (the database keeps the original's credit on those).
-  Widget _sourceLine(AppLocalizations l) {
+  /// (the database keeps the original's credit on those). Null without one.
+  Widget? _sourceLine(AppLocalizations l) {
+    if (_sourceUrl == null) return null;
     final n = context.notebook;
     final host = Uri.tryParse(_sourceUrl!)?.host.replaceFirst(RegExp(r'^www\.'), '') ?? _sourceUrl!;
     return OnRules(

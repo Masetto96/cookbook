@@ -154,7 +154,7 @@
   "utensilRollingPin": "Rolling pin",
   "utensilScale": "Scale",
   "editorVoiceButton": "Record by voice",
-  "editorVoiceNote": "Tell the recipe out loud and it is written down for you to check. Your voice is not saved.",
+  "editorStartNote": "Tell the recipe out loud, or paste the link, the text or a screenshot of one you found online. Your voice is not saved.",
   "editorVoiceFilled": "Written down from your recording. Check everything, then save.",
   "editProfile": "Edit profile",
   "language": "Language",
@@ -221,8 +221,8 @@
   "recipeIconBiscuits": "Biscuits",
   "recipeIconTart": "Tart",
   "recipeIconJar": "Jar",
-  "recipeIconHeading": "Drawing",
   "recipeIconHelper": "Pick a drawing for the recipe. Tap it again to go back to the automatic one.",
+  "recipeIconChange": "Change the drawing",
   "recipeIconAutomatic": "{name} (automatic)",
   "@recipeIconAutomatic": {
     "placeholders": {
@@ -267,7 +267,6 @@
     }
   },
   "editorLinkButton": "From a link",
-  "editorLinkNote": "Found a recipe online? Paste the link, the text or a screenshot.",
   "editorLinkFilled": "Filled in from the link. Check everything, then save.",
   "editorSource": "Source: {site}",
   "editorSourceRemove": "Remove the source",

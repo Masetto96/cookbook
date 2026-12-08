@@ -47,6 +47,109 @@ class RecipeIcon extends StatelessWidget {
   }
 }
 
+/// The recipe's drawing, big, with a pencil mark: tapping it opens a menu of
+/// the twelve to pick from ([RecipeIconPicker]); picking one closes it.
+/// Faint while it is the automatic one ([selected] null, showing [fallback]).
+class RecipeIconMenu extends StatefulWidget {
+  const RecipeIconMenu({
+    super.key,
+    required this.selected,
+    required this.fallback,
+    required this.onChanged,
+    this.size = 72,
+  });
+
+  final String? selected;
+  final String fallback;
+  final ValueChanged<String?> onChanged;
+  final double size;
+
+  @override
+  State<RecipeIconMenu> createState() => _RecipeIconMenuState();
+}
+
+class _RecipeIconMenuState extends State<RecipeIconMenu> {
+  final _menu = MenuController();
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final shown = widget.selected ?? widget.fallback;
+    final name = widget.selected == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
+
+    return MenuAnchor(
+      controller: _menu,
+      alignmentOffset: const Offset(0, 6),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: SizedBox(
+            // Six to a row: 46 each, 2 apart.
+            width: 6 * 46 + 5 * 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.recipeIconHelper, style: n.small.copyWith(color: n.pencil, height: 1.3)),
+                const SizedBox(height: 10),
+                RecipeIconPicker(
+                  selected: widget.selected,
+                  fallback: widget.fallback,
+                  onChanged: (key) {
+                    widget.onChanged(key);
+                    _menu.close();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => Semantics(
+        container: true,
+        button: true,
+        label: l.recipeIconChange,
+        value: name,
+        child: Tooltip(
+          message: l.recipeIconChange,
+          excludeFromSemantics: true,
+          child: InkWell(
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            onFocusChange: (f) => setState(() => _focused = f),
+            borderRadius: const BorderRadius.all(Radius.circular(6)),
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                foregroundDecoration: _focused
+                    ? BoxDecoration(
+                        border: Border.all(color: n.ink, width: 2),
+                        borderRadius: const BorderRadius.all(Radius.circular(6)),
+                      )
+                    : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    RecipeIcon(
+                      shown,
+                      size: widget.size,
+                      color: widget.selected == null ? n.ink.withValues(alpha: 0.35) : n.ink,
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(Icons.edit_outlined, size: 18, color: n.pencil),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Pick the recipe's drawing from the twelve. The chosen one is circled in
 /// ink; tapping it again goes back to automatic ([selected] null), where the
 /// kind's default ([fallback]) is circled faintly.
