@@ -121,12 +121,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
   }
 
-  /// Reads a recipe from a link, text or screenshots, then fills the page
-  /// and credits the source. Nothing is saved until the person saves.
+  /// Reads a recipe from a link, text, screenshots or a PDF, then fills the
+  /// page and credits the source, if any. Nothing is saved until the person
+  /// saves.
   Future<void> _importFromLink() async {
     final draft = await showLinkRecipeSheet(context);
     if (draft == null || !mounted) return;
-    _fillFromDraft(draft, AppLocalizations.of(context).editorLinkFilled);
+    final l = AppLocalizations.of(context);
+    _fillFromDraft(draft, draft.sourceUrl != null ? l.editorLinkFilled : l.editorImportFilled);
   }
 
   /// Replaces the page with [draft], including its source: a recording

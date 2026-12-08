@@ -20,6 +20,9 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
   site, an Instagram caption): ingredients are kept, the method is rewritten, and the
   recipe shows "Adapted from …" with a link. Variations keep that credit for good.
+- New recipes from a PDF someone typed (a family recipe written in Word, say): one recipe
+  per PDF, the writer's words kept, no source. Scanned PDFs have no text to read: send
+  screenshots of them instead.
 - "Report" at the bottom of someone else's recipe; reports are read in the Supabase
   dashboard (table `recipe_reports`)
 
@@ -107,7 +110,7 @@ supabase functions deploy link-recipe
 supabase secrets set DEEPINFRA_API_KEY=...
 ```
 
-Nothing they receive (audio, pages, text, screenshots) is stored or logged. Recipes have no photos: each one
+Nothing they receive (audio, pages, text, screenshots, PDFs) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
 Feedback (About page) and recipe reports are emailed to you through
