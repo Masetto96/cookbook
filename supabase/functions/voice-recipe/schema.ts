@@ -32,7 +32,7 @@ export const LIMITS = {
   defaultServings: 4,
 } as const;
 
-/** Largest accepted upload: 2 minutes of compressed audio is far below this. */
+/** Largest accepted upload: 3 minutes of 16 kHz mono WAV (web) is about 5.8 MB; compressed audio is far smaller. */
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 /** Strict JSON schema for structured outputs (all fields required). */

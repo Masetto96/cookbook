@@ -2,9 +2,11 @@
 //
 // POST multipart/form-data with one `audio` file (≤ 10 MB) and an optional
 // `language` (it, en, es, fr: the recipe's language), as a logged-in user.
-// Without a language, Whisper detects it and the model keeps the speaker's. Audio -> Whisper (transcript) -> a chat model (JSON schema)
-// -> { title, kind, servings, description, ingredients, steps, utensils,
-// transcript }. The recipe icon is not guessed: the user picks it.
+// Without a language, Whisper detects it and the model keeps the speaker's.
+//
+// Audio -> Whisper (transcript) -> a chat model (JSON schema) -> { title,
+// kind, servings, description, ingredients, steps, utensils, transcript }.
+// The recipe icon is not guessed: the user picks it.
 //
 // Provider: DeepInfra if the DEEPINFRA_API_KEY secret is set, else Groq if
 // GROQ_API_KEY is set (both OpenAI-compatible; see pickProvider in schema.ts).
@@ -24,6 +26,10 @@ import {
 import { parseLanguage, systemPrompt, type VoiceLanguage, whisperPrompt } from "./prompts.ts";
 
 const PROVIDER_TIMEOUT_MS = 60_000;
+// All provider calls of one request share this budget: Supabase gives up on a
+// request after 150 s, and Whisper plus a strict and a retried chat call could
+// otherwise take 3 × 60 s.
+const REQUEST_TIMEOUT_MS = 140_000;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -92,7 +98,13 @@ async function readAudio(
   return { file, name, language: parseLanguage(form.get("language")) };
 }
 
-async function call(p: Provider, path: string, body: BodyInit, isJson = false): Promise<unknown> {
+async function call(
+  p: Provider,
+  path: string,
+  body: BodyInit,
+  deadline: AbortSignal,
+  isJson = false,
+): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(`${p.baseUrl}${path}`, {
@@ -102,7 +114,7 @@ async function call(p: Provider, path: string, body: BodyInit, isJson = false): 
         ...(isJson ? { "Content-Type": "application/json" } : {}),
       },
       body,
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.any([deadline, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]),
     });
   } catch {
     throw new Fail(502, "provider_error", "The voice service did not answer.");
@@ -128,6 +140,7 @@ async function transcribe(
   name: string,
   p: Provider,
   language: VoiceLanguage | null,
+  deadline: AbortSignal,
 ): Promise<string> {
   const form = new FormData();
   form.append("file", file, name);
@@ -135,11 +148,16 @@ async function transcribe(
   form.append("response_format", "json");
   if (language) form.append("language", language);
   form.append("prompt", whisperPrompt(language));
-  const out = await call(p, "/audio/transcriptions", form) as { text?: unknown };
+  const out = await call(p, "/audio/transcriptions", form, deadline) as { text?: unknown };
   return typeof out.text === "string" ? out.text.trim() : "";
 }
 
-async function structure(transcript: string, p: Provider, language: VoiceLanguage | null) {
+async function structure(
+  transcript: string,
+  p: Provider,
+  language: VoiceLanguage | null,
+  deadline: AbortSignal,
+) {
   const system = systemPrompt(language);
   const ask = (strict: boolean) =>
     call(p, "/chat/completions", JSON.stringify({
@@ -158,7 +176,7 @@ async function structure(transcript: string, p: Provider, language: VoiceLanguag
       response_format: strict
         ? { type: "json_schema", json_schema: { name: "recipe_draft", strict: true, schema: draftSchema } }
         : { type: "json_object" },
-    }), true);
+    }), deadline, true);
 
   type Chat = { choices?: { message?: { content?: unknown } }[] };
   let out: Chat;
@@ -190,13 +208,14 @@ Deno.serve(async (req) => {
     }
 
     const { file, name, language } = await readAudio(req);
-    const transcript = await transcribe(file, name, provider, language);
+    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const transcript = await transcribe(file, name, provider, language, deadline);
     // No letters or digits at all: silence, or only noise/punctuation.
     if (!/[\p{L}\p{N}]/u.test(transcript)) {
       throw new Fail(422, "no_speech", "No speech was heard in the recording.");
     }
 
-    const { is_recipe, ...draft } = await structure(transcript, provider, language);
+    const { is_recipe, ...draft } = await structure(transcript, provider, language, deadline);
     if (!is_recipe) throw new Fail(422, "not_a_recipe", "That didn't sound like a recipe.");
 
     return json(200, { ...draft, transcript });

@@ -5,7 +5,8 @@
 -- Left out on purpose, because each is a cooking or everyday word in one of
 -- the four languages: con, cono, concha, coger, polla, hostia, chatte, bite,
 -- cul, bordel, negro, batard, panchito (fried peanuts in Spain), mamon
--- (papaya; a cake), verga (an Italian word and surname). merde is already
+-- (papaya; a cake), verga (an Italian word and surname), marica (an Italian
+-- first name), nique (pique-nique splits into pique + nique). merde is already
 -- listed for Italian.
 
 insert into private.banned_words (word) values
@@ -22,7 +23,7 @@ insert into private.banned_words (word) values
   ('follar'),
   ('zorra'), ('zorras'),
   ('culero'), ('culeros'),
-  ('marica'), ('maricas'), ('puneta'), ('punetas'), ('joto'), ('jotos'),
+  ('puneta'), ('punetas'), ('joto'), ('jotos'),
   ('sudaca'), ('sudacas'), ('negrata'), ('negratas'),
   -- French
   ('putain'), ('pute'), ('putes'),
@@ -30,7 +31,7 @@ insert into private.banned_words (word) values
   ('connard'), ('connards'), ('connasse'), ('connasses'), ('conne'), ('connes'),
   ('enfoire'), ('enfoires'), ('petasse'), ('petasses'), ('chier'),
   ('encule'), ('encules'), ('enculer'),
-  ('niquer'), ('nique'), ('foutre'), ('merdique'),
+  ('niquer'), ('foutre'), ('merdique'),
   ('couille'), ('couilles'),
   ('pede'), ('pedes'), ('tapette'), ('tapettes'),
   ('bougnoule'), ('bougnoules'), ('youpin'), ('youpins'), ('bicot'), ('bicots')
