@@ -459,12 +459,13 @@ class _Tabs extends StatelessWidget {
             );
     }
 
-    // My recipes carries my drawing, so it is easy to tell from my friends'.
+    // My recipes carries my drawing and my name, so it is easy to tell from
+    // my friends'. Until my profile loads it reads "My recipes".
     final mine = ValueListenableBuilder(
       valueListenable: myProfile,
       builder: (context, me, _) => tab(
         NotebookTab.mine,
-        l.tabMine,
+        myRecipesTitle(me, l.tabMine),
         leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: wide ? 26 : 24),
       ),
     );

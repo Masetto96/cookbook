@@ -58,7 +58,8 @@ void main() {
 
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
-      const labels = ['Search', 'My recipes', "Friends' recipes", 'Favorites', '+ New recipe', 'What is this?'];
+      // My recipes goes by my name once my profile loads.
+      const labels = ['Search', 'Stefano', "Friends' recipes", 'Favorites', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -87,10 +88,10 @@ void main() {
       expect(find.text('Tell us what you think'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(tab('My recipes'));
+      await tester.tap(tab('Stefano'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
-      expect(isSelected(tester, tab('My recipes')), isTrue);
+      expect(isSelected(tester, tab('Stefano')), isTrue);
 
       // Every tab is big enough to tap.
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

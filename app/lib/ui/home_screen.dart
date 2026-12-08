@@ -99,7 +99,14 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
           onReturn: _load,
         );
 
-    final top = [PageTitle(l.tabMine), const _MyPageLine(), const Gap()];
+    final top = [
+      ValueListenableBuilder(
+        valueListenable: myProfile,
+        builder: (context, me, _) => PageTitle(myRecipesTitle(me, l.tabMine)),
+      ),
+      const _MyPageLine(),
+      const Gap(),
+    ];
 
     if (!NotebookLayout.isWide(context)) {
       final shown = _kind == null ? all : all.where((r) => (r.kind == RecipeKind.sweet) == (_kind == RecipeKind.sweet));

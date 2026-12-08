@@ -14,6 +14,13 @@ Future<void> reloadMyProfile() async {
   }
 }
 
+/// What the My recipes tab and page are called: my name, or [fallback]
+/// ("My recipes") until my profile loads or if I have no name.
+String myRecipesTitle(Profile? me, String fallback) {
+  final name = me?.displayName.trim() ?? '';
+  return name.isEmpty ? fallback : name;
+}
+
 /// Bumped whenever a recipe is saved or deleted, so lists can reload.
 final recipesChanged = ValueNotifier<int>(0);
 
