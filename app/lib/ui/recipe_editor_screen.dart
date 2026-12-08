@@ -2,11 +2,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
+import '../data/recipe_draft.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'link/link_recipe_sheet.dart';
 import 'voice/voice_recipe_sheet.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
@@ -21,12 +23,11 @@ List<String> splitIngredientLines(String text) =>
     text.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
 
 /// Steps are paragraphs separated by one or more blank lines.
-List<String> splitSteps(String text) => text
-    .replaceAll('\r\n', '\n')
-    .split(RegExp(r'\n[ \t]*\n'))
-    .map((s) => s.trim())
-    .where((s) => s.isNotEmpty)
-    .toList();
+List<String> splitSteps(String text) =>
+    text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+/// Records a recipe by voice and returns it as a draft. Replaced in tests.
+Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
@@ -63,6 +64,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   int _servings = 4;
   bool _isFork = false;
 
+  /// Where an imported recipe came from; on variations the original's,
+  /// kept by the database whatever we send.
+  String? _sourceUrl;
+
   bool _loading = true;
   bool _saving = false;
 
@@ -90,6 +95,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _icon = c.icon;
       _servings = c.servings;
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
+      _sourceUrl = c.sourceUrl;
       _utensils.addAll(c.utensils);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
@@ -110,10 +116,24 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   /// Records the recipe by voice, then fills the page with what was heard.
   /// Nothing is saved: the person checks it and saves as usual.
   Future<void> _recordByVoice() async {
-    final l = AppLocalizations.of(context);
-    final draft = await showVoiceRecipeSheet(context);
+    final draft = await recordVoiceRecipe(context);
     if (draft == null || !mounted) return;
+    _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
+  }
+
+  /// Reads a recipe from a link, text or screenshots, then fills the page
+  /// and credits the source. Nothing is saved until the person saves.
+  Future<void> _importFromLink() async {
+    final draft = await showLinkRecipeSheet(context);
+    if (draft == null || !mounted) return;
+    _fillFromDraft(draft, AppLocalizations.of(context).editorLinkFilled);
+  }
+
+  /// Replaces the page with [draft], including its source: a recording
+  /// after an import has none.
+  void _fillFromDraft(RecipeDraft draft, String filledMessage) {
     setState(() {
+      _sourceUrl = draft.sourceUrl;
       if (draft.title.isNotEmpty) _title.text = draft.title;
       if (draft.description.isNotEmpty) _description.text = draft.description;
       if (draft.ingredients.isNotEmpty) _ingredients.text = draft.ingredients.join('\n');
@@ -125,7 +145,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         ..addAll(draft.utensils.where(Utensil.all.contains));
     });
     _kindField.currentState?.didChange(draft.kind);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorVoiceFilled)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(filledMessage)));
   }
 
   Future<void> _save() async {
@@ -150,6 +170,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           for (final u in Utensil.all)
             if (_utensils.contains(u)) u
         ],
+        sourceUrl: _sourceUrl,
       );
       notifyRecipesChanged();
       if (!mounted) return;
@@ -211,7 +232,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       RuledField(
         controller: _title,
         hint: l.titleHint,
-        style: n.title(wide ? 24 : 21),
+        style: n.title(wide ? 34 : 30),
         maxLines: null,
         validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
       ),
@@ -258,6 +279,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       const Gap(),
       SectionHeading(l.aboutRecipe),
       RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
+      if (_sourceUrl != null) _sourceLine(l),
       if (_isFork) ...[
         const Gap(),
         SectionHeading(l.whatChanged),
@@ -272,14 +294,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
     ];
 
-    // Only for a blank page: a recording would replace what is already there.
-    final voice = widget.recipeId == null && widget.forkOf == null ? _voiceAction(l) : null;
+    // Only for a blank page: a recording or an import would replace what is
+    // already there.
+    final voice = widget.recipeId == null && widget.forkOf == null ? _startActions(l) : null;
 
     return Form(
       key: _form,
       child: NotebookPages(
         left: PageScroll(children: [heading, ...top, ...ingredients]),
-        right: PageScroll(children: [if (voice != null) ...[voice, const Gap(2)] else const Gap(3), ...method]),
+        right: PageScroll(children: [
+          if (voice != null) ...[voice, const Gap(2)] else const Gap(3),
+          ...method
+        ]),
         phone: PageScroll(children: [
           heading,
           if (voice != null) ...[voice, const Gap()],
@@ -292,8 +318,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     );
   }
 
-  /// "Record by voice", with a plain note on what happens to the recording.
-  Widget _voiceAction(AppLocalizations l) {
+  /// "Record by voice" and "From a link", each with a plain note.
+  Widget _startActions(AppLocalizations l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -306,7 +332,43 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             label: Text(l.editorVoiceButton),
           ),
         ),
+        const Gap(),
+        PencilNote(l.editorLinkNote),
+        const Gap(),
+        OnRules(
+          child: OutlinedButton.icon(
+            onPressed: _saving ? null : _importFromLink,
+            icon: const Icon(Icons.link, size: 20),
+            label: Text(l.editorLinkButton),
+          ),
+        ),
       ],
+    );
+  }
+
+  /// "Source: giallozafferano.it", removable unless this is a variation
+  /// (the database keeps the original's credit on those).
+  Widget _sourceLine(AppLocalizations l) {
+    final n = context.notebook;
+    final host = Uri.tryParse(_sourceUrl!)?.host.replaceFirst(RegExp(r'^www\.'), '') ?? _sourceUrl!;
+    return OnRules(
+      child: Row(
+        children: [
+          Icon(Icons.link, size: 16, color: n.pencil),
+          const SizedBox(width: 6),
+          Flexible(
+              child: Text(l.editorSource(host),
+                  style: n.small.copyWith(color: n.pencil), overflow: TextOverflow.ellipsis)),
+          if (!_isFork)
+            IconButton(
+              tooltip: l.editorSourceRemove,
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              onPressed: () => setState(() => _sourceUrl = null),
+              icon: Icon(Icons.close, color: n.pencil),
+            ),
+        ],
+      ),
     );
   }
 

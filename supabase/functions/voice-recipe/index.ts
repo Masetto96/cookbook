@@ -9,65 +9,20 @@
 // The recipe icon is not guessed: the user picks it.
 //
 // Provider: DeepInfra if the DEEPINFRA_API_KEY secret is set, else Groq if
-// GROQ_API_KEY is set (both OpenAI-compatible; see pickProvider in schema.ts).
+// GROQ_API_KEY is set (both OpenAI-compatible; see pickProvider in ../_shared/provider.ts).
 //
 // Privacy: audio and transcript live only in this request's memory. Nothing is
 // written to storage, the database or the logs (only error codes are logged).
 
-import { createClient } from "npm:@supabase/supabase-js@2";
-import {
-  draftSchema,
-  MAX_AUDIO_BYTES,
-  normalizeDraft,
-  pickProvider,
-  type Provider,
-  whisperFileName,
-} from "./schema.ts";
+import { pickProvider, type Provider } from "../_shared/provider.ts";
+import { callProvider, CORS, Fail, json, requireUser, structureDraft } from "../_shared/server.ts";
 import { parseLanguage, systemPrompt, type VoiceLanguage, whisperPrompt } from "./prompts.ts";
+import { MAX_AUDIO_BYTES, whisperFileName } from "./schema.ts";
 
-const PROVIDER_TIMEOUT_MS = 60_000;
 // All provider calls of one request share this budget: Supabase gives up on a
 // request after 150 s, and Whisper plus a strict and a retried chat call could
 // otherwise take 3 × 60 s.
 const REQUEST_TIMEOUT_MS = 140_000;
-
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-/** An error with an HTTP status and a stable code the app understands. */
-class Fail extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    /** The provider's HTTP status, when the provider refused the request. */
-    readonly providerStatus?: number,
-  ) {
-    super(message);
-  }
-}
-
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, "Content-Type": "application/json" },
-  });
-}
-
-async function requireUser(req: Request): Promise<void> {
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) throw new Fail(401, "unauthorized", "Please sign in.");
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) throw new Fail(401, "unauthorized", "Please sign in.");
-}
 
 async function readAudio(
   req: Request,
@@ -98,43 +53,6 @@ async function readAudio(
   return { file, name, language: parseLanguage(form.get("language")) };
 }
 
-async function call(
-  p: Provider,
-  path: string,
-  body: BodyInit,
-  deadline: AbortSignal,
-  isJson = false,
-): Promise<unknown> {
-  let res: Response;
-  try {
-    res = await fetch(`${p.baseUrl}${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${p.key}`,
-        ...(isJson ? { "Content-Type": "application/json" } : {}),
-      },
-      body,
-      signal: AbortSignal.any([deadline, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]),
-    });
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service did not answer.");
-  }
-  if (res.status === 413) {
-    await res.body?.cancel();
-    throw new Fail(413, "too_large", "The recording is too long.");
-  }
-  if (!res.ok) {
-    // The body may echo our input: drop it, keep only the status.
-    await res.body?.cancel();
-    throw new Fail(502, "provider_error", `The voice service failed (${res.status}).`, res.status);
-  }
-  try {
-    return await res.json();
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service sent an unreadable answer.");
-  }
-}
-
 async function transcribe(
   file: File,
   name: string,
@@ -148,52 +66,17 @@ async function transcribe(
   form.append("response_format", "json");
   if (language) form.append("language", language);
   form.append("prompt", whisperPrompt(language));
-  const out = await call(p, "/audio/transcriptions", form, deadline) as { text?: unknown };
+  const out = await callProvider(p, "/audio/transcriptions", form, false, deadline) as { text?: unknown };
   return typeof out.text === "string" ? out.text.trim() : "";
 }
 
-async function structure(
+function structure(
   transcript: string,
   p: Provider,
   language: VoiceLanguage | null,
   deadline: AbortSignal,
 ) {
-  const system = systemPrompt(language);
-  const ask = (strict: boolean) =>
-    call(p, "/chat/completions", JSON.stringify({
-      model: p.chatModel,
-      temperature: 0.2,
-      messages: [
-        {
-          role: "system",
-          // Without strict mode the model only sees the schema in the prompt.
-          content: strict
-            ? system
-            : `${system}\n\nAnswer with one JSON object matching this JSON Schema:\n${JSON.stringify(draftSchema)}`,
-        },
-        { role: "user", content: `Transcript:\n"""\n${transcript}\n"""` },
-      ],
-      response_format: strict
-        ? { type: "json_schema", json_schema: { name: "recipe_draft", strict: true, schema: draftSchema } }
-        : { type: "json_object" },
-    }), deadline, true);
-
-  type Chat = { choices?: { message?: { content?: unknown } }[] };
-  let out: Chat;
-  try {
-    out = await ask(true) as Chat;
-  } catch (e) {
-    // Some models refuse strict schemas (400/422): retry in plain JSON mode;
-    // normalizeDraft below cleans whatever comes back.
-    if (!(e instanceof Fail) || (e.providerStatus !== 400 && e.providerStatus !== 422)) throw e;
-    out = await ask(false) as Chat;
-  }
-  const content = out.choices?.[0]?.message?.content;
-  try {
-    return normalizeDraft(JSON.parse(typeof content === "string" ? content : ""));
-  } catch {
-    throw new Fail(502, "provider_error", "The voice service sent an unreadable answer.");
-  }
+  return structureDraft(p, p.chatModel, systemPrompt(language), `Transcript:\n"""\n${transcript}\n"""`, deadline);
 }
 
 Deno.serve(async (req) => {

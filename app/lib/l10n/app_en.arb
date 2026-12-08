@@ -240,5 +240,49 @@
         "type": "String"
       }
     }
+  },
+  "editorLinkButton": "From a link",
+  "editorLinkNote": "Found a recipe online? Paste the link, the text or a screenshot.",
+  "editorLinkFilled": "Filled in from the link. Check everything, then save.",
+  "editorSource": "Source: {site}",
+  "editorSourceRemove": "Remove the source",
+  "linkTitle": "A recipe from a link",
+  "linkIntro": "Paste the link to a recipe: a blog, a recipe site or an Instagram post.",
+  "linkHint": "https://…",
+  "linkRead": "Read it",
+  "linkPasteText": "Paste the text",
+  "linkAddScreenshots": "Add screenshots",
+  "linkTextHint": "Paste the recipe here, e.g. the caption of an Instagram post",
+  "linkReadText": "Read the text",
+  "linkCredit": "We keep the ingredients, write the method in our own words and link back to the original.",
+  "linkWorking": "Reading the recipe…",
+  "linkErrBadLink": "That doesn't look like a link to a web page. Check it and try again.",
+  "linkErrCantRead": "Couldn't open this page. Paste the text or add a screenshot instead.",
+  "linkErrNotRecipe": "We couldn't find a recipe there. Paste the text or add a screenshot instead.",
+  "linkErrTooLarge": "That's too much to read at once. Paste less text, or fewer or smaller screenshots.",
+  "linkErrSignedOut": "You've been signed out. Sign in again, then try once more.",
+  "linkErrService": "The recipe service isn't answering right now. Try again in a minute.",
+  "linkErrNotSetUp": "Reading recipes from links isn't set up yet. Ask whoever runs the cookbook.",
+  "linkErrUnknown": "Something went wrong. Please try again.",
+  "@editorSource": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "adaptedFrom": "Adapted from {site}",
+  "reportLink": "Report",
+  "reportTitle": "Report this recipe",
+  "reportIntro": "Tell us what's wrong, for example text copied from another site, or something offensive. Only the people who run the cookbook will see it.",
+  "reportReasonHint": "What's wrong? (optional)",
+  "reportSend": "Send",
+  "reportThanks": "Thanks, we'll take a look.",
+  "@adaptedFrom": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
   }
 }

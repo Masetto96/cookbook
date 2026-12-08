@@ -16,7 +16,12 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Comments (authors can remove comments on their own recipes)
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
-- UI in Italian and English; recipes can be written in it/en/es/de/fr/el
+- UI in Italian, English, Spanish and French; recipes can be written in it/en/es/de/fr/el
+- New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
+  site, an Instagram caption): ingredients are kept, the method is rewritten, and the
+  recipe shows "Adapted from …" with a link. Variations keep that credit for good.
+- "Report" at the bottom of someone else's recipe; reports are read in the Supabase
+  dashboard (table `recipe_reports`)
 
 There's no follow system and no feed, on purpose.
 
@@ -73,17 +78,67 @@ flutter run -d chrome --dart-define-from-file=env.json
 Change `--org com.example` to your own reverse domain before publishing anywhere.
 
 For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist`
-and Android needs `RECORD_AUDIO` (both already set). Recipes have no photos: each one
+and Android needs `RECORD_AUDIO` (both already set). Screenshots for "From a link" need
+`NSPhotoLibraryUsageDescription` on iOS (set).
+
+Voice and link imports run in two Edge Functions, `voice-recipe` and `link-recipe`
+(shared code in `supabase/functions/_shared/`). Deploy both and set one AI key as a
+function secret, `DEEPINFRA_API_KEY` or `GROQ_API_KEY`:
+
+```bash
+supabase functions deploy voice-recipe
+supabase functions deploy link-recipe
+supabase secrets set DEEPINFRA_API_KEY=...
+```
+
+Nothing they receive (audio, pages, text, screenshots) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
 The anon key in `env.json` is meant to be public; it only grants what the RLS policies
 allow. Never put the `service_role` key in the app.
+
+## Branches and deploys
+
+- **`main` is production.** A push to `main` publishes the web app to GitHub Pages
+  (`.github/workflows/pages.yml`) and the Supabase GitHub integration applies new
+  migrations to the hosted project.
+- **`develop` holds the latest changes.** Feature branches merge into `develop`; a push
+  there only runs `flutter analyze` and `flutter test` (`.github/workflows/ci.yml`) and
+  deploys nothing.
+- **To release**, merge `develop` into `main`. If `supabase/functions/` changed, also run
+  `supabase functions deploy voice-recipe`.
+
+Never run `supabase db push` from `develop`: the CLI is linked to the production project,
+so it would apply unreleased migrations there.
+
+## Local staging
+
+A full Supabase (database, auth, API, edge functions) running on your machine in Docker,
+so `develop` can be tried without touching production data.
+
+```bash
+supabase start          # first time downloads the Docker images; later starts take seconds
+supabase db reset       # rebuilds the local DB from supabase/migrations + supabase/seed.sql
+cd app && flutter run -d chrome --dart-define-from-file=env.local.json
+```
+
+- Log in as `anna@example.com` or `marco@example.com`, password `cookbook`
+  (created by `supabase/seed.sql`, along with a few recipes).
+- `app/env.local.json` points the app at the local API; `app/env.json` stays the
+  production one.
+- Local Studio (table editor, SQL): http://localhost:54323. Emails the local auth sends
+  land in http://localhost:54324 instead of a real inbox.
+- Voice recipes: copy `supabase/functions/.env.example` to `supabase/functions/.env`, add
+  a key, and run `supabase functions serve` in a second terminal.
+- Run `supabase db reset` after adding a migration, or whenever you want clean data.
+  `supabase stop` shuts everything down.
 
 ## Tests
 
 ```bash
 cd app && flutter test                          # quantity parsing/scaling
 ./supabase/tests/run_local_tests.sh             # RLS tests (needs local Postgres + psql)
+deno test --allow-read supabase/functions/      # Edge Function helpers (link checks, page reading)
 ```
 
 The RLS tests use a small stub of Supabase's `auth` and `storage` schemas
@@ -100,7 +155,10 @@ picks it up.
 ## Known gaps / next steps
 
 - Replaced or removed cover photos stay in storage (needs a cleanup job)
-- No moderation/reporting yet: fine while invite-only, needed before going public
+- Reports have no admin screen yet: read `recipe_reports` in the dashboard and delete
+  a recipe there if needed
 - Public launch: server-rendered recipe pages with schema.org `Recipe` markup for SEO,
   an `anon` read policy for recipes, signups back on
-- Cooking mode with timers, shopping list, unit conversion, import from URL
+- Cooking mode with timers, shopping list, unit conversion
+- Import recipes that are only in a video (reels, YouTube); share to the app from
+  Instagram

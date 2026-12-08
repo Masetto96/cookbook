@@ -164,6 +164,8 @@ class Repository {
   /// Creates (id == null) or updates a recipe, then replaces its ingredients
   /// and steps in one transaction. Returns the recipe id. A new recipe made
   /// with "Make it my way" names its original in [parentRecipeId].
+  /// [sourceUrl] credits where an imported recipe came from; on variations
+  /// the database keeps the original's, whatever is sent.
   Future<String> saveRecipe({
     String? id,
     required String title,
@@ -176,6 +178,7 @@ class Repository {
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
+    String? sourceUrl,
   }) async {
     final fields = {
       'title': title,
@@ -185,6 +188,7 @@ class Repository {
       'utensils': utensils,
       'icon': icon,
       'fork_note': forkNote,
+      'source_url': sourceUrl,
     };
 
     final String recipeId;
@@ -206,6 +210,16 @@ class Repository {
       'steps': steps.map((s) => s.toJson()).toList(),
     });
     return recipeId;
+  }
+
+  /// Flags someone else's recipe for a look in the dashboard. Reporting the
+  /// same recipe again changes nothing (and is not an error).
+  Future<void> reportRecipe(String recipeId, {String? reason}) async {
+    try {
+      await _db.from('recipe_reports').insert({'recipe_id': recipeId, 'reason': reason});
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow; // unique_violation: already reported
+    }
   }
 
   Future<void> deleteRecipe(String id) =>

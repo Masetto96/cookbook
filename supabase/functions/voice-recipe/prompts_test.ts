@@ -1,6 +1,7 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { parseLanguage, systemPrompt, VOICE_LANGUAGES, whisperPrompt } from "./prompts.ts";
-import { MAX_AUDIO_BYTES, UTENSILS } from "./schema.ts";
+import { UTENSILS } from "../_shared/draft.ts";
+import { MAX_AUDIO_BYTES } from "./schema.ts";
 
 Deno.test("parseLanguage accepts the four codes only", () => {
   assertEquals(parseLanguage("fr"), "fr");

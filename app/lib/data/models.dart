@@ -1,5 +1,7 @@
 // Plain data classes mapped from Supabase rows.
 
+import 'recipe_draft.dart' show webLink;
+
 int? _int(dynamic v) => v == null ? null : (v as num).toInt();
 
 class Profile {
@@ -93,6 +95,16 @@ class RecipeCard {
   final int commentCount;
   final int forkCount;
 
+  /// Where the recipe was adapted from (imported from a link), or null.
+  final String? sourceUrl;
+
+  /// The source's site, e.g. "giallozafferano.it" (without "www.").
+  String? get sourceHost {
+    final host = sourceUrl == null ? null : Uri.tryParse(sourceUrl!)?.host;
+    if (host == null || host.isEmpty) return null;
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
   const RecipeCard({
     required this.id,
     required this.authorId,
@@ -111,6 +123,7 @@ class RecipeCard {
     required this.cookedCount,
     required this.commentCount,
     required this.forkCount,
+    this.sourceUrl,
   });
 
   factory RecipeCard.fromMap(Map<String, dynamic> m) => RecipeCard(
@@ -134,6 +147,7 @@ class RecipeCard {
         cookedCount: _int(m['cooked_count']) ?? 0,
         commentCount: _int(m['comment_count']) ?? 0,
         forkCount: _int(m['fork_count']) ?? 0,
+        sourceUrl: webLink(m['source_url']),
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.

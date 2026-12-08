@@ -129,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return NotebookPages(
       left: PageScroll(onRefresh: _load, children: left),
       right: PageScroll(children: [const Gap(3), ...recipes]),
-      phone: PageScroll(onRefresh: _load, children: [...left, const Gap(), ...recipes]),
+      phone: PageScroll(onRefresh: _load, children: [...left, const Gap(2), ...recipes]),
     );
   }
 
@@ -147,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-      PageTitle(profile.displayName),
+      PageTitle(profile.displayName, gap: false),
       Lines('@${profile.username}', style: n.small),
       if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
       if (!_isMe) ...[
@@ -180,7 +180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: Text(l.editProfile),
           ),
         ),
-        const Gap(),
+        const Gap(2),
         SectionHeading(l.language),
         WordChoice<String>(
           options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, languageName(loc.languageCode))],

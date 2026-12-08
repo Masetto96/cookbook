@@ -5,7 +5,7 @@
 // are written in it too. Without one (older app versions) Whisper detects the
 // language and the model, instructed in English, keeps the speaker's.
 //
-// Every prompt asks for the same JSON (schema.ts): field names, utensil keys
+// Every prompt asks for the same JSON (../_shared/draft.ts): field names, utensil keys
 // and the "savoury" / "sweet" values stay in English in all four.
 
 export const VOICE_LANGUAGES = ["it", "en", "es", "fr"] as const;
@@ -18,7 +18,7 @@ export function parseLanguage(value: unknown): VoiceLanguage | null {
   return (VOICE_LANGUAGES as readonly string[]).includes(code) ? code as VoiceLanguage : null;
 }
 
-/** Utensil keys (UTENSILS in schema.ts) with their everyday names. */
+/** Utensil keys (UTENSILS in ../_shared/draft.ts) with their everyday names. */
 const UTENSIL_WORDS: Record<VoiceLanguage, Record<string, string>> = {
   it: {
     oven: "forno",
