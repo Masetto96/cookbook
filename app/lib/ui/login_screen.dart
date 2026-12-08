@@ -198,6 +198,22 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// A small pencil link; its first letter lines up with the writing.
+  Widget _link(String label, VoidCallback onTap) => Builder(builder: (context) {
+        final n = context.notebook;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Transform.translate(
+            offset: const Offset(-8, 0),
+            child: TextButton(
+              onPressed: _busy ? null : onTap,
+              style: TextButton.styleFrom(foregroundColor: n.pencil, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              child: Text(label, style: n.body.copyWith(color: n.pencil, height: 1.3)),
+            ),
+          ),
+        );
+      });
+
   /// The sign-in, written on the cover next to the label.
   Widget _form(AppLocalizations l, {required bool wide}) => Builder(builder: (context) {
         final n = context.notebook;
@@ -242,19 +258,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? FilledButton(onPressed: _busy ? null : _sendCode, child: Text(l.loginSendCode))
                     : FilledButton(onPressed: _busy ? null : _verify, child: Text(l.loginSignIn)),
               ),
+              // The other ways on, quieter, one to a line under the button.
+              const Gap(),
               if (_sentTo == null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(onPressed: _busy ? null : _haveCode, child: Text(l.loginHaveCode)),
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton(onPressed: _busy ? null : () => _sendCode(again: true), child: Text(l.loginResend)),
-                    TextButton(onPressed: _busy ? null : _otherEmail, child: Text(l.loginOtherEmail)),
-                  ],
-                ),
+                _link(l.loginHaveCode, _haveCode)
+              else ...[
+                _link(l.loginResend, () => _sendCode(again: true)),
+                _link(l.loginOtherEmail, _otherEmail),
+              ],
             ])
               OnRules(child: c),
           ],
