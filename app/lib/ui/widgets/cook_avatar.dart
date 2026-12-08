@@ -97,12 +97,13 @@ class CookAvatar extends StatelessWidget {
   }
 }
 
-/// The cookbook's mark: a wooden spoon whose handle turns into a pencil,
-/// tilted. The app icon is the same mark on a ruled page.
+/// The cookbook's mark: a wooden spoon and a pencil, crossed. The app icon is
+/// the same mark on a ruled page.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel}) : coloured = false;
 
-  /// In the app icon's colours (red spoon, yellow pencil) instead of one ink.
+  /// In the app icon's colours (red spoon, yellow pencil) instead of one ink;
+  /// the one-ink version keeps the spoon paler so the pencil reads on top.
   /// Flat and bright, so it reads on day and night paper.
   const AppLogo.coloured({super.key, this.size = 40, this.semanticLabel})
       : coloured = true,
