@@ -122,7 +122,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final n = context.notebook;
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
-      if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      if (card.description?.isNotEmpty == true) ...[Lines(card.description!, style: n.bodyItalic), const Gap()],
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,

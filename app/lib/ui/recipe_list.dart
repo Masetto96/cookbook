@@ -107,8 +107,12 @@ List<Widget> recipeLines(
     if (error != null) return [PencilNote(AppLocalizations.of(context).genericError)];
     return [PencilNote(emptyText)];
   }
+  // A blank line between two recipes, so each reads as one entry.
   return [
-    for (final r in recipes) RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, onReturn: onReturn),
+    for (final (i, r) in recipes.indexed) ...[
+      if (i > 0) Gap(1, ValueKey('gap-${r.id}')),
+      RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, onReturn: onReturn),
+    ],
     if (loading) const LoadingLine(),
   ];
 }
