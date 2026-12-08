@@ -13,6 +13,8 @@
   "loginNotInvited": "Il ricettario è solo su invito e questa email non è ancora nella lista. Chiedi a chi ti ha invitato di aggiungerla.",
   "loginTooSoon": "Ti abbiamo appena mandato un codice. Aspetta un minuto prima di chiederne un altro.",
   "loginWrongCode": "Il codice non è giusto o è scaduto. Usa l'email più recente, o chiedi un nuovo codice.",
+  "loginHaveCode": "Ho già un codice",
+  "loginTooManyTries": "Troppi tentativi. Aspetta qualche minuto e riprova.",
   "loginSignIn": "Accedi",
   "genericError": "Qualcosa è andato storto. Riprova.",
   "tabFriendsRecipes": "Dagli amici",

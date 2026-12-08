@@ -27,6 +27,8 @@
   "loginNotInvited": "This cookbook is invite-only and this email isn't on the list yet. Ask whoever invited you to add it.",
   "loginTooSoon": "A code was sent a moment ago. Wait a minute before asking for another.",
   "loginWrongCode": "That code isn't right or has expired. Use the newest email, or ask for a new code.",
+  "loginHaveCode": "I already have a code",
+  "loginTooManyTries": "Too many tries. Wait a few minutes, then try again.",
   "loginSignIn": "Sign in",
   "genericError": "Something went wrong. Please try again.",
   "tabFriendsRecipes": "Friends' recipes",

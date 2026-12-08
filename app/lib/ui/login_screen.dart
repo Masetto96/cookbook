@@ -77,13 +77,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// The typed email, or null (and the error shown) when it isn't one.
+  String? _typedEmail() {
+    final email = _email.text.trim();
+    if (RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email)) return email;
+    setState(() => _error = AppLocalizations.of(context).loginBadEmail);
+    return null;
+  }
+
   Future<void> _sendCode({bool again = false}) async {
+    if (_busy) return;
     final l = AppLocalizations.of(context);
-    final email = again ? _sentTo! : _email.text.trim();
-    if (!RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email)) {
-      setState(() => _error = l.loginBadEmail);
-      return;
-    }
+    final email = again ? _sentTo! : _typedEmail();
+    if (email == null) return;
     await _run(() async {
       await widget.auth.sendCode(email);
       if (!mounted) return;
@@ -93,13 +99,30 @@ class _LoginScreenState extends State<LoginScreen> {
         _code.clear();
       });
     }, (e) {
-      if (e.statusCode == '403') return l.loginNotInvited;
+      // 403: the invite list refused the address. signup_disabled: sign-ups
+      // are still off in the project, so nobody new can join yet.
+      if (e.statusCode == '403' || e.code == 'signup_disabled') return l.loginNotInvited;
       if (e.statusCode == '429') return l.loginTooSoon;
+      debugPrint('sendCode: ${e.statusCode} ${e.code} ${e.message}');
       return l.genericError;
     });
   }
 
+  /// A code that came in an earlier email (the page was reloaded while the
+  /// person was reading it, say): straight to the code, nothing is sent.
+  void _haveCode() {
+    final email = _typedEmail();
+    if (email == null) return;
+    setState(() {
+      _sentTo = email;
+      _resent = false;
+      _error = null;
+      _code.clear();
+    });
+  }
+
   Future<void> _verify() async {
+    if (_busy) return;
     final l = AppLocalizations.of(context);
     final code = _code.text.replaceAll(RegExp(r'\s'), '');
     if (code.isEmpty) {
@@ -108,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     // The router redirects to home on sign-in.
     await _run(() => widget.auth.verifyCode(_sentTo!, code),
-        (e) => e.statusCode == '429' ? l.loginTooSoon : l.loginWrongCode);
+        (e) => e.statusCode == '429' ? l.loginTooManyTries : l.loginWrongCode);
   }
 
   void _otherEmail() => setState(() {
@@ -219,7 +242,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? FilledButton(onPressed: _busy ? null : _sendCode, child: Text(l.loginSendCode))
                     : FilledButton(onPressed: _busy ? null : _verify, child: Text(l.loginSignIn)),
               ),
-              if (_sentTo != null)
+              if (_sentTo == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: _busy ? null : _haveCode, child: Text(l.loginHaveCode)),
+                )
+              else
                 Wrap(
                   spacing: 8,
                   children: [

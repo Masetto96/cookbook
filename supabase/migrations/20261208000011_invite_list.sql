@@ -56,6 +56,38 @@ revoke execute on function private.before_user_created(jsonb) from public, anon,
 grant execute on function private.before_user_created(jsonb) to supabase_auth_admin;
 
 -- ---------------------------------------------------------------------------
+-- No claiming an invite with a password. Sign-ups are on, so Auth's password
+-- sign-up also accepts a listed address (the hook cannot tell it from a code
+-- sign-in), and a stranger who knows the address could give the account a
+-- password before its owner joins. Such an account stays unconfirmed, so the
+-- password does not work yet; the owner confirms it with their first code,
+-- and at that moment any password set before is forgotten. Accounts that are
+-- already confirmed, and passwords their owners set later, are left alone.
+-- This relies on "Confirm email" staying on (the default): without it, a
+-- password sign-up is confirmed at once.
+-- ---------------------------------------------------------------------------
+
+create function private.forget_unconfirmed_password()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.encrypted_password := '';
+  return new;
+end;
+$$;
+
+revoke all on function private.forget_unconfirmed_password() from public, anon, authenticated;
+grant execute on function private.forget_unconfirmed_password() to supabase_auth_admin;
+
+create trigger forget_unconfirmed_password
+  before update of email_confirmed_at on auth.users
+  for each row
+  when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
+  execute function private.forget_unconfirmed_password();
+
+-- ---------------------------------------------------------------------------
 -- New users: as in 004, but the display name comes from the invite list when
 -- the sign-up carries none (a code sign-in never does), instead of the part of
 -- the email before the @.

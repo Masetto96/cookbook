@@ -119,6 +119,37 @@ void main() {
     expect(find.byKey(const ValueKey('code')), findsNothing);
   });
 
+  testWidgets('"I already have a code" goes to the code without sending one', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField), 'maria@example.com');
+    await tester.tap(find.text('I already have a code'));
+    await tester.pumpAndSettle();
+    expect(auth.sent, isEmpty);
+    await tester.enterText(find.byKey(const ValueKey('code')), '123456');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(auth.verified, [('maria@example.com', '123456')]);
+  });
+
+  testWidgets('too many wrong codes says to wait, not that a code was sent', (tester) async {
+    final auth = FakeSignIn()..verifyError = const AuthApiException('too many', statusCode: '429');
+    await _pump(tester, auth);
+    await _askForCode(tester, 'maria@example.com');
+    await tester.enterText(find.byKey(const ValueKey('code')), '000000');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Too many tries'), findsOneWidget);
+  });
+
+  testWidgets('with sign-ups still off, a new address is told it is not invited', (tester) async {
+    final auth = FakeSignIn()
+      ..sendError = const AuthApiException('Signups not allowed for otp', statusCode: '422', code: 'signup_disabled');
+    await _pump(tester, auth);
+    await _askForCode(tester, 'maria@example.com');
+    expect(find.textContaining('invite-only'), findsOneWidget);
+  });
+
   testWidgets('fits on a phone', (tester) async {
     final auth = FakeSignIn();
     await _pump(tester, auth, size: const Size(360, 740));

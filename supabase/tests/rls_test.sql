@@ -764,8 +764,25 @@ select t.ok((select display_name = 'Zia Maria' from public.profiles where id = '
             'a new member is called by their name on the invite list');
 select t.ok((select display_name = 'nina' from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
             'without a name on the list, the part of the email before the @');
-select t.ok((select display_name = 'Alice' from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
-            'a display name sent with the sign-up still wins');
+insert into private.allowed_emails (email, name) values ('ugo@example.com', 'Zio Ugo');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000f3', 'ugo@example.com', '{"display_name":"Ugo"}');
+select t.ok((select display_name = 'Ugo' from public.profiles where id = '00000000-0000-0000-0000-0000000000f3'),
+            'a display name sent with the sign-up wins over the one on the list');
+
+-- A password set before the owner confirmed with their code is forgotten.
+update auth.users set encrypted_password = '$2a$stranger' where id = '00000000-0000-0000-0000-0000000000f1';
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000f1';
+select t.ok((select encrypted_password = '' from auth.users where id = '00000000-0000-0000-0000-0000000000f1'),
+            'confirming an account forgets a password set before');
+update auth.users set encrypted_password = '$2a$mine' where id = '00000000-0000-0000-0000-0000000000f1';
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000f1';
+select t.ok((select encrypted_password = '$2a$mine' from auth.users where id = '00000000-0000-0000-0000-0000000000f1'),
+            'a confirmed member keeps a password they set later');
+insert into auth.users (id, email, encrypted_password, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000f4', 'made@example.com', '$2a$byhand', now());
+select t.ok((select encrypted_password = '$2a$byhand' from auth.users where id = '00000000-0000-0000-0000-0000000000f4'),
+            'an account made already confirmed keeps its password');
 
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');

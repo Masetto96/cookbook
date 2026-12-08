@@ -62,8 +62,10 @@ public anon key and never filters for permissions itself.
    `supabase/templates/sign_in_code.html` into both.
 5. **Authentication → Hooks → Add hook → Before User Created**: Postgres, function
    `private.before_user_created`. It refuses every address that isn't on the invite list.
-6. **Authentication → Sign In / Providers**: keep Email enabled and turn **on** "Allow new
-   users to sign up". The hook does the gatekeeping. Do this last, after step 5.
+6. **Authentication → Sign In / Providers**: keep Email enabled and **"Confirm email" on**,
+   then turn **on** "Allow new users to sign up". The hook does the gatekeeping. Do this
+   last, after step 5. "Confirm email" matters: it's what stops a stranger from claiming
+   an invited address with a password before its owner joins (see the migration).
 
 **Inviting someone** is one line in the SQL editor (`name` is what the cookbook calls
 them until they change it):

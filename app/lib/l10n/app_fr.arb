@@ -13,6 +13,8 @@
   "loginNotInvited": "Le carnet est sur invitation et cet e-mail n'est pas encore sur la liste. Demande à la personne qui t'a invité de l'ajouter.",
   "loginTooSoon": "On vient de t'envoyer un code. Attends une minute avant d'en demander un autre.",
   "loginWrongCode": "Ce code n'est pas bon ou a expiré. Utilise l'e-mail le plus récent, ou demande un nouveau code.",
+  "loginHaveCode": "J'ai déjà un code",
+  "loginTooManyTries": "Trop d'essais. Attends quelques minutes, puis réessaie.",
   "loginSignIn": "Se connecter",
   "genericError": "Un problème est survenu. Réessaie.",
   "tabFriendsRecipes": "Chez les amis",
