@@ -28,18 +28,18 @@ List<String> splitSteps(String text) => text
     .where((s) => s.isNotEmpty)
     .toList();
 
-/// Create a recipe (recipeId == null) or edit one of mine (including a fresh
-/// fork). Laid out like the recipe page it becomes, and written straight on
-/// the page's lines: drawing, title and ingredients on the left page; the
-/// method, a few words and saving on the right.
+/// Create a recipe (recipeId == null), possibly my version of another one
+/// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
+/// and written straight on the page's lines: drawing, title and ingredients
+/// on the left page; the method, a few words and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.openAfterSave = false});
+  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
 
   final String? recipeId;
 
-  /// After saving, replace this screen with the recipe page instead of popping
-  /// (used right after forking, when there is no recipe page underneath).
-  final bool openAfterSave;
+  /// "Make it my way": the recipe to start from. Its content fills the page;
+  /// nothing is saved until I save, and then as a new recipe linked to it.
+  final String? forkOf;
 
   @override
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
@@ -61,7 +61,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   String? _kind; // nothing preselected for a new recipe
   String? _icon; // null = the kind's default drawing
   int _servings = 4;
-  bool _wasPublished = false;
   bool _isFork = false;
 
   bool _loading = true;
@@ -74,22 +73,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Future<void> _init() async {
-    if (widget.recipeId == null) {
+    final sourceId = widget.recipeId ?? widget.forkOf;
+    if (sourceId == null) {
       setState(() => _loading = false);
       return;
     }
 
     try {
-      final r = await _repo.recipe(widget.recipeId!);
+      final r = await _repo.recipe(sourceId);
       final c = r.card;
       _title.text = c.title;
       _description.text = c.description ?? '';
-      _forkNote.text = c.forkNote ?? '';
+      // My version starts with nothing changed yet.
+      _forkNote.text = widget.recipeId == null ? '' : c.forkNote ?? '';
       _kind = c.kind;
       _icon = c.icon;
       _servings = c.servings;
-      _wasPublished = c.isPublished;
-      _isFork = c.parentRecipeId != null;
+      _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _utensils.addAll(c.utensils);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
@@ -128,7 +128,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorVoiceFilled)));
   }
 
-  Future<void> _save({required bool publish}) async {
+  Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
 
@@ -142,7 +142,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         kind: _kind!,
         servings: _servings,
         icon: _icon,
-        publish: publish,
+        parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
         forkNote: _isFork ? optional(_forkNote) : null,
         ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
         steps: splitSteps(_method.text).map(RecipeStep.new).toList(),
@@ -153,8 +153,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       );
       notifyRecipesChanged();
       if (!mounted) return;
-      // A new recipe (or a fresh fork) opens in place of the editor.
-      if (widget.recipeId == null || widget.openAfterSave || !context.canPop()) {
+      // A new recipe (or my version of one) opens in place of the editor.
+      if (widget.recipeId == null || !context.canPop()) {
         context.pushReplacement('/recipe/$id');
       } else {
         context.pop(id);
@@ -264,25 +264,16 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         RuledField(controller: _forkNote, minLines: 2, maxLines: null, hint: l.whatChangedHint),
       ],
       const Gap(),
-      PencilNote(l.draftHint),
-      const Gap(),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          FilledButton(
-            onPressed: _saving ? null : () => _save(publish: true),
-            child: Text(_wasPublished ? l.save : l.publish),
-          ),
-          OutlinedButton(
-            onPressed: _saving ? null : () => _save(publish: false),
-            child: Text(l.saveDraft),
-          ),
-        ],
+      OnRules(
+        child: FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(l.save),
+        ),
       ),
     ];
 
-    final voice = widget.recipeId == null ? _voiceAction(l) : null;
+    // Only for a blank page: a recording would replace what is already there.
+    final voice = widget.recipeId == null && widget.forkOf == null ? _voiceAction(l) : null;
 
     return Form(
       key: _form,

@@ -69,20 +69,18 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             path: '/me',
             pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId, isTab: true)),
           ),
-          GoRoute(path: '/new', pageBuilder: (_, s) => _page(s, const RecipeEditorScreen())),
+          // ?from=<id>: "Make it my way", starting from that recipe.
+          GoRoute(
+            path: '/new',
+            pageBuilder: (_, s) => _page(s, RecipeEditorScreen(forkOf: s.uri.queryParameters['from'])),
+          ),
           GoRoute(
             path: '/recipe/:id',
             pageBuilder: (_, s) => _page(s, RecipeDetailScreen(recipeId: s.pathParameters['id']!)),
           ),
           GoRoute(
             path: '/recipe/:id/edit',
-            pageBuilder: (_, s) => _page(
-              s,
-              RecipeEditorScreen(
-                recipeId: s.pathParameters['id'],
-                openAfterSave: s.uri.queryParameters['fork'] == '1',
-              ),
-            ),
+            pageBuilder: (_, s) => _page(s, RecipeEditorScreen(recipeId: s.pathParameters['id'])),
           ),
           GoRoute(
             path: '/user/:id',

@@ -53,7 +53,7 @@ class Repository {
 
   // ----------------------------------------------------------------- recipes
 
-  /// Recently published, or a search (title, description, ingredient) when
+  /// Recently added, or a search (title, description, ingredient) when
   /// [query] is given. [kind] ('savoury'/'sweet') filters; null = both.
   Future<List<RecipeCard>> recipes(
       {String? query, String? kind, int page = 0}) async {
@@ -67,7 +67,7 @@ class Repository {
   }
 
   /// People whose display name or username contains [query] (max 10),
-  /// with their number of published recipes.
+  /// with their number of recipes.
   Future<List<PersonResult>> people(String query) async {
     final q = query.trim();
     if (q.isEmpty) return [];
@@ -75,7 +75,7 @@ class Repository {
     return _rows(data).map(PersonResult.fromMap).toList();
   }
 
-  /// The latest published recipes of the people I follow.
+  /// The latest recipes of the people I follow.
   /// [kind] ('savoury'/'sweet') filters; null = both.
   Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async {
     final data = await _db.rpc('following_recipes', params: {
@@ -106,8 +106,7 @@ class Repository {
     }
   }
 
-  /// Recipes by one author. For your own profile this includes drafts
-  /// (RLS only returns other people's published recipes).
+  /// Recipes by one author, last changed first.
   Future<List<RecipeCard>> recipesBy(String authorId) async {
     final data = await _db
         .from('recipe_cards')
@@ -131,8 +130,7 @@ class Repository {
         .from('recipe_cards')
         .select()
         .eq('parent_recipe_id', id)
-        .eq('status', 'published')
-        .order('published_at', ascending: false);
+        .order('created_at', ascending: false);
     final Future<List<Map<String, dynamic>>> favF = _db
         .from('favorites')
         .select('recipe_id')
@@ -164,7 +162,8 @@ class Repository {
   }
 
   /// Creates (id == null) or updates a recipe, then replaces its ingredients
-  /// and steps in one transaction. Returns the recipe id.
+  /// and steps in one transaction. Returns the recipe id. A new recipe made
+  /// with "Make it my way" names its original in [parentRecipeId].
   Future<String> saveRecipe({
     String? id,
     required String title,
@@ -172,7 +171,7 @@ class Repository {
     required String kind,
     required int servings,
     String? icon,
-    required bool publish,
+    String? parentRecipeId,
     String? forkNote,
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
@@ -185,14 +184,16 @@ class Repository {
       'servings': servings,
       'utensils': utensils,
       'icon': icon,
-      'status': publish ? 'published' : 'draft',
       'fork_note': forkNote,
     };
 
     final String recipeId;
     if (id == null) {
-      final row =
-          await _db.from('recipes').insert(fields).select('id').single();
+      final row = await _db
+          .from('recipes')
+          .insert({...fields, 'parent_recipe_id': parentRecipeId})
+          .select('id')
+          .single();
       recipeId = row['id'] as String;
     } else {
       await _db.from('recipes').update(fields).eq('id', id);
@@ -209,12 +210,6 @@ class Repository {
 
   Future<void> deleteRecipe(String id) =>
       _db.from('recipes').delete().eq('id', id);
-
-  /// Copies a visible recipe into a new draft of mine; returns the new id.
-  Future<String> forkRecipe(String sourceId) async {
-    final id = await _db.rpc('fork_recipe', params: {'source_id': sourceId});
-    return id as String;
-  }
 
   // --------------------------------------------------------------- community
 
@@ -270,7 +265,7 @@ class Repository {
     final byId = {
       for (final c in _rows(data).map(RecipeCard.fromMap)) c.id: c,
     };
-    // A recipe can disappear (author unpublished it); skip those.
+    // A recipe can disappear (its author deleted it); skip those.
     return [
       for (final id in ids)
         if (byId[id] != null) byId[id]!

@@ -2,6 +2,8 @@ import 'package:cookbook/ui/about_screen.dart';
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
+import 'package:cookbook/ui/recipe_detail_screen.dart';
+import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
@@ -38,8 +40,9 @@ void main() {
   });
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-    testWidgets('$name: "Make it my way" is a labelled button and opens my own copy in the editor', (tester) async {
-      final router = await pumpNotebook(tester, size: size, location: '/recipe/r2');
+    testWidgets('$name: "Make it my way" is a labelled button; my version is saved only when I save it',
+        (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipe/r2');
       expect(tester.takeException(), isNull);
 
       // Written out on the page, not hidden in a tooltip.
@@ -55,12 +58,44 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
 
+      // A new recipe, filled with the original; nothing saved yet.
       expect(find.byType(SnackBar), findsNothing, reason: 'no error');
-      expect(router.routerDelegate.currentConfiguration.uri.path, matches(RegExp(r'^/recipe/[^/]+/edit$')));
-      expect(router.routerDelegate.currentConfiguration.uri.path, isNot('/recipe/r2/edit'));
+      expect(tester.widget<RecipeEditorScreen>(find.byType(RecipeEditorScreen)).forkOf, 'r2');
+      expect(repo.saved, isEmpty);
       final fields = [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
       expect(fields, contains('Pasta e ceci della nonna'));
       expect(fields.any((t) => t.contains('ceci')), isTrue);
+      expect(find.text('What I changed'), findsOneWidget);
+      expect(find.text('Record by voice'), findsNothing, reason: 'would replace the copied recipe');
+
+      // One way to save: no drafts.
+      expect(find.text('Save draft'), findsNothing);
+      expect(find.text('Publish'), findsNothing);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(repo.saved, hasLength(1));
+      final mine = repo.saved.single;
+      expect((mine.title, mine.authorId, mine.parentRecipeId), ('Pasta e ceci della nonna', 'u1', 'r2'));
+      expect(find.byType(RecipeEditorScreen), findsNothing);
+      expect(tester.widget<RecipeDetailScreen>(find.byType(RecipeDetailScreen)).recipeId, mine.id);
+    });
+
+    testWidgets('$name: going back from "Make it my way" leaves nothing behind', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/recipe/r2');
+      final button = find.widgetWithText(TextButton, 'Make it my way');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(RecipeEditorScreen), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecipeEditorScreen), findsNothing);
+      expect(tester.widget<RecipeDetailScreen>(find.byType(RecipeDetailScreen)).recipeId, 'r2');
+      expect(repo.saved, isEmpty);
     });
   }
 

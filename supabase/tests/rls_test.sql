@@ -68,14 +68,14 @@ select t.ok((select username = 'alice' and display_name = 'Alice' from public.pr
 select t.ok((select username like 'alice\_%' from public.profiles
               where id = '00000000-0000-0000-0000-00000000000c'), 'duplicate username gets suffix');
 
--- Alice creates a published recipe and a draft ----------------------------------
+-- Alice creates two recipes ------------------------------------------------------
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
 
-insert into public.recipes (id, title, status)
-values ('10000000-0000-0000-0000-000000000001', 'Carbonara', 'published');
 insert into public.recipes (id, title)
-values ('10000000-0000-0000-0000-000000000002', 'Secret ragù');
+values ('10000000-0000-0000-0000-000000000001', 'Carbonara');
+insert into public.recipes (id, title)
+values ('10000000-0000-0000-0000-000000000002', 'Ragù');
 
 select public.save_recipe_content(
   '10000000-0000-0000-0000-000000000001',
@@ -104,8 +104,6 @@ select t.ok((select count(*) = 3 from public.recipe_ingredients
             'failed save leaves previous content intact');
 select public.save_recipe_content('10000000-0000-0000-0000-000000000002',
   '[{"line":"500 g macinato"}]'::jsonb, '[{"body":"Cook slowly"}]'::jsonb);
-select t.ok((select published_at is not null from public.recipes
-              where id = '10000000-0000-0000-0000-000000000001'), 'published_at set');
 select t.ok((select count(*) = 3 from public.recipe_ingredients
               where recipe_id = '10000000-0000-0000-0000-000000000001'), 'ingredients saved');
 
@@ -116,10 +114,8 @@ select t.fails($$insert into public.recipes (title, author_id)
 -- Bob ---------------------------------------------------------------------------
 select t.login('00000000-0000-0000-0000-00000000000b');
 
-select t.ok((select count(*) = 1 from public.recipes), 'bob sees only published recipe');
-select t.ok((select count(*) = 0 from public.recipe_ingredients
-              where recipe_id = '10000000-0000-0000-0000-000000000002'), 'draft ingredients hidden');
-select t.ok((select count(*) = 3 from public.recipe_ingredients), 'published ingredients visible');
+select t.ok((select count(*) = 2 from public.recipes), 'bob sees every recipe as soon as it is saved');
+select t.ok((select count(*) = 4 from public.recipe_ingredients), 'bob sees every recipe ingredients');
 
 select t.affects_none($$update public.recipes set title = 'hacked'$$, 'bob cannot edit alice recipe');
 select t.affects_none($$delete from public.recipes$$, 'bob cannot delete alice recipe');
@@ -132,9 +128,6 @@ select t.fails($$select public.save_recipe_content('10000000-0000-0000-0000-0000
 select t.fails($$select public.save_recipe_content('10000000-0000-0000-0000-000000000001',
                    '[{"line":"1 kg panna"}]', '[{"body":"Add cream"}]')$$,
                'bob cannot overwrite alice recipe content with new shapes');
-select t.fails($$select public.save_recipe_content('10000000-0000-0000-0000-000000000002',
-                   '[{"line":"x"}]', '[]')$$,
-               'bob cannot use save_recipe_content on alice draft');
 select t.ok((select count(*) = 3 from public.recipe_ingredients
               where recipe_id = '10000000-0000-0000-0000-000000000001'), 'alice ingredients untouched');
 select t.affects_none($$update public.profiles set display_name = 'x'
@@ -144,17 +137,18 @@ select t.affects_none($$update public.profiles set display_name = 'x'
 -- Search
 select t.ok((select count(*) = 1 from public.search_recipes('guanc')), 'search by ingredient');
 select t.ok((select count(*) = 1 from public.search_recipes('carbo')), 'search by title prefix');
-select t.ok((select count(*) = 0 from public.search_recipes('ragù')), 'search ignores others drafts');
+select t.ok((select count(*) = 1 from public.search_recipes('ragù')), 'search finds others recipes');
 select t.ok((select count(*) = 1 from public.search_recipes('PEPE NERO')), 'search by ingredient line, case-insensitive');
-select t.ok((select count(*) = 0 from public.search_recipes('macinato')), 'search ignores draft ingredients');
-select t.ok((select count(*) = 1 from public.search_recipes(null)), 'empty search = latest published');
-select t.ok((select count(*) = 1 from public.search_recipes('  ', null, 20, 0)), 'blank search = latest published');
+select t.ok((select count(*) = 1 from public.search_recipes('macinato')), 'search by ingredient of any recipe');
+select t.ok((select count(*) = 2 from public.search_recipes(null)), 'empty search = all recipes');
+select t.ok((select title = 'Ragù' from public.search_recipes(null) limit 1), 'empty search: newest first');
+select t.ok((select count(*) = 2 from public.search_recipes('  ', null, 20, 0)), 'blank search = all recipes');
 
 -- People search
 select t.ok((select count(*) = 2 from public.search_people('ALI')), 'search_people by username (case-insensitive)');
-select t.ok((select username = 'alice' and display_name = 'Alice' and recipe_count = 1
+select t.ok((select username = 'alice' and display_name = 'Alice' and recipe_count = 2
                from public.search_people('ali') limit 1),
-            'search_people: most recipes first, counts only published (draft not counted)');
+            'search_people: most recipes first, counts every recipe');
 select t.ok((select recipe_count = 0 from public.search_people('ali')
               where id = '00000000-0000-0000-0000-00000000000c'), 'search_people: zero recipes counted as 0');
 select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000b')
@@ -173,41 +167,33 @@ select t.ok((select count(*) = 0 from public.search_people(null)), 'search_peopl
 -- Comments / cooked it
 insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000001', 'Buonissima!');
 insert into public.cooked_it (recipe_id) values ('10000000-0000-0000-0000-000000000001');
-select t.fails($$insert into public.comments (recipe_id, body)
-                 values ('10000000-0000-0000-0000-000000000002', 'peek')$$,
-               'cannot comment on a draft');
+select t.fails($$insert into public.comments (recipe_id, body, author_id)
+                 values ('10000000-0000-0000-0000-000000000002', 'hi', '00000000-0000-0000-0000-00000000000c')$$,
+               'cannot comment as someone else');
 select t.fails($$insert into public.cooked_it (recipe_id, user_id)
                  values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c')$$,
                'cannot mark cooked for someone else');
 
--- Forks
-select t.fails($$select public.fork_recipe('10000000-0000-0000-0000-000000000002')$$,
-               'cannot fork a draft you cannot see');
+-- Forks: the app saves a new recipe that names its original
+select t.ok((select count(*) = 0 from pg_proc where proname = 'fork_recipe'), 'fork_recipe dropped');
 select t.fails($$insert into public.recipes (title, parent_recipe_id)
-                 values ('sneaky', '10000000-0000-0000-0000-000000000002')$$,
-               'cannot set invisible draft as parent directly');
-
-create temp table fork_id as select public.fork_recipe('10000000-0000-0000-0000-000000000001') as id;
-select t.ok((select r.status = 'draft' and r.author_id = '00000000-0000-0000-0000-00000000000b'
-                    and r.parent_recipe_id = '10000000-0000-0000-0000-000000000001'
-               from public.recipes r join fork_id f on f.id = r.id), 'fork is bob draft linked to original');
-select t.ok((select count(*) = 3 from public.recipe_ingredients i join fork_id f on f.id = i.recipe_id),
-            'fork copied ingredients');
-select t.ok((select count(*) = 2 from public.recipe_steps s join fork_id f on f.id = s.recipe_id),
-            'fork copied steps');
-
-select t.ok((select array_agg(line order by position) = array['320 g spaghetti','150 g guanciale','pepe nero q.b.']
-               from public.recipe_ingredients i join fork_id f on f.id = i.recipe_id),
-            'fork copied ingredient lines in order');
-select t.ok((select r.title = 'Carbonara' and r.servings = 4 and r.icon is null and r.published_at is null
-               from public.recipes r join fork_id f on f.id = r.id), 'fork copied recipe fields (null icon stays null)');
-select t.ok((select count(*) = 1 from public.search_people('bob') where recipe_count = 0),
-            'search_people: bob draft fork not counted');
+                 values ('orphan', '10000000-0000-0000-0000-0000000000ff')$$,
+               'cannot fork a recipe that does not exist');
+insert into public.recipes (id, title, parent_recipe_id, fork_note)
+values ('10000000-0000-0000-0000-00000000000b', 'Spaghetti di Bob',
+        '10000000-0000-0000-0000-000000000001', 'with cream');
+select t.ok((select author_id = '00000000-0000-0000-0000-00000000000b'
+                    and parent_recipe_id = '10000000-0000-0000-0000-000000000001'
+               from public.recipes where id = '10000000-0000-0000-0000-00000000000b'),
+            'fork is bob recipe linked to the original');
+select t.ok((select count(*) = 1 from public.search_people('bob') where recipe_count = 1),
+            'search_people: bob fork counted');
 
 -- Favorites
 insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-000000000001');
-select t.fails($$insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
-               'cannot favorite a hidden draft');
+insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-000000000002');
+select t.fails($$insert into public.favorites (recipe_id) values ('10000000-0000-0000-0000-0000000000ff')$$,
+               'cannot favorite a recipe that does not exist');
 
 -- Storage: photos are gone (migration 004 drops the bucket's policies)
 reset role;
@@ -226,13 +212,13 @@ select t.affects_none($$delete from storage.objects$$, 'cannot delete own old ph
 -- Alice again: sees counts, moderates comment, private data of bob hidden ------
 select t.login('00000000-0000-0000-0000-00000000000a');
 
-select t.ok((select comment_count = 1 and cooked_count = 1 and fork_count = 0
+select t.ok((select comment_count = 1 and cooked_count = 1 and fork_count = 1
                from public.recipe_cards where id = '10000000-0000-0000-0000-000000000001'),
-            'counts: bob fork is a draft so not counted for alice');
+            'counts: comments, cooked, forks');
 select t.ok((select count(*) = 0 from public.favorites), 'favorites are private');
-select t.ok((select count(*) = 1 and bool_and(recipe_count = 1) from public.search_people('alice')
-              where id = '00000000-0000-0000-0000-00000000000a'),
-            'search_people: own draft not counted even for the author');
+select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
+              and table_name in ('recipes', 'recipe_cards') and column_name in ('status', 'published_at')),
+            'no drafts: status and published_at dropped from recipes and recipe_cards');
 select t.ok((select count(*) = 0 from pg_tables where schemaname = 'public'
               and tablename in ('collections', 'collection_items')), 'collections dropped');
 select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
@@ -247,18 +233,18 @@ select t.ok((select count(*) = 0 from pg_policies where schemaname = 'storage' a
 -- Categories (kind)
 select t.ok((select kind = 'savoury' from public.recipes
               where id = '10000000-0000-0000-0000-000000000001'), 'kind defaults to savoury');
-insert into public.recipes (id, title, status, kind)
-values ('10000000-0000-0000-0000-000000000003', 'Tiramisù', 'published', 'sweet');
+insert into public.recipes (id, title, kind)
+values ('10000000-0000-0000-0000-000000000003', 'Tiramisù', 'sweet');
 select t.fails($$insert into public.recipes (title, kind) values ('odd', 'spicy')$$,
                'invalid kind rejected by check constraint');
 select t.fails($$update public.recipes set kind = 'Sweet'
                   where id = '10000000-0000-0000-0000-000000000001'$$,
                'kind is case-sensitive: Sweet rejected');
-select t.ok((select count(*) = 2 from public.search_recipes(null)), 'search without kind returns both');
-select t.ok((select count(*) = 2 from public.search_recipes(null, null)), 'kind null = both');
+select t.ok((select count(*) = 4 from public.search_recipes(null)), 'search without kind returns both');
+select t.ok((select count(*) = 4 from public.search_recipes(null, null)), 'kind null = both');
 select t.ok((select count(*) = 1 and bool_and(title = 'Tiramisù')
                from public.search_recipes(null, 'sweet')), 'search filters by kind sweet');
-select t.ok((select count(*) = 1 and bool_and(title = 'Carbonara')
+select t.ok((select count(*) = 3 and bool_and(kind = 'savoury')
                from public.search_recipes(null, 'savoury')), 'search filters by kind savoury');
 select t.ok((select count(*) = 0 from public.search_recipes('carbo', 'sweet')), 'kind filter combines with q');
 select t.ok((select count(*) = 1 from public.search_recipes(q => 'tira', kind => 'sweet', page_size => 5, page => 0)),
@@ -268,12 +254,6 @@ select t.ok((select kind = 'sweet' from public.recipe_cards
 
 delete from public.comments where recipe_id = '10000000-0000-0000-0000-000000000001';
 select t.ok((select count(*) = 0 from public.comments), 'author can remove comments on own recipe');
-
--- Bob forks the sweet recipe: kind is copied ---------------------------------------
-select t.login('00000000-0000-0000-0000-00000000000b');
-create temp table fork2_id as select public.fork_recipe('10000000-0000-0000-0000-000000000003') as id;
-select t.ok((select r.kind = 'sweet' from public.recipes r join fork2_id f on f.id = r.id),
-            'fork copies kind');
 
 -- =================================================================================
 -- Notebook batch (migration 004): avatars, utensils, word filter
@@ -338,8 +318,8 @@ select t.ok((select count(*) = 1 from public.search_recipes('carbo')), 'search_r
 -- Utensils ----------------------------------------------------------------------------
 select t.ok((select utensils = '{}' from public.recipes
               where id = '10000000-0000-0000-0000-000000000001'), 'utensils default to empty');
-insert into public.recipes (id, title, status, utensils)
-values ('10000000-0000-0000-0000-000000000004', 'Pizza', 'published',
+insert into public.recipes (id, title, utensils)
+values ('10000000-0000-0000-0000-000000000004', 'Pizza',
         array['whisk','oven','whisk','scale','rolling_pin','oven']);
 select t.ok((select utensils = array['oven','whisk','rolling_pin','scale'] from public.recipes
               where id = '10000000-0000-0000-0000-000000000004'),
@@ -356,8 +336,6 @@ update public.recipes set utensils = array['pan','stove','pan','pot','mixer','bl
  where id = '10000000-0000-0000-0000-000000000004';
 select t.ok((select utensils = array['stove','pot','pan','baking_tin','mixer','blender'] from public.recipes
               where id = '10000000-0000-0000-0000-000000000004'), 'utensils normalised on update, all keys valid');
-select t.ok((select published_at is not null from public.recipes
-              where id = '10000000-0000-0000-0000-000000000004'), 'before-write trigger still sets published_at');
 select t.ok((select utensils = array['stove','pot','pan','baking_tin','mixer','blender'] from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes utensils');
 
@@ -437,11 +415,11 @@ select t.banned($$update public.recipes set description = 'Fucking good'
                 'banned word blocks description');
 select t.banned($$insert into public.recipes (title, fork_note) values ('Pasta', 'less shit salt')$$, 'shit',
                 'banned word blocks fork note');
-insert into public.recipes (id, title, status) values
-  ('10000000-0000-0000-0000-000000000005', 'Finocchio gratinato', 'published'),
-  ('10000000-0000-0000-0000-000000000006', 'Fave e pecorino', 'draft'),
-  ('10000000-0000-0000-0000-000000000007', 'Fichi secchi', 'draft'),
-  ('10000000-0000-0000-0000-000000000008', 'Spaghetti alla puttanesca', 'draft');
+insert into public.recipes (id, title) values
+  ('10000000-0000-0000-0000-000000000005', 'Finocchio gratinato'),
+  ('10000000-0000-0000-0000-000000000006', 'Fave e pecorino'),
+  ('10000000-0000-0000-0000-000000000007', 'Fichi secchi'),
+  ('10000000-0000-0000-0000-000000000008', 'Spaghetti alla puttanesca');
 select t.ok((select count(*) = 4 from public.recipes where id in (
                '10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000006',
                '10000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000008')),
@@ -535,12 +513,8 @@ select t.ok((select relrowsecurity from pg_class where oid = (select oid from wo
 select t.ok((select count(*) = 0 from pg_policies where schemaname = 'private'), 'word list has no policies');
 select t.fails($$select public.reject_banned_words()$$, 'trigger function not callable');
 
--- Bob forks the recipe with utensils: utensils copied --------------------------------
+-- Bob ---------------------------------------------------------------------------------
 select t.login('00000000-0000-0000-0000-00000000000b');
-create temp table fork3_id as select public.fork_recipe('10000000-0000-0000-0000-000000000004') as id;
-select t.ok((select r.utensils = array['stove','pot','pan','baking_tin','mixer','blender']
-               from public.recipes r join fork3_id f on f.id = r.id), 'fork copies utensils');
-select t.ok((select r.icon = 'pizza' from public.recipes r join fork3_id f on f.id = r.id), 'fork copies icon');
 select t.ok((select author_avatar_key = 'whisk' from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'other members see the author avatar');
 
@@ -583,19 +557,19 @@ select t.fails($$insert into public.follows (follower_id, followee_id)
                'cannot follow on behalf of someone else');
 select t.ok((select count(*) > 0
                and count(*) = (select count(*) from public.recipes
-                                where author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
-               and bool_and(author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
+                                where author_id = '00000000-0000-0000-0000-00000000000a')
+               and bool_and(author_id = '00000000-0000-0000-0000-00000000000a')
                from public.following_recipes()),
-            'following_recipes: all published recipes of the people I follow, nothing else');
+            'following_recipes: all recipes of the people I follow, nothing else');
 select t.ok((select bool_and(kind = 'sweet') from public.following_recipes('sweet')),
             'following_recipes: kind filter');
 select t.ok((select following from public.list_people() where id = '00000000-0000-0000-0000-00000000000a')
              and (select not following from public.list_people() where id = '00000000-0000-0000-0000-00000000000c'),
             'list_people: shows whom I follow');
 select t.ok((select recipe_count = (select count(*) from public.recipes
-                                     where author_id = '00000000-0000-0000-0000-00000000000a' and status = 'published')
+                                     where author_id = '00000000-0000-0000-0000-00000000000a')
                from public.list_people() where id = '00000000-0000-0000-0000-00000000000a'),
-            'list_people: counts published recipes only');
+            'list_people: counts the person recipes');
 
 select t.login('00000000-0000-0000-0000-00000000000c');
 select t.ok((select count(*) = 0 from public.follows), 'cannot see who others follow');

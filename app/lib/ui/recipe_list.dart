@@ -24,10 +24,7 @@ class RecipeRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
-    final meta = [
-      showAuthor ? recipe.authorDisplayName : kind,
-      if (!recipe.isPublished) l.draft,
-    ].join(', ');
+    final meta = showAuthor ? recipe.authorDisplayName : kind;
 
     Widget line(Widget child) => SizedBox(
           height: Rules.pitch,
@@ -59,7 +56,7 @@ class RecipeRow extends StatelessWidget {
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: n.small.copyWith(fontStyle: recipe.isPublished ? null : FontStyle.italic),
+                    style: n.small,
                   )),
                 ],
               ),
