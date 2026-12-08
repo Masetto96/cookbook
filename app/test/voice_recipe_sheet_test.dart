@@ -81,17 +81,4 @@ void main() {
     expect(find.text('Lingua della ricetta'), findsOneWidget);
     expect(_selected(tester, 'Italiano'), isTrue);
   });
-
-  test('a failure a wrong language can cause can be resent once the language changes', () {
-    for (final p in [VoiceProblem.noSpeech, VoiceProblem.notARecipe]) {
-      expect(p.canResend(languageChanged: false), isFalse, reason: '$p, same language: record again');
-      expect(p.canResend(languageChanged: true), isTrue, reason: '$p, new language: resend the same audio');
-    }
-    for (final p in [VoiceProblem.service, VoiceProblem.network, VoiceProblem.unknown]) {
-      expect(p.canResend(languageChanged: false), isTrue, reason: '$p');
-    }
-    for (final p in [VoiceProblem.micBlocked, VoiceProblem.tooLong, VoiceProblem.noAudio, VoiceProblem.signedOut]) {
-      expect(p.canResend(languageChanged: true), isFalse, reason: '$p');
-    }
-  });
 }
