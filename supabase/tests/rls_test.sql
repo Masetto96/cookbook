@@ -120,6 +120,12 @@ select t.ok((select count(*) = 4 from public.recipe_ingredients), 'bob sees ever
 select t.affects_none($$update public.recipes set title = 'hacked'$$, 'bob cannot edit alice recipe');
 select t.affects_none($$delete from public.recipes$$, 'bob cannot delete alice recipe');
 select t.affects_none($$delete from public.recipe_ingredients$$, 'bob cannot delete alice ingredients');
+select t.affects_none($$update public.recipe_ingredients set line = 'cream'$$, 'bob cannot edit alice ingredients');
+select t.affects_none($$delete from public.recipe_steps$$, 'bob cannot delete alice steps');
+select t.affects_none($$update public.recipe_steps set body = 'hacked'$$, 'bob cannot edit alice steps');
+select t.fails($$insert into public.recipe_steps (recipe_id, position, body)
+                 values ('10000000-0000-0000-0000-000000000001', 9, 'Add cream')$$,
+               'bob cannot add steps to alice recipe');
 select t.fails($$insert into public.recipe_ingredients (recipe_id, position, line)
                  values ('10000000-0000-0000-0000-000000000001', 9, 'cream')$$,
                'bob cannot add ingredients to alice recipe');
@@ -373,7 +379,10 @@ select t.ok((select count(*) = 0 from information_schema.columns where table_sch
             'cover_photo_path dropped from recipes and recipe_cards');
 
 -- Word filter (as alice, an ordinary member) -------------------------------------------
-select t.ok(public.find_banned_word('che cazzo dici') = 'cazzo', 'authenticated can call find_banned_word');
+select t.fails($$select public.find_banned_word('cazzo')$$, 'members cannot call find_banned_word');
+-- Its matching rules, checked directly as admin (members only meet it through the triggers).
+reset role;
+select t.ok(public.find_banned_word('che cazzo dici') = 'cazzo', 'find_banned_word finds a word');
 select t.ok(public.find_banned_word('C4ZZO') = 'cazzo', 'leetspeak + upper case: C4ZZO');
 select t.ok(public.find_banned_word('Cazzò!') = 'cazzo', 'accents removed: Cazzò');
 select t.ok(public.find_banned_word('MERDÀ') = 'merda', 'upper-case accented letter: MERDÀ');
@@ -399,6 +408,7 @@ select t.ok(public.find_banned_word('Scunthorpe sausage roll') is null,
             'substring not blocked (EN): Scunthorpe contains "cunt"');
 select t.ok(public.find_banned_word('Shiitake and pissaladière') is null,
             'substring not blocked (EN/FR): pissaladière contains "piss"');
+set role authenticated;
 
 -- Recipes
 select t.banned($$insert into public.recipes (title) values ('Torta di merda')$$, 'merda',
@@ -512,6 +522,18 @@ select t.ok((select relrowsecurity from pg_class where oid = (select oid from wo
             'word list has RLS enabled');
 select t.ok((select count(*) = 0 from pg_policies where schemaname = 'private'), 'word list has no policies');
 select t.fails($$select public.reject_banned_words()$$, 'trigger function not callable');
+select t.ok((select count(*) = 1 from pg_policies
+              where schemaname = 'public' and tablename = 'recipe_ingredients'
+                and cmd in ('SELECT', 'ALL') and 'authenticated' = any(roles)),
+            'ingredients: one read policy for members');
+select t.ok((select count(*) = 1 from pg_policies
+              where schemaname = 'public' and tablename = 'recipe_steps'
+                and cmd in ('SELECT', 'ALL') and 'authenticated' = any(roles)),
+            'steps: one read policy for members');
+select t.ok((select count(*) = 0 from pg_proc p
+              where p.pronamespace = 'public'::regnamespace and p.prosecdef
+                and has_function_privilege('anon', p.oid, 'execute')),
+            'anon cannot execute any security definer function in public');
 
 -- Bob ---------------------------------------------------------------------------------
 select t.login('00000000-0000-0000-0000-00000000000b');
