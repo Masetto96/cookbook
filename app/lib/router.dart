@@ -64,7 +64,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsRecipesScreen())),
           // Where the friends' recipes used to be: old links still find them.
           GoRoute(path: '/recipes', redirect: (_, __) => '/friends'),
-          // Whom I follow and everyone else, opened from Friends' recipes.
+          // Whom I follow and everyone else, opened from Friends.
           GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),

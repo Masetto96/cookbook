@@ -26,7 +26,7 @@ final recipesChanged = ValueNotifier<int>(0);
 
 void notifyRecipesChanged() => recipesChanged.value++;
 
-/// Bumped whenever I follow or stop following someone, so Friends' recipes
+/// Bumped whenever I follow or stop following someone, so Friends
 /// and the list of people can reload.
 final followsChanged = ValueNotifier<int>(0);
 

@@ -59,7 +59,7 @@ void main() {
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
       // My recipes goes by my name once my profile loads.
-      const labels = ['Search', 'Stefano', "Friends' recipes", 'Favorites', '+ New recipe', 'What is this?'];
+      const labels = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -68,17 +68,17 @@ void main() {
       final ys = [for (final label in labels) tester.getCenter(tab(label)).dy];
       expect(ys, orderedEquals([...ys]..sort()));
 
-      await tester.tap(tab("Friends' recipes"));
+      await tester.tap(tab('Friends'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
-      expect(isSelected(tester, tab("Friends' recipes")), isTrue);
+      expect(isSelected(tester, tab('Friends')), isTrue);
       expect(cover, findsNothing);
 
       await tester.tap(tab('Search'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/search');
       expect(isSelected(tester, tab('Search')), isTrue);
-      expect(isSelected(tester, tab("Friends' recipes")), isFalse);
+      expect(isSelected(tester, tab('Friends')), isFalse);
 
       // The back cover: the note and the feedback, on a sheet pasted on it.
       await tester.tap(tab('What is this?'));

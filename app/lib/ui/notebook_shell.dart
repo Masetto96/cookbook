@@ -36,7 +36,7 @@ class NotebookShell extends StatefulWidget {
 
   /// The tab a location belongs to; null for pages inside the notebook
   /// (a recipe, someone else's profile). My own page belongs to My recipes,
-  /// the list of people to follow to Friends' recipes.
+  /// the list of people to follow to Friends.
   static NotebookTab? tabFor(String path, String? myId) {
     if (path == '/mine' || path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.mine;
     if (path == '/friends' || path == '/people') return NotebookTab.friends;
@@ -473,7 +473,7 @@ class _Tabs extends StatelessWidget {
     final tabs = [
       tab(NotebookTab.search, l.tabSearch),
       mine,
-      tab(NotebookTab.friends, l.tabFriendsRecipes),
+      tab(NotebookTab.friends, l.tabFriends),
       tab(NotebookTab.favorites, l.tabSaved),
       tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
       tab(NotebookTab.about, l.tabAbout),

@@ -25,7 +25,7 @@ void main() {
   test('each location opens its bookmark tab', () {
     expect(NotebookShell.tabFor('/mine', 'me'), NotebookTab.mine);
     expect(NotebookShell.tabFor('/friends', 'me'), NotebookTab.friends);
-    // The list of people to follow is opened from Friends' recipes.
+    // The list of people to follow is opened from Friends.
     expect(NotebookShell.tabFor('/people', 'me'), NotebookTab.friends);
     expect(NotebookShell.tabFor('/search', 'me'), NotebookTab.search);
     expect(NotebookShell.tabFor('/favorites', 'me'), NotebookTab.favorites);
