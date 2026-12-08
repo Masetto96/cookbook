@@ -41,6 +41,7 @@ class FakeRepository extends Repository {
     String? parent,
     String? forkNote,
     int cookedCount = 0,
+    String? sourceUrl,
   }) {
     final a = cooks.firstWhere((p) => p.id == authorId);
     return RecipeCard(
@@ -58,6 +59,7 @@ class FakeRepository extends Repository {
       description: description,
       parentRecipeId: parent,
       forkNote: forkNote,
+      sourceUrl: sourceUrl,
       cookedCount: cookedCount,
       commentCount: 0,
       forkCount: 0,
@@ -79,13 +81,17 @@ class FakeRepository extends Repository {
     _card('r3', 'Pizza del venerdì', 'u4', _s, icon: 'pizza', utensils: ['oven', 'scale']),
     _card('r4', 'Biscotti al limone', 'u5', _d, icon: 'biscuits', servings: 20, utensils: ['oven', 'whisk']),
     _card('r5', 'Ragù del giovedì', 'u1', _s, servings: 6, utensils: ['pot', 'stove']),
-    _card('r6', 'Crostata di albicocche', 'u3', _d, icon: 'tart', utensils: ['oven', 'rolling_pin']),
+    _card('r6', 'Crostata di albicocche', 'u3', _d,
+        icon: 'tart',
+        utensils: ['oven', 'rolling_pin'],
+        sourceUrl: 'https://www.giallozafferano.it/ricetta/crostata'),
     _card('r7', 'Branzino al forno', 'u2', _s, icon: 'fish', servings: 2, utensils: ['oven', 'baking_tin']),
     _card('r8', 'Insalata di farro e pomodorini', 'u5', _s, icon: 'salad'),
     _card('r9', 'Pane di casa', 'u4', _s, icon: 'bread', servings: 8, utensils: ['oven', 'scale', 'mixer']),
     _card('r10', 'Polpette al sugo', 'u3', _s, icon: 'meat', utensils: ['pan']),
     _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
-    _card('r12', 'Torta di mele', 'u1', _d, servings: 8, utensils: ['oven', 'baking_tin', 'whisk']),
+    _card('r12', 'Torta di mele', 'u1', _d,
+        servings: 8, utensils: ['oven', 'baking_tin', 'whisk'], sourceUrl: 'https://blog.example.com/torta'),
     _card('r13', 'Tiramisù classico', 'u4', _d, icon: 'cake', servings: 6),
     _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', servings: 2),
   ];
@@ -217,6 +223,7 @@ class FakeRepository extends Repository {
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
+    String? sourceUrl,
   }) async {
     final savedId = id ?? 'new${saved.length + 1}';
     saved.add(_card(savedId, title, me.id, kind,
@@ -225,7 +232,8 @@ class FakeRepository extends Repository {
         utensils: utensils,
         description: description,
         parent: id == null ? parentRecipeId : _find(id).parentRecipeId,
-        forkNote: forkNote));
+        forkNote: forkNote,
+        sourceUrl: sourceUrl));
     _savedContent[savedId] = (ingredients: ingredients, steps: steps);
     return savedId;
   }
@@ -235,6 +243,13 @@ class FakeRepository extends Repository {
   final _savedContent = <String, ({List<Ingredient> ingredients, List<RecipeStep> steps})>{};
 
   RecipeCard _find(String id) => [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
+
+  @override
+  Future<void> reportRecipe(String recipeId, {String? reason}) async =>
+      reports.add((recipeId: recipeId, reason: reason));
+
+  /// What [reportRecipe] was given, in order.
+  final reports = <({String recipeId, String? reason})>[];
 
   @override
   Future<void> deleteRecipe(String id) async {}

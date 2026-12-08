@@ -611,6 +611,72 @@ reset role;
 select t.ok((select count(*) = 1 from public.follows), 'follow stored once');
 set role authenticated;
 
+-- Source links: credited, and locked on variations -------------------------------
+select t.login('00000000-0000-0000-0000-00000000000a');
+insert into public.recipes (id, title, source_url) values ('10000000-0000-0000-0000-0000000000a1', 'Pasta e ceci', 'https://www.giallozafferano.it/ricetta/pasta-e-ceci');
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipe_cards where id = '10000000-0000-0000-0000-0000000000a1'),
+            'a recipe keeps its source link, shown on cards');
+select t.fails($$update public.recipes set source_url = 'ftp://x.it/' where id = '10000000-0000-0000-0000-0000000000a1'$$,
+               'source link must be http or https');
+select t.fails($$update public.recipes set source_url = 'https://' || repeat('a', 2000) where id = '10000000-0000-0000-0000-0000000000a1'$$,
+               'over-long source link refused');
+
+select t.login('00000000-0000-0000-0000-00000000000b');
+insert into public.recipes (id, title, parent_recipe_id, source_url) values ('10000000-0000-0000-0000-0000000000b1', 'Pasta e ceci di Bob', '10000000-0000-0000-0000-0000000000a1', null);
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation inherits the source even when the app sends none');
+insert into public.recipes (id, title, parent_recipe_id, source_url)
+values ('10000000-0000-0000-0000-0000000000b2', 'Pasta e ceci bis', '10000000-0000-0000-0000-0000000000a1', 'https://evil.example/');
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b2'),
+            'a variation cannot credit another source');
+update public.recipes set source_url = null where id = '10000000-0000-0000-0000-0000000000b1';
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation cannot drop the credit');
+update public.recipes set source_url = 'https://evil.example/' where id = '10000000-0000-0000-0000-0000000000b1';
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation cannot change the credit');
+update public.recipes set parent_recipe_id = null where id = '10000000-0000-0000-0000-0000000000b1';
+update public.recipes set source_url = null where id = '10000000-0000-0000-0000-0000000000b1';
+select t.ok((select parent_recipe_id = '10000000-0000-0000-0000-0000000000a1' and source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation cannot be unlinked from its original to drop the credit');
+insert into public.recipes (id, title, parent_recipe_id, source_url)
+values ('10000000-0000-0000-0000-0000000000b3', 'Ragù di Bob', '10000000-0000-0000-0000-000000000002', 'https://x.it/');
+select t.ok((select source_url is null from public.recipes where id = '10000000-0000-0000-0000-0000000000b3'),
+            'a variation of an uncredited recipe gets no source');
+
+-- Reports: members report others' recipes; nobody reads them through the API
+insert into public.recipe_reports (recipe_id, reason) values ('10000000-0000-0000-0000-0000000000a1', 'Copiata parola per parola da un blog');
+select t.ok(true, 'member reports a recipe');
+select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-0000000000a1')$$,
+               'cannot report the same recipe twice');
+select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-0000000000b1')$$,
+               'cannot report my own recipe');
+select t.fails($$insert into public.recipe_reports (recipe_id, reporter_id) values ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a')$$,
+               'cannot report as someone else');
+select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-0000000000ff')$$,
+               'cannot report a recipe that does not exist');
+select t.fails($$insert into public.recipe_reports (recipe_id, reason)
+                 values ('10000000-0000-0000-0000-000000000002', repeat('a', 501))$$,
+               'over-long report reason refused');
+select t.fails($$select * from public.recipe_reports$$, 'members cannot read reports');
+select t.fails($$update public.recipe_reports set reason = 'x'$$, 'cannot edit reports');
+select t.fails($$delete from public.recipe_reports$$, 'cannot delete reports');
+reset role;
+select t.ok((select count(*) = 1 and bool_and(reporter_id = '00000000-0000-0000-0000-00000000000b' and recipe_id = '10000000-0000-0000-0000-0000000000a1')
+               from public.recipe_reports), 'report stored once, under the reporter');
+set role authenticated;
+
+select t.login('00000000-0000-0000-0000-00000000000a');
+update public.recipes set source_url = null where id = '10000000-0000-0000-0000-0000000000a1';
+select t.ok((select source_url is null from public.recipes where id = '10000000-0000-0000-0000-0000000000a1'),
+            'the author can remove the source of a recipe that is not a variation');
+delete from public.recipes where id = '10000000-0000-0000-0000-0000000000a1';
+select t.ok((select source_url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci' and parent_recipe_id is null from public.recipes where id = '10000000-0000-0000-0000-0000000000b1'),
+            'a variation keeps its credit when the original is deleted');
+reset role;
+select t.ok((select count(*) = 0 from public.recipe_reports), 'reports go with the recipe');
+set role authenticated;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -626,6 +692,8 @@ select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read in
 select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
 select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
 select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
+select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
+               'anon cannot report');
 select t.fails($$select * from public.follows$$, 'anon cannot read follows');
 select t.fails($$select public.following_recipes()$$, 'anon cannot call following_recipes');
 select t.fails($$select public.list_people()$$, 'anon cannot call list_people');

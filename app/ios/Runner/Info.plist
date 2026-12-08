@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Per leggere una ricetta da uno screenshot. Le immagini non vengono salvate. / To read a recipe from a screenshot. The images are not saved.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Per dettare una ricetta a voce. La voce non viene salvata. / To dictate a recipe by voice. Your voice is not saved.</string>
 </dict>

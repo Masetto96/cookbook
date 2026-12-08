@@ -1,6 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -14,6 +15,10 @@ import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 import 'widgets/recipe_icon.dart';
 import 'widgets/utensil_icon.dart';
+
+/// Opens a recipe's source in the browser. Replaced in tests.
+Future<void> Function(Uri uri) openExternalLink =
+    (uri) async => await launchUrl(uri, mode: LaunchMode.externalApplication);
 
 /// A recipe as a notebook spread: on the left page its drawing, title, who
 /// wrote it, the servings and the ingredients with the utensils; on the right
@@ -75,6 +80,19 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   bool get _isMine => _recipe?.card.authorId == _repo.myId;
 
+  /// Flags this recipe for the people who run the cookbook.
+  Future<void> _report() async {
+    final l = AppLocalizations.of(context);
+    final reason = await showDialog<String>(context: context, builder: (_) => const _ReportDialog());
+    if (reason == null || !mounted) return;
+    try {
+      await _repo.reportRecipe(widget.recipeId, reason: reason.isEmpty ? null : reason);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.reportThanks)));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   /// "Make it my way": a new recipe, starting from this one. Saving it opens
   /// my version in place of the editor; going back leaves nothing behind.
   void _fork() => context.push('/new?from=${widget.recipeId}');
@@ -122,7 +140,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final n = context.notebook;
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
-      if (card.description?.isNotEmpty == true) ...[Lines(card.description!, style: n.bodyItalic), const Gap()],
+      if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      if (card.sourceUrl != null) _SourceLine(card: card),
+      if (card.description?.isNotEmpty == true || card.sourceUrl != null) const Gap(),
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
@@ -180,6 +200,18 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           ),
         ],
       ),
+      // Quiet, at the very end: rarely needed, never in the way.
+      if (!_isMine)
+        OnRules(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _report,
+              style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
+              child: Text(l.reportLink),
+            ),
+          ),
+        ),
     ];
 
     return NotebookPages(
@@ -595,6 +627,85 @@ class _CommentsSectionState extends State<_CommentsSection> {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// "Adapted from giallozafferano.it", opening the original.
+class _SourceLine extends StatelessWidget {
+  const _SourceLine({required this.card});
+
+  final RecipeCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    return OnRules(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 8), alignment: Alignment.centerLeft),
+          onPressed: () => openExternalLink(Uri.parse(card.sourceUrl!)),
+          icon: Icon(Icons.link, size: 16, color: n.pencil),
+          label: Text(
+            l.adaptedFrom(card.sourceHost ?? card.sourceUrl!),
+            overflow: TextOverflow.ellipsis,
+            style: n.small.copyWith(
+              color: n.pencil,
+              height: 1.3,
+              decoration: TextDecoration.underline,
+              decorationColor: n.pencil,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks what's wrong (optional). Pops the reason ('' for none), or null
+/// when cancelled.
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog();
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l.reportTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.reportIntro),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reason,
+            minLines: 2,
+            maxLines: 5,
+            maxLength: 500,
+            decoration: InputDecoration(hintText: l.reportReasonHint),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.of(context).pop(_reason.text.trim()), child: Text(l.reportSend)),
       ],
     );
   }
