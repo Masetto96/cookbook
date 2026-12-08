@@ -125,7 +125,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 header: true,
                 child: Lines(l.appTitle, style: n.title(wide ? 54 : 44), semanticsLabel: l.appTitle),
               ),
-              Lines(l.loginSubtitle, style: n.small.copyWith(fontSize: 15)),
               const Gap(),
               AutofillGroup(
                 child: Column(

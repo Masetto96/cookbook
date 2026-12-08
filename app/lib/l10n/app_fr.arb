@@ -1,7 +1,6 @@
 {
   "@@locale": "fr",
   "appTitle": "Carnet de recettes",
-  "loginSubtitle": "Les recettes des amis et de la famille",
   "email": "E-mail",
   "password": "Mot de passe",
   "loginWrongPassword": "L'e-mail et le mot de passe ne correspondent pas. Si tu as oublié ton mot de passe, demandes-en un nouveau à la personne qui gère le carnet.",

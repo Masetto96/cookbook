@@ -1,7 +1,6 @@
 {
   "@@locale": "es",
   "appTitle": "Recetario",
-  "loginSubtitle": "Las recetas de amigos y familia",
   "email": "Correo electrónico",
   "password": "Contraseña",
   "loginWrongPassword": "El correo y la contraseña no coinciden. Si has olvidado la contraseña, pide una nueva a quien gestiona el recetario.",

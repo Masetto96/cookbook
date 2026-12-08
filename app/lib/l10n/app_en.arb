@@ -1,7 +1,6 @@
 {
   "@@locale": "en",
   "appTitle": "Cookbook",
-  "loginSubtitle": "Recipes from friends and family",
   "email": "Email",
   "password": "Password",
   "loginWrongPassword": "That email and password don't match. If you've forgotten your password, ask whoever runs the cookbook for a new one.",
