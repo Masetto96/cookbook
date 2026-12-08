@@ -12,6 +12,7 @@ import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
 import 'package:cookbook/ui/widgets/utensil_icon.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -219,6 +220,54 @@ void main() {
     await tester.tap(_choice('Fish'));
     await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
+  });
+
+  testWidgets('the drawing menu works from the keyboard', (tester) async {
+    String? selected;
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeIconMenu(
+        selected: selected,
+        fallback: RecipeIcons.fallback(RecipeKind.savoury),
+        onChanged: (key) => setState(() => selected = key),
+      ),
+    )));
+    final drawing = _choice('Change the drawing');
+    bool expanded() => tester.widget<Semantics>(drawing).properties.expanded == true;
+    // Whether the keyboard focus is on (or in) what [f] finds.
+    bool focusedOn(Finder f) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      return focused != null &&
+          find.ancestor(of: find.byElementPredicate((e) => e == focused), matching: f).evaluate().isNotEmpty;
+    }
+
+    bool anchorFocused() => focusedOn(drawing);
+
+    // Enter opens it, with the circled drawing focused.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(anchorFocused(), isTrue);
+    expect(expanded(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(expanded(), isTrue);
+    expect(focusedOn(_choice('Pot (automatic)')), isTrue);
+
+    // Escape closes it and gives the focus back to the drawing.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_choice('Fish'), findsNothing);
+    expect(anchorFocused(), isTrue);
+
+    // Tab to the next drawing and pick it with Enter.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(selected, 'pasta');
+    expect(expanded(), isFalse);
+    expect(anchorFocused(), isTrue);
   });
 
   testWidgets('the editor: a few words come right under the title, the two ways to start side by side', (tester) async {

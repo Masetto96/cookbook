@@ -70,7 +70,15 @@ class RecipeIconMenu extends StatefulWidget {
 
 class _RecipeIconMenuState extends State<RecipeIconMenu> {
   final _menu = MenuController();
+  // The menu hands focus back here when it closes.
+  final _anchorFocus = FocusNode(debugLabel: 'RecipeIconMenu');
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _anchorFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +89,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
 
     return MenuAnchor(
       controller: _menu,
+      childFocusNode: _anchorFocus,
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
         Padding(
@@ -97,6 +106,8 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                 RecipeIconPicker(
                   selected: widget.selected,
                   fallback: widget.fallback,
+                  // Into the menu, so the keyboard can pick and Escape closes it.
+                  autofocus: true,
                   onChanged: (key) {
                     widget.onChanged(key);
                     _menu.close();
@@ -110,12 +121,14 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
       builder: (context, menu, _) => Semantics(
         container: true,
         button: true,
+        expanded: menu.isOpen,
         label: l.recipeIconChange,
         value: name,
         child: Tooltip(
           message: l.recipeIconChange,
           excludeFromSemantics: true,
           child: InkWell(
+            focusNode: _anchorFocus,
             onTap: () => menu.isOpen ? menu.close() : menu.open(),
             onFocusChange: (f) => setState(() => _focused = f),
             borderRadius: const BorderRadius.all(Radius.circular(6)),
@@ -152,13 +165,21 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
 
 /// Pick the recipe's drawing from the twelve. The chosen one is circled in
 /// ink; tapping it again goes back to automatic ([selected] null), where the
-/// kind's default ([fallback]) is circled faintly.
+/// kind's default ([fallback]) is circled faintly. With [autofocus], the
+/// circled one takes the focus when it appears.
 class RecipeIconPicker extends StatelessWidget {
-  const RecipeIconPicker({super.key, required this.selected, required this.fallback, required this.onChanged});
+  const RecipeIconPicker({
+    super.key,
+    required this.selected,
+    required this.fallback,
+    required this.onChanged,
+    this.autofocus = false,
+  });
 
   final String? selected;
   final String fallback;
   final ValueChanged<String?> onChanged;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -176,6 +197,7 @@ class RecipeIconPicker extends StatelessWidget {
             seed: i,
             selected: key == selected,
             automatic: selected == null && key == fallback,
+            autofocus: autofocus && key == (selected ?? fallback),
             onTap: () => onChanged(key == selected ? null : key),
           ),
       ],
@@ -191,6 +213,7 @@ class _IconChoice extends StatefulWidget {
     required this.selected,
     required this.automatic,
     required this.onTap,
+    this.autofocus = false,
   });
 
   final String label;
@@ -199,6 +222,7 @@ class _IconChoice extends StatefulWidget {
   final bool selected;
   final bool automatic;
   final VoidCallback onTap;
+  final bool autofocus;
 
   @override
   State<_IconChoice> createState() => _IconChoiceState();
@@ -225,6 +249,7 @@ class _IconChoiceState extends State<_IconChoice> {
         excludeFromSemantics: true,
         child: InkWell(
           onTap: widget.onTap,
+          autofocus: widget.autofocus,
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
