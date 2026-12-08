@@ -51,7 +51,7 @@ not retyping it.
 ### Server (`supabase/functions/link-recipe/`)
 
 - New input kind `pdf`: multipart with one `pdf` file (`application/pdf`, or
-  a `.pdf` name with a generic type; must start with `%PDF-`), at most 10 MB.
+  a `.pdf` name with a generic type; must have a `%PDF-` header), at most 10 MB.
   A `url` field, if sent, is ignored: a family document has no source.
 - `pdf.ts`: `pdfText(bytes)` → the text of all pages, whitespace tidied.
   Unreadable/encrypted → `cant_read`; fewer than ~20 non-space characters →
