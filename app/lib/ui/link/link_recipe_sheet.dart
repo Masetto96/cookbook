@@ -106,8 +106,9 @@ Future<List<PickedImage>> _pickFromGallery() async {
 Future<PickedImage?> _pickPdfFile() async {
   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
   if (file == null) return null;
-  final known = file.lengthSync();
-  if (known != null && known > maxPdfBytes) throw const PdfTooLarge();
+  // Native pickers usually report the size; else ask, still without reading.
+  final size = file.lengthSync() ?? await file.length();
+  if (size != null && size > maxPdfBytes) throw const PdfTooLarge();
   return PickedImage(await file.readAsBytes(), file.name, 'application/pdf');
 }
 
@@ -131,7 +132,9 @@ enum _Problem {
   cantRead,
   notARecipe,
   tooLarge,
-  pdfTooLarge,
+  pdfTooBig,
+  pdfTooLong,
+  pdfCantRead,
   noText,
   signedOut,
   service,
@@ -181,7 +184,14 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
     } on FunctionException catch (e) {
       if (!mounted || attempt != _attempt) return;
       final problem = _problemFor(e);
-      _fail(problem == _Problem.tooLarge && request.pdf != null ? _Problem.pdfTooLarge : problem);
+      _fail(request.pdf == null
+          ? problem
+          : switch (problem) {
+              // Over 10 MB is caught before sending: here it's too many pages or words.
+              _Problem.tooLarge => _Problem.pdfTooLong,
+              _Problem.cantRead => _Problem.pdfCantRead,
+              _ => problem,
+            });
     } catch (e) {
       debugPrint('link: request failed (${e.runtimeType})');
       if (mounted && attempt == _attempt) _fail(_Problem.unknown);
@@ -193,7 +203,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       _sending = false;
       _problem = problem;
       // The page couldn't give us the recipe: offer the other ways in.
-      if (problem == _Problem.cantRead || problem == _Problem.notARecipe || problem == _Problem.noText) {
+      if (const {_Problem.cantRead, _Problem.notARecipe, _Problem.noText, _Problem.pdfCantRead}.contains(problem)) {
         _showText = true;
       }
     });
@@ -226,7 +236,9 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         _Problem.cantRead => l.linkErrCantRead,
         _Problem.notARecipe => l.linkErrNotRecipe,
         _Problem.tooLarge => l.linkErrTooLarge,
-        _Problem.pdfTooLarge => l.linkErrPdfTooLarge,
+        _Problem.pdfTooBig => l.linkErrPdfTooBig,
+        _Problem.pdfTooLong => l.linkErrPdfTooLarge,
+        _Problem.pdfCantRead => l.linkErrPdfCantRead,
         _Problem.noText => l.linkErrNoText,
         _Problem.signedOut => l.linkErrSignedOut,
         _Problem.service => l.linkErrService,
@@ -253,7 +265,8 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       images = await pickScreenshots();
     } catch (e) {
       debugPrint('link: could not pick screenshots (${e.runtimeType})');
-      return _fail(_Problem.unknown);
+      if (mounted) _fail(_Problem.unknown);
+      return;
     }
     if (images.isEmpty || !mounted) return;
     await _send(LinkRequest(url: _linkOrNull, images: images));
@@ -265,13 +278,15 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
     try {
       pdf = await pickPdf();
     } on PdfTooLarge {
-      return _fail(_Problem.pdfTooLarge);
+      if (mounted) _fail(_Problem.pdfTooBig);
+      return;
     } catch (e) {
       debugPrint('link: could not pick a PDF (${e.runtimeType})');
-      return _fail(_Problem.unknown);
+      if (mounted) _fail(_Problem.unknown);
+      return;
     }
     if (pdf == null || !mounted) return;
-    if (pdf.bytes.length > maxPdfBytes) return _fail(_Problem.pdfTooLarge);
+    if (pdf.bytes.length > maxPdfBytes) return _fail(_Problem.pdfTooBig);
     await _send(LinkRequest(pdf: pdf));
   }
 

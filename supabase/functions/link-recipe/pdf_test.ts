@@ -2,7 +2,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from "jsr:@std/asse
 import { Fail } from "../_shared/server.ts";
 import { makePdf } from "./fixtures/pdf.ts";
 import { MAX_TEXT_CHARS } from "./input.ts";
-import { pdfText } from "./pdf.ts";
+import { MAX_PDF_PAGES, pdfText } from "./pdf.ts";
 
 async function failCode(p: Promise<unknown>): Promise<string> {
   return ((await assertRejects(() => p, Fail)) as Fail).code;
@@ -32,6 +32,12 @@ Deno.test("pdfText: a PDF without text (a scan) is no_text", async () => {
 Deno.test("pdfText: not a PDF is cant_read", async () => {
   assertEquals(await failCode(pdfText(new TextEncoder().encode("%PDF-1.4 but broken"))), "cant_read");
   assertEquals(await failCode(pdfText(new TextEncoder().encode("hello"))), "cant_read");
+});
+
+Deno.test("pdfText: more pages than a recipe is too_large, before reading them", async () => {
+  const pages = Array.from({ length: MAX_PDF_PAGES + 1 }, (_, i) => [`Pagina ${i + 1} di un libro di ricette`]);
+  assertEquals(await failCode(pdfText(makePdf(pages))), "too_large");
+  assertStringIncludes(await pdfText(makePdf(pages.slice(0, MAX_PDF_PAGES))), "Pagina 20");
 });
 
 Deno.test("pdfText: more text than one recipe is too_large", async () => {

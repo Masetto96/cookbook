@@ -287,6 +287,8 @@
   "linkErrNotRecipe": "We couldn't find a recipe there. Paste the text or add a screenshot instead.",
   "linkErrTooLarge": "That's too much to read at once. Paste less text, or fewer or smaller screenshots.",
   "linkErrPdfTooLarge": "This PDF is too long to read as one recipe. Upload a PDF with just one recipe.",
+  "linkErrPdfTooBig": "This PDF file is over 10 MB. Save it again without photos, or with smaller ones.",
+  "linkErrPdfCantRead": "Couldn't open this PDF. If it has a password, save it without one, or add screenshots instead.",
   "linkErrNoText": "This PDF has no text in it, it's probably a scan. Add screenshots of it instead.",
   "linkErrSignedOut": "You've been signed out. Sign in again, then try once more.",
   "linkErrService": "The recipe service isn't answering right now. Try again in a minute.",

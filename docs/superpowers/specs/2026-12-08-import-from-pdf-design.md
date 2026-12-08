@@ -55,7 +55,10 @@ not retyping it.
   A `url` field, if sent, is ignored: a family document has no source.
 - `pdf.ts`: `pdfText(bytes)` → the text of all pages, whitespace tidied.
   Unreadable/encrypted → `cant_read`; fewer than ~20 non-space characters →
-  new code `no_text` (422); longer than 20 000 chars → `too_large`.
+  new code `no_text` (422); more than 20 pages (checked before reading them,
+  to stay inside the function's CPU and memory limits) or longer than
+  20 000 chars → `too_large`. The `%PDF-` header may sit anywhere in the
+  first 1024 bytes, as PDF readers allow.
 - Its own prompt, `FAMILY_PROMPT`: same rules and schema as `SYSTEM_PROMPT`
   except: keep the writer's own words for the steps (split into steps, fix
   nothing but obvious line-break damage), and `description` may be a short

@@ -9,14 +9,24 @@ import { MAX_TEXT_CHARS } from "./input.ts";
 /** Fewer readable characters than this: a scan, or an empty page. */
 const MIN_TEXT_CHARS = 20;
 
+/**
+ * A recipe is a page or two. Longer documents are refused before their pages
+ * are read: parsing hundreds of pages would run past the function's limits.
+ */
+export const MAX_PDF_PAGES = 20;
+
 /** The text of every page, in order, with whitespace tidied. */
 export async function pdfText(bytes: Uint8Array): Promise<string> {
   let pages: string[];
   try {
     // pdf.js may take ownership of the buffer: hand it a copy.
     const doc = await getDocumentProxy(bytes.slice());
+    if (doc.numPages > MAX_PDF_PAGES) {
+      throw new Fail(413, "too_large", "This PDF has too many pages for one recipe.");
+    }
     ({ text: pages } = await extractText(doc, { mergePages: false }));
-  } catch {
+  } catch (e) {
+    if (e instanceof Fail) throw e;
     // Broken, encrypted or not a PDF at all.
     throw new Fail(400, "cant_read", "Could not read this PDF.");
   }

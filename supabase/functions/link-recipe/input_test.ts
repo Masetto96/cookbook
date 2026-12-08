@@ -106,6 +106,11 @@ Deno.test("readInput: a .pdf with a generic type (some browsers) is accepted", a
   assertEquals((await readInput(pdfForm(pdfFile(undefined, "torta.pdf", "")))).kind, "pdf");
 });
 
+Deno.test("readInput: a PDF whose header comes after a few stray bytes is accepted", async () => {
+  const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...makePdf([["Torta"]])]);
+  assertEquals((await readInput(pdfForm(pdfFile(bytes)))).kind, "pdf");
+});
+
 Deno.test("readInput: PDF limits", async () => {
   const notPdf = new TextEncoder().encode("hello, not a pdf");
   assertEquals(await failCode(readInput(pdfForm(pdfFile(notPdf)))), "cant_read");

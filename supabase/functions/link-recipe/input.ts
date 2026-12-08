@@ -40,7 +40,11 @@ function looksLikePdf(f: File): boolean {
   return (mime === "" || mime === "application/octet-stream") && f.name.toLowerCase().endsWith(".pdf");
 }
 
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+/** "%PDF-" within the first 1024 bytes, where PDF readers look for it. */
+function hasPdfHeader(bytes: Uint8Array): boolean {
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
+  return head.includes("%PDF-");
+}
 
 async function readPdf(form: FormData): Promise<Input> {
   const files = form.getAll("pdf").filter((f): f is File => f instanceof File);
@@ -49,7 +53,7 @@ async function readPdf(form: FormData): Promise<Input> {
   if (f.size > MAX_PDF_BYTES) throw new Fail(413, "too_large", "The PDF is too big.");
   if (f.size === 0 || !looksLikePdf(f)) throw new Fail(400, "cant_read", "That isn't a PDF.");
   const bytes = new Uint8Array(await f.arrayBuffer());
-  if (!PDF_MAGIC.every((b, i) => bytes[i] === b)) throw new Fail(400, "cant_read", "That isn't a PDF.");
+  if (!hasPdfHeader(bytes)) throw new Fail(400, "cant_read", "That isn't a PDF.");
   return { kind: "pdf", url: null, text: "", images: [], pdf: bytes };
 }
 

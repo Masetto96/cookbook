@@ -197,6 +197,8 @@
   "linkErrNotRecipe": "On n'a pas trouvé de recette là-dedans. Colle le texte ou ajoute une capture d'écran.",
   "linkErrTooLarge": "C'est trop à lire d'un coup. Colle moins de texte, ou moins de captures (ou plus petites).",
   "linkErrPdfTooLarge": "Ce PDF est trop long pour une seule recette. Importe un PDF avec une seule recette.",
+  "linkErrPdfTooBig": "Ce PDF dépasse 10 Mo. Enregistre-le à nouveau sans photos, ou avec des photos plus petites.",
+  "linkErrPdfCantRead": "Impossible d'ouvrir ce PDF. S'il a un mot de passe, enregistre-le sans, ou ajoute plutôt des captures.",
   "linkErrNoText": "Ce PDF ne contient pas de texte, c'est sans doute un scan. Ajoute plutôt des captures.",
   "linkErrSignedOut": "Tu as été déconnecté. Reconnecte-toi, puis réessaie.",
   "linkErrService": "Le service de recettes ne répond pas pour le moment. Réessaie dans une minute.",

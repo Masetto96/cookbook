@@ -197,6 +197,8 @@
   "linkErrNotRecipe": "No hemos encontrado ninguna receta ahí. Pega el texto o añade una captura.",
   "linkErrTooLarge": "Es demasiado para leer de una vez. Pega menos texto, o menos capturas (o más pequeñas).",
   "linkErrPdfTooLarge": "Este PDF es demasiado largo para una sola receta. Sube un PDF con una sola receta.",
+  "linkErrPdfTooBig": "Este PDF pesa más de 10 MB. Guárdalo de nuevo sin fotos, o con fotos más pequeñas.",
+  "linkErrPdfCantRead": "No se ha podido abrir este PDF. Si tiene contraseña, guárdalo sin ella, o añade capturas en su lugar.",
   "linkErrNoText": "Este PDF no tiene texto, seguramente es un escaneo. Añade capturas en su lugar.",
   "linkErrSignedOut": "Se ha cerrado tu sesión. Vuelve a entrar e inténtalo otra vez.",
   "linkErrService": "El servicio de recetas no responde ahora mismo. Inténtalo de nuevo en un minuto.",

@@ -206,11 +206,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
       expect(
-        find.text('This PDF is too long to read as one recipe. Upload a PDF with just one recipe.'),
+        find.text('This PDF file is over 10 MB. Save it again without photos, or with smaller ones.'),
         findsOneWidget,
       );
     });
   }
+
+  testWidgets('a PDF that can\'t be opened says so, not "this page"', (tester) async {
+    answers.add(_error('cant_read', 400));
+    await _open(tester);
+    await tester.tap(find.text('Upload a PDF'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Couldn't open this PDF. If it has a password, save it without one, or add screenshots instead."),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNWidgets(2), reason: 'the paste box opened');
+  });
 
   testWidgets('no PDF chosen: nothing is sent', (tester) async {
     pickPdf = () async => null;
