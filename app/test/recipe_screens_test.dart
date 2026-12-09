@@ -368,6 +368,33 @@ void main() {
       expect(repo.reports, [(recipeId: 'r2', reason: null)]);
     });
 
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: Copy recipe, at the end, puts the page as text on the clipboard', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+        await pumpNotebook(tester, size: size, location: '/recipe/r2');
+        await tapIt(tester, find.byTooltip('More people'));
+        await tapIt(tester, find.widgetWithText(TextButton, 'Copy recipe'));
+
+        expect(copied, hasLength(1));
+        expect(copied.single, startsWith('*Pasta e ceci della nonna*\nRecipe by Nonna Lia'));
+        expect(copied.single, contains('For 5 people'), reason: 'the servings on the page');
+        expect(copied.single, contains('- 250 g ceci secchi'));
+        expect(copied.single, contains('4. Cook the pasta in the chickpea water.'));
+        expect(find.text('Recipe copied. Paste it in a message.'), findsOneWidget);
+      });
+    }
+
+    testWidgets('Copy recipe on my own recipe too', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12');
+      expect(find.widgetWithText(TextButton, 'Copy recipe'), findsOneWidget);
+    });
+
     testWidgets('no Report on my own recipe', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r12');
       expect(find.text('Adapted from blog.example.com'), findsOneWidget);

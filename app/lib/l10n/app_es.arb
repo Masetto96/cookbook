@@ -209,5 +209,8 @@
   "reportIntro": "Cuéntanos qué pasa, por ejemplo un texto copiado de otra web o algo ofensivo. Solo lo verán quienes gestionan el recetario.",
   "reportReasonHint": "¿Qué pasa? (opcional)",
   "reportSend": "Enviar",
-  "reportThanks": "Gracias, le echaremos un vistazo."
+  "reportThanks": "Gracias, le echaremos un vistazo.",
+  "copyRecipe": "Copiar la receta",
+  "recipeCopied": "Receta copiada. Pégala en un mensaje.",
+  "recipeByAuthor": "Receta de {author}"
 }
