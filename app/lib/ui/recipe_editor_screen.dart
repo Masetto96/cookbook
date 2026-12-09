@@ -8,8 +8,6 @@ import '../l10n/app_localizations.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
-import 'link/link_recipe_sheet.dart';
-import 'voice/voice_recipe_sheet.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 import 'widgets/recipe_icon.dart';
@@ -25,9 +23,6 @@ List<String> splitIngredientLines(String text) =>
 /// Steps are paragraphs separated by one or more blank lines.
 List<String> splitSteps(String text) =>
     text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-
-/// Records a recipe by voice and returns it as a draft. Replaced in tests.
-Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
 
 /// A recipe read from a link, text, screenshots, a PDF or a recording, to
 /// start a new recipe from. Nothing is saved until the person saves.
@@ -151,24 +146,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       c.dispose();
     }
     super.dispose();
-  }
-
-  /// Records the recipe by voice, then fills the page with what was heard.
-  /// Nothing is saved: the person checks it and saves as usual.
-  Future<void> _recordByVoice() async {
-    final draft = await recordVoiceRecipe(context);
-    if (draft == null || !mounted) return;
-    _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
-  }
-
-  /// Reads a recipe from a link, text, screenshots or a PDF, then fills the
-  /// page and credits the source, if any. Nothing is saved until the person
-  /// saves.
-  Future<void> _importFromLink() async {
-    final draft = await showLinkRecipeSheet(context);
-    if (draft == null || !mounted) return;
-    final l = AppLocalizations.of(context);
-    _fillFromDraft(draft, draft.sourceUrl != null ? l.editorLinkFilled : l.editorImportFilled);
   }
 
   /// Replaces the page with [draft], including its source: a recording
@@ -335,59 +312,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
     ];
 
-    // Only for a blank page: a recording or an import would replace what is
-    // already there.
-    final voice = widget.recipeId == null && widget.forkOf == null ? _startActions(l) : null;
-
     return Form(
       key: _form,
       child: NotebookPages(
         left: PageScroll(children: [if (heading != null) heading, ...top, ...ingredients]),
         right: PageScroll(children: [
-          if (voice != null) ...[voice, const Gap(2)] else const Gap(3),
+          const Gap(3),
           ...method
         ]),
         phone: PageScroll(children: [
           if (heading != null) heading,
-          if (voice != null) ...[voice, const Gap()],
           ...top,
           ...ingredients,
           const Gap(),
           ...method,
         ]),
       ),
-    );
-  }
-
-  /// "Record by voice" and "From a link" side by side, under one plain
-  /// note. Each button sits on the rules by itself, so on a narrow page the
-  /// second one drops to the next line and still stands on a rule.
-  Widget _startActions(AppLocalizations l) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PencilNote(l.editorStartNote),
-        const Gap(),
-        Wrap(
-          spacing: 12,
-          children: [
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _recordByVoice,
-                icon: const Icon(Icons.mic_none, size: 20),
-                label: Text(l.editorVoiceButton),
-              ),
-            ),
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _importFromLink,
-                icon: const Icon(Icons.link, size: 20),
-                label: Text(l.editorLinkButton),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 

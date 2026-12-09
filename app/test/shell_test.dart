@@ -3,6 +3,7 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
 import 'package:cookbook/ui/home_screen.dart';
+import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
@@ -149,10 +150,10 @@ void main() {
     expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
     expect(isSelected(tester, tab('Stefano')), isTrue);
 
-    // New recipe opens the editor on top of the page.
+    // New recipe opens, on top of the page, the ways to add one.
     await tester.tap(tab('+ New recipe'));
     await tester.pumpAndSettle();
-    expect(find.byType(RecipeEditorScreen), findsOneWidget);
+    expect(find.byType(NewRecipeScreen), findsOneWidget);
 
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
@@ -170,11 +171,10 @@ void main() {
       expect(isSelected(tester, tab('+ New recipe')), isTrue, reason: path);
       expect(isSelected(tester, tab('Stefano')), isFalse, reason: path);
     }
-    final pages = find.byType(RecipeEditorScreen).evaluate().length;
     await tester.tap(tab('+ New recipe'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/new/write');
-    expect(find.byType(RecipeEditorScreen).evaluate().length, pages, reason: 'nothing pushed');
+    expect(find.byType(RecipeEditorScreen), findsOneWidget, reason: 'nothing pushed on top');
 
     router.pop();
     await tester.pumpAndSettle();

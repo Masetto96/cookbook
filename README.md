@@ -18,6 +18,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
 - UI in Italian, English, Spanish and French; recipes can be written in it/en/es/de/fr/el
+- "+ New recipe" asks how: link, screenshots, text, PDF, voice, or writing it yourself.
+  Each way ends in the editor, filled in; nothing is saved until Save.
 - New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
   site, an Instagram caption): ingredients are kept, the method is rewritten, and the
   recipe shows "Adapted from …" with a link. Variations keep that credit for good.
@@ -100,7 +102,7 @@ flutter run -d chrome --dart-define-from-file=env.json
 Change `--org com.example` to your own reverse domain before publishing anywhere.
 
 For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist`
-and Android needs `RECORD_AUDIO` (both already set). Screenshots for "From a link" need
+and Android needs `RECORD_AUDIO` (both already set). Screenshots ("Add screenshots") need
 `NSPhotoLibraryUsageDescription` on iOS (set).
 
 Voice and link imports run in two Edge Functions, `voice-recipe` and `link-recipe`

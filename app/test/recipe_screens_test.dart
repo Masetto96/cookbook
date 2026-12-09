@@ -185,10 +185,10 @@ void main() {
   });
 
   testWidgets('the editor starts on the automatic drawing and picks one', (tester) async {
-    await pumpNotebook(tester, location: '/new');
-    expect(find.text('Record by voice'), findsOneWidget);
-    expect(find.textContaining('Your voice is not saved'), findsOneWidget);
-    expect(find.text('From a link'), findsOneWidget);
+    await pumpNotebook(tester, location: '/new/write');
+    // The ways to start are on the page before: this one is for writing.
+    expect(find.text('Record by voice'), findsNothing);
+    expect(find.text('From a link'), findsNothing);
     expect(find.text('Drawing'), findsNothing, reason: 'no section of drawings on the page');
 
     // Only the drawing itself, faint; the twelve are behind it.
@@ -270,12 +270,12 @@ void main() {
     expect(anchorFocused(), isTrue);
   });
 
-  testWidgets('the editor: a few words wait quietly after the method, the two ways to start side by side', (tester) async {
+  testWidgets('the editor: a few words wait quietly after the method', (tester) async {
     bool aboutFieldShown() =>
         find.byWidgetPredicate((w) => w is RuledField && w.hint == 'Where it comes from, when you make it…').evaluate().isNotEmpty;
 
     for (final size in [const Size(1440, 900), const Size(390, 844)]) {
-      await pumpNotebook(tester, size: size, location: '/new');
+      await pumpNotebook(tester, size: size, location: '/new/write');
       expect(tester.takeException(), isNull);
 
       // Nothing between the title and the ingredients but the kind and
@@ -294,17 +294,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(aboutFieldShown(), isTrue, reason: '$size');
       expect(tester.testTextInput.hasAnyClients, isTrue, reason: '$size: focused');
-
-      // One note for both buttons, which sit side by side when there is
-      // room; a button that drops to the next line still stands on a rule.
-      expect(find.textContaining('Your voice is not saved'), findsOneWidget);
-      final voice = tester.getTopLeft(find.text('Record by voice'));
-      final link = tester.getTopLeft(find.text('From a link'));
-      if (link.dy == voice.dy) {
-        expect(link.dx, greaterThan(voice.dx), reason: '$size');
-      } else {
-        expect((link.dy - voice.dy) % Rules.pitch, 0, reason: '$size');
-      }
     }
   });
 
@@ -452,53 +441,9 @@ void main() {
       expect(repo.saved.single.sourceUrl, url);
     });
 
-    testWidgets('a PDF fills the page with its description and no source', (tester) async {
-      pickPdf = () async => PickedImage(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]), 'torta.pdf', 'application/pdf');
-      linkRecipeClient = (request) async => {
-            'title': 'Torta di mele',
-            'kind': 'sweet',
-            'servings': 8,
-            'description': 'La torta della nonna Pina.',
-            'ingredients': ['3 mele', '200 g farina'],
-            'steps': ['Sbucciare le mele.'],
-            'utensils': ['oven'],
-            'source_url': '',
-          };
-      await pumpNotebook(tester, location: '/new');
-      await tapText(tester, find.text('From a link'));
-      await tapText(tester, find.text('Upload a PDF'));
-
-      expect(fields(tester), containsAll(['Torta di mele', 'La torta della nonna Pina.', '3 mele\n200 g farina']));
-      expect(find.textContaining('Source:'), findsNothing);
-      expect(find.text('Filled in. Check everything, then save.'), findsOneWidget);
-
-      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
-      expect(repo.saved.single.sourceUrl, isNull);
-    }, skip: true); // replaced in Task 3: the PDF now starts on the chooser
-
     testWidgets('the source can be removed before saving', (tester) async {
       await importLink(tester);
       await tapText(tester, find.byTooltip('Remove the source'));
-      expect(find.text('Source: giallozafferano.it'), findsNothing);
-
-      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
-      expect(repo.saved.single.sourceUrl, isNull);
-    });
-
-    testWidgets('a recipe recorded by voice after an import has no source', (tester) async {
-      recordVoiceRecipe = (_) async => const RecipeDraft(
-            title: 'La mia pasta',
-            kind: 'savoury',
-            servings: 2,
-            description: '',
-            ingredients: ['200 g pasta'],
-            steps: ['Cuoci la pasta.'],
-            utensils: [],
-          );
-      await importLink(tester);
-      expect(find.text('Source: giallozafferano.it'), findsOneWidget);
-      await tapText(tester, find.text('Record by voice'));
-      expect(fields(tester), contains('La mia pasta'));
       expect(find.text('Source: giallozafferano.it'), findsNothing);
 
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
