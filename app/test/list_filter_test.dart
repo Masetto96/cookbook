@@ -70,6 +70,17 @@ void main() {
       expect(matchesFilter(_c('Pasta alla amatriciana'), "all'amatriciana"), isFalse);
     });
 
+    test('emoji and symbols are words too', () {
+      expect(matchesFilter(_c('🎄 Panettone'), '🎄'), isTrue);
+      expect(matchesFilter(_c('Torta di mele'), '🎄'), isFalse);
+    });
+
+    test('quotes around a word are not part of it', () {
+      expect(matchesFilter(_c('Pasta e ceci'), "'pasta'"), isTrue);
+      expect(matchesFilter(_c('Pasta e ceci'), '‘pasta’'), isTrue);
+      expect(matchesFilter(_c("Pasta all'amatriciana"), "'all'amatriciana'"), isTrue);
+    });
+
     test('filterRecipes keeps the matches, in order', () {
       final a = _c('Tiramisù classico'), b = _c('Pizza del venerdì'), c = _c('Tiramisù della zia');
       expect(filterRecipes([a, b, c], 'tiramisu'), [a, c]);
@@ -170,6 +181,16 @@ void main() {
       expect(_filter, findsOneWidget);
     });
 
+    testWidgets('exactly 13 favourites keep the filter through a reload', (tester) async {
+      repo.favorites.addAll(['r2', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r13']);
+      await pumpNotebook(tester, location: '/favorites');
+      await _type(tester, 'tiramisu');
+      notifyRecipesChanged();
+      await tester.pumpAndSettle();
+      expect(_filter, findsOneWidget);
+      expect(find.text('Pizza del venerdì'), findsNothing);
+    });
+
     testWidgets('dropping to 12 hides the field and clears the filter', (tester) async {
       favouriteAll();
       await pumpNotebook(tester, location: '/favorites');
@@ -213,6 +234,17 @@ void main() {
       await pumpNotebook(tester, location: '/user/u2');
       expect(find.text('Branzino al forno'), findsOneWidget);
       expect(_filter, findsNothing);
+    });
+
+    testWidgets('my page with exactly 13 recipes shows the filter and keeps it through a reload', (tester) async {
+      prolific.extra = 10; // 3 of the cookbook's + 10 = 13
+      await pumpNotebook(tester, location: '/me');
+      expect(_filter, findsOneWidget);
+      await _type(tester, 'pane');
+      notifyRecipesChanged();
+      await tester.pumpAndSettle();
+      expect(_filter, findsOneWidget);
+      expect(find.text('Frittata di zucchine'), findsNothing);
     });
 
     testWidgets('my page dropping to 12 hides the field and clears the filter', (tester) async {

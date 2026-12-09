@@ -216,13 +216,19 @@ const _plain = {
 String foldForFilter(String s) =>
     s.toLowerCase().split('').map((ch) => _plain[ch] ?? ch).join();
 
-/// Anything between words: spaces and punctuation, but not the apostrophe
-/// inside one (all'amatriciana).
-final _between = RegExp(r"[^\p{L}\p{N}']+", unicode: true);
+/// Anything between words: spaces and punctuation, but not letters (with
+/// their accents), digits, symbols such as 🎄, or the apostrophe inside a
+/// word (all'amatriciana).
+final _between = RegExp(r"[^\p{L}\p{M}\p{N}\p{So}']+", unicode: true);
+
+/// Single quotes around a word ('pasta'), not the apostrophe inside one.
+final _quotes = RegExp(r"^'+|'+$");
 
 /// The words of [query], folded: what every match must contain.
-List<String> _filterWords(String query) =>
-    foldForFilter(query).split(_between).where((w) => w.isNotEmpty).toList();
+List<String> _filterWords(String query) => [
+      for (final w in foldForFilter(query).split(_between))
+        if (w.replaceAll(_quotes, '') case final word when word.isNotEmpty) word,
+    ];
 
 bool _hasAll(RecipeCard recipe, List<String> words) {
   final text = foldForFilter('${recipe.title} ${recipe.description ?? ''}');
@@ -230,7 +236,9 @@ bool _hasAll(RecipeCard recipe, List<String> words) {
 }
 
 /// Whether every word of [query] is in the recipe's title or description,
-/// ignoring case and accents. A blank query matches every recipe.
+/// ignoring case and accents. A blank query matches every recipe. Screens
+/// filter a whole list with [filterRecipes].
+@visibleForTesting
 bool matchesFilter(RecipeCard recipe, String query) => _hasAll(recipe, _filterWords(query));
 
 /// The [recipes] that match [query], in their order. The query is read once.
