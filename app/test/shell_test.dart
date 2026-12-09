@@ -1,7 +1,9 @@
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
+import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +53,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+  for (final (name, size) in [('wide', const Size(1440, 900))]) {
     testWidgets('$name: opens on the cover; the tabs open their pages, and the open one is marked', (tester) async {
       final router = await pumpNotebook(tester, size: size);
       expect(tester.takeException(), isNull);
@@ -103,6 +105,80 @@ void main() {
       expect(cover, findsOneWidget);
     });
   }
+
+  testWidgets('phone: the tabs run along the bottom, New recipe in the middle', (tester) async {
+    final router = await pumpNotebook(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    expect(cover, findsOneWidget);
+
+    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites'];
+    for (final label in labels) {
+      expect(tab(label), findsOneWidget, reason: label);
+      expect(isSelected(tester, tab(label)), isFalse, reason: label);
+      expect(tester.getSize(tab(label)).height, greaterThanOrEqualTo(48), reason: label);
+      // Written the right way up.
+      expect(find.ancestor(of: tab(label), matching: find.byType(RotatedBox)), findsNothing, reason: label);
+      expect(find.descendant(of: tab(label), matching: find.byType(RotatedBox)), findsNothing, reason: label);
+    }
+    // Left to right, in this order, along the bottom of the screen.
+    final xs = [for (final label in labels) tester.getCenter(tab(label)).dx];
+    expect(xs, orderedEquals([...xs]..sort()));
+    expect(tester.getCenter(tab('+ New recipe')).dx, closeTo(195, 1));
+    for (final label in labels) {
+      expect(tester.getRect(tab(label)).bottom, greaterThan(844 - 70), reason: label);
+    }
+    // Not a tab on phones: it is in the margin, once the notebook is open.
+    expect(tab('What is this?'), findsNothing);
+
+    await tester.tap(tab('Friends'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(isSelected(tester, tab('Friends')), isTrue);
+    expect(cover, findsNothing);
+
+    await tester.tap(tab('Search'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/search');
+    expect(isSelected(tester, tab('Search')), isTrue);
+    expect(isSelected(tester, tab('Friends')), isFalse);
+
+    await tester.tap(tab('Stefano'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
+    expect(isSelected(tester, tab('Stefano')), isTrue);
+
+    // New recipe opens the editor on top of the page.
+    await tester.tap(tab('+ New recipe'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecipeEditorScreen), findsOneWidget);
+
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    await tester.tap(find.bySemanticsLabel('Close the notebook'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/');
+    expect(cover, findsOneWidget);
+  });
+
+  testWidgets('a small phone with a long name: nothing overflows', (tester) async {
+    // (/search: the Friends title line is too long for 320 px of its own.)
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/search');
+    myProfile.value = const Profile(
+      id: 'u1',
+      username: 'stefano',
+      displayName: 'Maria Valentina Ferraresi',
+      avatarKey: 'lemon',
+      avatarColor: 'saffron',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tab('Maria Valentina Ferraresi'), findsOneWidget);
+    expect(tester.getRect(tab('Maria Valentina Ferraresi')).right, lessThanOrEqualTo(320));
+
+    await tester.tap(find.bySemanticsLabel('Close the notebook'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   test('rings every 64 px, centred', () {
     final ys = ringCentres(800);
