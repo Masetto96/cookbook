@@ -1,0 +1,110 @@
+# Builds a signed Android APK and attaches it to a GitHub Release, for friends to install
+# directly (no Play Store). Runs when a tag like v0.2.0 is pushed, or by hand from the
+# Actions tab with a version number (which tags the chosen branch's latest commit).
+#
+# The latest APK is always at:
+#   https://github.com/<owner>/<repo>/releases/latest/download/cookbook.apk
+#
+# Needs the two repository variables the web deploy uses (SUPABASE_URL, SUPABASE_ANON_KEY)
+# and three repository secrets for the signing key:
+#   ANDROID_KEYSTORE_BASE64  the keystore file, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+# Every release must be signed with the same key, or phones refuse the update.
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.2.0 (becomes tag v0.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v${INPUT_VERSION#v}"; fi
+          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Version must look like 0.2.0, got $TAG"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Write env.json from repository variables
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY"
+          printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > env.json
+
+      - name: Write the signing key from repository secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" \
+            || { echo "Signing secrets are missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.p12"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
+
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Build the APK
+        run: |
+          flutter build apk --release \
+            --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file=env.json
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/cookbook.apk"
+
+      - name: Check it is signed with the release key, not the debug one
+        run: |
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/cookbook.apk" | tee "$RUNNER_TEMP/certs.txt"
+          grep -q "CN=Cookbook" "$RUNNER_TEMP/certs.txt" || { echo "Not signed with the Cookbook key"; exit 1; }
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/cookbook.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Cookbook $VERSION" \
+            --generate-notes

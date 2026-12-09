@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
+import 'recipe_as_text.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -92,6 +94,22 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+  }
+
+  /// The recipe as text on the clipboard, for the servings on the page,
+  /// ready to paste into a message.
+  Future<void> _copy() async {
+    final recipe = _recipe;
+    if (recipe == null) return;
+    final l = AppLocalizations.of(context);
+    final text = recipeAsText(l, recipe, servings: _servings ?? recipe.card.servings);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.recipeCopied)));
   }
 
   /// "Make it my way": a new recipe, starting from this one. Saving it opens
@@ -201,7 +219,21 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           ),
         ],
       ),
-      // Quiet, at the very end: rarely needed, never in the way.
+      // At the very end, once the recipe has been read: copy it, to send
+      // to someone.
+      const Gap(),
+      OnRules(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _copy,
+            style: TextButton.styleFrom(foregroundColor: n.ink, padding: const EdgeInsets.only(right: 8)),
+            icon: Icon(Icons.content_copy_outlined, size: 18, color: n.ink),
+            label: Text(l.copyRecipe, style: n.small.copyWith(color: n.ink, height: 1.3)),
+          ),
+        ),
+      ),
+      // Quiet, last of all: rarely needed, never in the way.
       if (!_isMine)
         OnRules(
           child: Align(

@@ -26,6 +26,8 @@
   "noRecipes": "Pas encore de recettes ici.",
   "noRecipesYet": "Pas encore de recettes. Écris la première avec Nouvelle recette.",
   "noSearchResults": "Rien trouvé. Essaie un autre mot, ou une partie d'un nom.",
+  "filterHint": "Chercher par nom",
+  "noFilterResults": "Aucune recette ici sous ce nom. Chercher regarde aussi dans les ingrédients.",
   "noOwnRecipes": "Tu n'as encore écrit aucune recette. Commence avec Nouvelle recette.",
   "noFavorites": "Mets une recette en favori pour la retrouver ici.",
   "favorite": "Favorite",
@@ -209,5 +211,8 @@
   "reportIntro": "Dis-nous ce qui ne va pas, par exemple un texte copié d'un autre site ou quelque chose d'offensant. Seules les personnes qui gèrent le carnet le verront.",
   "reportReasonHint": "Qu'est-ce qui ne va pas ? (facultatif)",
   "reportSend": "Envoyer",
-  "reportThanks": "Merci, on va y jeter un œil."
+  "reportThanks": "Merci, on va y jeter un œil.",
+  "copyRecipe": "Copier la recette",
+  "recipeCopied": "Recette copiée. Colle-la dans un message.",
+  "recipeByAuthor": "Recette de {author}"
 }

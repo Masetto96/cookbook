@@ -29,6 +29,10 @@ class FakeRepository extends Repository {
     Profile(id: 'u5', username: 'anna', displayName: 'Anna', avatarKey: 'spoon', avatarColor: 'tomato'),
   ];
 
+  /// A card outside the cookbook, for tests that need more recipes.
+  static RecipeCard extraCard(String id, String title, String authorId, String kind, {String? description}) =>
+      _card(id, title, authorId, kind, description: description);
+
   static RecipeCard _card(
     String id,
     String title,
