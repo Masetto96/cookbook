@@ -2,6 +2,7 @@ import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
+import 'package:cookbook/ui/home_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
@@ -220,14 +221,32 @@ void main() {
   testWidgets('phone: large text still fits on the tabs', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    // (/search: the Friends title line does not fit large text either.)
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/search');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
+    final handle = tester.ensureSemantics();
+    final link = find.bySemanticsLabel('Find people');
+    // (Wider than usual: the test font's letters are wide squares.)
+    await pumpNotebook(tester, size: const Size(1920, 1000), location: '/friends');
+    expect(find.text('Find people ›'), findsOneWidget);
+    expect(link, findsOneWidget);
+
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Find people ›'), findsNothing);
+    expect(link, findsOneWidget);
+    expect(tester.getRect(link).right, lessThanOrEqualTo(320));
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('a small phone with a long name: nothing overflows', (tester) async {
-    // (/search: the Friends title line is too long for 320 px of its own.)
-    await pumpNotebook(tester, size: const Size(320, 640), location: '/search');
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
     myProfile.value = const Profile(
       id: 'u1',
       username: 'stefano',

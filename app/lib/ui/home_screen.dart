@@ -391,20 +391,42 @@ class _FriendsRow extends StatelessWidget {
 }
 
 /// "Find people ›" in pencil, on the Friends title line: opens the list of
-/// everyone in the cookbook, to follow them.
+/// everyone in the cookbook, to follow them. Where the line is too short for
+/// the words (a small phone, large text), the drawing and "›" alone.
 class _FindPeopleLink extends StatelessWidget {
   const _FindPeopleLink();
+
+  // TextButton.icon's own padding either side, and between drawing and words.
+  static const double _padding = 12 + 16, _drawing = 22, _between = 8;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    return TextButton.icon(
-      onPressed: () => context.push('/people'),
-      style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
-      icon: HugIcon(hugging: false, size: 22, color: n.pencil),
-      label: Text('${l.findPeople} ›', semanticsLabel: l.findPeople),
-    );
+    final words = '${l.findPeople} ›';
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: n.small),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final wordsWidth = painter.width;
+    painter.dispose();
+    return LayoutBuilder(builder: (context, box) {
+      final roomy = box.maxWidth >= _padding + _drawing + _between + wordsWidth;
+      final link = TextButton.icon(
+        onPressed: () => context.push('/people'),
+        style: TextButton.styleFrom(
+          foregroundColor: n.pencil,
+          textStyle: n.small,
+          padding: roomy ? null : const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: roomy ? null : const Size(48, 48),
+        ),
+        icon: HugIcon(hugging: false, size: _drawing, color: n.pencil),
+        label: Text(roomy ? words : '›', semanticsLabel: l.findPeople),
+      );
+      return roomy ? link : Tooltip(message: l.findPeople, excludeFromSemantics: true, child: link);
+    });
   }
 }
 
