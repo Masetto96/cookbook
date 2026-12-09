@@ -151,6 +151,36 @@ allow. Never put the `service_role` key in the app.
 Never run `supabase db push` from `develop`: the CLI is linked to the production project,
 so it would apply unreleased migrations there.
 
+## Android app (APK on GitHub Releases)
+
+Android friends install the app from an APK, not the Play Store; iPhone friends use the
+web app (Safari → Share → Add to Home Screen). The latest APK is always at
+`https://github.com/Masetto96/cookbook/releases/latest/download/cookbook.apk`.
+
+**To publish one**, after merging into `main`: in the Actions tab, run **Android release**
+on `main` with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push
+origin v0.2.0`). `.github/workflows/android-release.yml` builds a signed APK and attaches
+it to a GitHub Release. Installing a newer APK over the old one keeps the person signed in.
+
+**The signing key** is a PKCS12 keystore kept off the repo (alias `cookbook`, one password
+for store and key). The workflow reads it from three repository secrets:
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. Every release
+must be signed with this same key: with another one, phones refuse the update and people
+must uninstall first (their recipes are safe, they live in Supabase). Keep a backup of the
+keystore and its password in a password manager.
+
+To build a signed APK locally, put an `android/key.properties` (gitignored) next to
+`android/app/`:
+
+```
+storeFile=/absolute/path/to/release.p12
+storePassword=...
+keyAlias=cookbook
+keyPassword=...
+```
+
+Without that file, release builds are signed with the debug key.
+
 ## Local staging
 
 A full Supabase (database, auth, API, edge functions) running on your machine in Docker,
