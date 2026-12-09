@@ -98,4 +98,24 @@ void main() {
       expect((y - top - Rules.baseline) % pitch, closeTo(0, 1.5), reason: 'stands on a rule');
     }
   });
+
+  testWidgets('a control after a one-line field stays on its line', (tester) async {
+    await tester.pumpWidget(_app(RuledField(
+      controller: TextEditingController(text: 'secret'),
+      style: _style,
+      suffix: IconButton(
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        icon: const Icon(Icons.visibility_outlined),
+        onPressed: () {},
+      ),
+    )));
+
+    // Still one line tall...
+    expect(tester.getSize(find.byType(InputDecorator)).height, closeTo(Rules.pitch, 0.01));
+    // ...with the eye level with the text, not hanging below the rule.
+    final text = tester.getCenter(find.byType(EditableText)).dy;
+    final eye = tester.getCenter(find.byIcon(Icons.visibility_outlined)).dy;
+    expect(eye, closeTo(text, 1));
+  });
 }
