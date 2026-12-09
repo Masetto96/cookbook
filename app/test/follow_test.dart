@@ -6,6 +6,7 @@ import 'package:cookbook/ui/home_screen.dart' show PersonRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
+import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 import 'shell_test.dart' show pumpNotebook;
+
+/// "Find people", on the title line ("Find people ›") or as a big button.
+final _findPeople = find.textContaining('Find people');
+
+/// Where [text]'s words stand on the screen.
+double _baseline(WidgetTester tester, Finder text) {
+  final box = tester.renderObject<RenderBox>(text);
+  return box.localToGlobal(Offset.zero).dy + box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+}
 
 Finder _button(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
@@ -58,6 +68,10 @@ void main() {
     expect(_button('Marco Bianchi'), findsNothing);
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
+    // "Find people" is on the title line, not at the end of the drawings.
+    expect(_findPeople, findsOneWidget);
+    expect(find.descendant(of: find.byType(ListView), matching: _findPeople), findsNothing);
+
     await tester.tap(_button('Giulia Rossi'));
     await tester.pumpAndSettle();
     expect(_top(router), '/user/u2');
@@ -68,11 +82,16 @@ void main() {
     final router = await pumpNotebook(tester, size: const Size(1440, 900), location: '/friends');
     expect(tester.takeException(), isNull);
 
-    // Left page: the people I follow, nobody else, and a way to find more.
+    // Left page: the people I follow, nobody else; a way to find more is on
+    // the title line, above them, and not under the list.
     expect(find.widgetWithText(PersonRow, 'Giulia Rossi'), findsOneWidget);
     expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
     expect(find.text('Marco Bianchi'), findsNothing);
-    expect(find.widgetWithText(TextButton, 'Find people'), findsOneWidget);
+    expect(_findPeople, findsOneWidget);
+    final titleWords = find.descendant(of: find.byType(PageTitle), matching: find.text('Friends'));
+    expect(_baseline(tester, _findPeople), closeTo(_baseline(tester, titleWords), 0.5), reason: 'on the title line');
+    expect(tester.getRect(_findPeople).left, greaterThan(tester.getRect(titleWords).right));
+    expect(tester.getRect(_findPeople).bottom, lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
 
     // Right page: all their recipes, savoury and sweet together; no one else's.
     expect(find.text('Branzino al forno'), findsOneWidget); // Giulia, savoury
@@ -103,7 +122,7 @@ void main() {
 
   testWidgets('Friends opens the list of people to follow', (tester) async {
     final router = await pumpNotebook(tester, location: '/friends');
-    await tester.tap(find.widgetWithText(TextButton, 'Find people'));
+    await tester.tap(find.ancestor(of: _findPeople, matching: find.byType(TextButton)));
     await tester.pumpAndSettle();
     expect(_top(router), '/people');
     expect(_button('Follow: Marco Bianchi'), findsOneWidget);
@@ -115,7 +134,9 @@ void main() {
     expect(find.textContaining('Recipes from the people you follow appear here'), findsOneWidget);
     expect(find.text('Savoury'), findsNothing);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Find people'));
+    // On the title line, and a big button under the note.
+    expect(find.ancestor(of: _findPeople, matching: find.byType(TextButton)), findsNWidgets(2));
+    await tester.tap(find.ancestor(of: _findPeople, matching: find.byType(TextButton)).last);
     await tester.pumpAndSettle();
     expect(_top(router), '/people');
   });

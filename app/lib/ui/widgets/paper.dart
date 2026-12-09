@@ -374,7 +374,7 @@ class NotebookPages extends StatelessWidget {
 /// A page's title, in handwriting, on two lines of the page, then a blank
 /// line (unless [gap] is false: a line that belongs to the title follows).
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.text, {super.key, this.gap = true, this.leading});
+  const PageTitle(this.text, {super.key, this.gap = true, this.leading, this.trailing});
 
   final String text;
   final bool gap;
@@ -382,10 +382,26 @@ class PageTitle extends StatelessWidget {
   /// A drawing before the words (about 40 tall), level with their first line.
   final Widget? leading;
 
+  /// A small action at the end of the line (a link in pencil), its words
+  /// standing on the same rule as the title's.
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final style = context.notebook.pageTitle;
-    final title = Text(text, style: style, strutStyle: strutFor(style));
+    final words = Text(text, style: style, strutStyle: strutFor(style));
+    final trailing = this.trailing;
+    final title = trailing == null
+        ? words
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(child: words),
+              const SizedBox(width: 12),
+              trailing,
+            ],
+          );
     final leading = this.leading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
