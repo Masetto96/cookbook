@@ -1,6 +1,10 @@
 # Builds a signed Android APK and attaches it to a GitHub Release, for friends to install
-# directly (no Play Store). Runs when a tag like v0.2.0 is pushed, or by hand from the
-# Actions tab with a version number (which tags the chosen branch's latest commit).
+# directly (no Play Store). Runs on pushes to main that change app/ or this workflow (the
+# web deploy runs on every push to main), and by hand from the Actions tab (main only).
+#
+# Versions are numbered automatically: major.minor from app/pubspec.yaml, then this
+# workflow's run number (0.1.7, 0.1.8, ...). The run number is also the Android build
+# number, so every APK counts as newer than the one before and installs over it.
 #
 # The latest APK is always at:
 #   https://github.com/<owner>/<repo>/releases/latest/download/cookbook.apk
@@ -15,12 +19,11 @@ name: Android release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/android-release.yml'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version, e.g. 0.2.0 (becomes tag v0.2.0)'
-        required: true
 
 permissions:
   contents: write
@@ -39,13 +42,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Work out the version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v${INPUT_VERSION#v}"; fi
-          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Version must look like 0.2.0, got $TAG"; exit 1; }
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Releases are built from main only, not $GITHUB_REF"; exit 1; }
+          BASE="$(sed -nE 's/^version: *([0-9]+)\.([0-9]+)\..*/\1.\2/p' pubspec.yaml)"
+          [ -n "$BASE" ] || { echo "No version in pubspec.yaml"; exit 1; }
+          VERSION="$BASE.$GITHUB_RUN_NUMBER"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "Building $VERSION"
 
       - uses: actions/setup-java@v4
         with:
@@ -104,6 +108,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Only a re-run of this same run, built from the same commit, may replace the
+            # APK. Anything else (say the run counter restarted after a rename) would
+            # silently overwrite an old release.
+            TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+            [ "$TAG_SHA" = "$GITHUB_SHA" ] || {
+              echo "Release $TAG already exists for another commit ($TAG_SHA). The run counter has"
+              echo "probably restarted (was this workflow renamed?). Phones only accept a higher build"
+              echo "number, so add the last release's run number to GITHUB_RUN_NUMBER in this workflow."
+              exit 1
+            }
+            gh release upload "$TAG" "$RUNNER_TEMP/cookbook.apk" --clobber
+            exit 0
+          fi
+          # Never publish an older build after a newer one: it would become the "latest"
+          # download, and phones with the newer version would refuse it as a downgrade.
+          LATEST="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$TAG" | sort -V | tail -1)" != "$TAG" ]; then
+            echo "A newer release ($LATEST) is already out, so $TAG is not published."
+            exit 1
+          fi
           gh release create "$TAG" "$RUNNER_TEMP/cookbook.apk" \
             --target "$GITHUB_SHA" \
             --title "Cookbook $VERSION" \
