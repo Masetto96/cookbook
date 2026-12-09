@@ -17,8 +17,8 @@ from PIL import Image
 
 APP = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "app"
 
-PAPER = "#F7EFDF"
-RULE = "#E4D6B8"
+PAPER = "#F4F1DE"
+RULE = "#B5CEB9"
 
 KNIFE = (
     '<g transform="translate(-62 2) translate(120 120) scale(0.86) translate(-120 -107)">'
@@ -44,9 +44,9 @@ SPOON = (
 )
 
 COLOURS = dict(
-    blade="#688E26", handle="#688E26", bolster="#4E6B1C",
-    wood="#E9C48D", lead="#550527", body="#FAA613", ferrule="#B7A78F", eraser="#A10702",
-    spoon="#F44708", bowl="#A10702",
+    blade="#81B29A", handle="#81B29A", bolster="#5F9079",
+    wood="#D9B27C", lead="#3D405B", body="#F2CC8F", ferrule="#5F6178", eraser="#E07A5F",
+    spoon="#E07A5F", bowl="#A8452C",
 )
 
 

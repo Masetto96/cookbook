@@ -295,9 +295,9 @@ void main() {
     expect(ys.first, closeTo(800 - ys.last, 0.01));
   });
 
-  test('rings are the cover colour by day, lighter plum at night', () {
+  test('rings are the cover colour by day, lighter indigo at night', () {
     expect(ringColour(Notebook.day()), Notebook.day().cover);
-    expect(ringColour(Notebook.night()), const Color(0xFF8A5F70));
+    expect(ringColour(Notebook.night()), const Color(0xFF7C80A3));
   });
 
   for (final size in [const Size(1440, 900), const Size(390, 844)]) {

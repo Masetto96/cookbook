@@ -889,7 +889,10 @@ class RuledField extends StatelessWidget {
         prefixIcon: prefix,
         prefixIconConstraints: prefix == null ? null : const BoxConstraints(minWidth: 30, minHeight: 20, maxHeight: 24),
         suffixIcon: suffix,
-        suffixIconConstraints: suffix == null ? null : const BoxConstraints(minWidth: 40, minHeight: 40),
+        // One line tall, like the text: a taller control would make the field
+        // two lines high and hang below the rule.
+        suffixIconConstraints:
+            suffix == null ? null : const BoxConstraints(minWidth: 40, minHeight: Rules.pitch, maxHeight: Rules.pitch),
       ),
     );
     return Column(

@@ -5,7 +5,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 
 ## What's in the MVP
 
-- Invite-only login with a 6-digit email code (no passwords)
+- Invite-only login: an email with a one-tap link or a 6-digit code, then an optional
+  password for next time (a code by email still works without one)
 - Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
   the person's recipes
 - Recipes with structured ingredients (quantity, unit, name, note), steps, optional
@@ -64,10 +65,11 @@ public anon key and never filters for permissions itself.
    hour), so friends would never get one. Use [Resend](https://resend.com)'s SMTP:
    host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key, and a
    sender on a domain you verified in Resend.
-4. **Authentication → Emails → Templates**: the app signs in with a code, so both
-   **Confirm sign up** (sent the first time, when the account is made) and **Magic Link**
-   (every time after) must show `{{ .Token }}` instead of a link. Paste
-   `supabase/templates/sign_in_code.html` into both.
+4. **Authentication → Emails → Templates**: both emails carry a one-tap link and the
+   6-digit `{{ .Token }}`. Paste `supabase/templates/welcome.html` into **Confirm sign up**
+   (the welcome email, sent when an address is added to the invite list) and
+   `supabase/templates/sign_in_code.html` into **Magic Link** (every code asked for after).
+   Subjects are in the checklist below.
 5. **Authentication → Hooks → Add hook → Before User Created**: Postgres, function
    `private.before_user_created`. It refuses every address that isn't on the invite list.
 6. **Authentication → Sign In / Providers**: keep Email enabled and **"Confirm email" on**,
@@ -84,8 +86,10 @@ insert into private.allowed_emails (email, name) values ('maria@example.com', 'Z
 
 Adding the address also sends them a welcome email. Add people a few at a time: Auth's
 email limits can drop some emails from a big batch, and anyone who didn't get one just
-uses the login page (type the email, get a 6-digit code; the first time, that makes
-their account). Deleting a row (or correcting its address) also removes the account made
+uses the login page (type the email, ask for a code by email; the first time, that makes
+their account). After signing in, the app offers to set a password: with one, they sign
+in with email and password and wait for no email; without one, or if they forget it,
+they ask for a code as before. Deleting a row (or correcting its address) also removes the account made
 for the old address, if that person never signed in; a corrected address gets the
 welcome email. Someone who has signed in keeps their account:
 to remove a member, delete them in Authentication → Users.
