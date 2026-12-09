@@ -34,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Whether I follow them (not asked on my own page).
   bool _following = false;
   bool _editing = false;
+  final _filter = TextEditingController();
 
   bool get _isMe => widget.userId == Repository.instance.myId;
 
@@ -47,12 +48,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void didUpdateWidget(ProfileScreen old) {
     super.didUpdateWidget(old);
-    if (old.userId != widget.userId) _load();
+    if (old.userId != widget.userId) {
+      _filter.clear();
+      _load();
+    }
   }
 
   @override
   void dispose() {
     recipesChanged.removeListener(_load);
+    _filter.dispose();
     super.dispose();
   }
 
@@ -71,6 +76,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _following = following;
         _error = null;
       });
+      // A short list has no filter line: nothing may stay hidden behind it.
+      if (recipes.length < kFilterFrom) _filter.clear();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -114,12 +121,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ]
         : _about(profile);
 
+    final all = _recipes ?? const <RecipeCard>[];
     final recipes = [
       SectionHeading(l.searchRecipes),
+      if (all.length >= kFilterFrom)
+        ListFilter(key: const ValueKey('list-filter'), controller: _filter, onChanged: (_) => setState(() {})),
       ...recipeLines(
         context,
-        _recipes ?? const [],
-        emptyText: _isMe ? l.noOwnRecipes : l.noRecipes,
+        all.where((r) => matchesFilter(r, _filter.text)).toList(),
+        emptyText: all.isNotEmpty ? l.noFilterResults : (_isMe ? l.noOwnRecipes : l.noRecipes),
         showAuthor: false,
         onReturn: _load,
       ),

@@ -195,3 +195,51 @@ class RecipePager extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// A list shows the "Find by name" line from this many recipes on.
+const kFilterFrom = 13;
+
+const _plain = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
+  'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
+  // Phones type ’ where a title may have ' (all'amatriciana), and the other way round.
+  '’': "'", '‘': "'", 'ʼ': "'",
+};
+
+/// [s] in lower case without accents, ligatures or curly apostrophes, so
+/// "Tiramisù" and "tiramisu" meet.
+@visibleForTesting
+String foldForFilter(String s) =>
+    s.toLowerCase().split('').map((ch) => _plain[ch] ?? ch).join();
+
+/// Whether every word of [query] is in the recipe's title or description,
+/// ignoring case and accents. A blank query matches every recipe.
+bool matchesFilter(RecipeCard recipe, String query) {
+  final words = foldForFilter(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  final text = foldForFilter('${recipe.title} ${recipe.description ?? ''}');
+  return words.every(text.contains);
+}
+
+/// The "Find by name" line over a long list: narrows it as you type.
+class ListFilter extends StatelessWidget {
+  const ListFilter({super.key, required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return RuledField(
+      controller: controller,
+      hint: AppLocalizations.of(context).filterHint,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      textCapitalization: TextCapitalization.none,
+      prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+    );
+  }
+}
