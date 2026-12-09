@@ -128,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ListFilter(key: const ValueKey('list-filter'), controller: _filter, onChanged: (_) => setState(() {})),
       ...recipeLines(
         context,
-        all.where((r) => matchesFilter(r, _filter.text)).toList(),
+        filterRecipes(all, _filter.text),
         emptyText: all.isNotEmpty ? l.noFilterResults : (_isMe ? l.noOwnRecipes : l.noRecipes),
         showAuthor: false,
         onReturn: _load,
