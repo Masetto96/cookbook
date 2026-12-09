@@ -839,6 +839,11 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1
 insert into private.allowed_emails (email) values ('typo@gmial.com');
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a2', 'typo@gmial.com');
 update private.allowed_emails set email = 'typo@gmail.com' where email = 'typo@gmial.com';
+select t.ok((select count(*) = 1 from net.sent
+              where url = 'https://proj.supabase.co/auth/v1/otp'
+                and body = '{"email":"typo@gmail.com","create_user":true}'),
+            'correcting an address emails the corrected one');
+select count(*) as sent_before from net.sent \gset
 select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a2'),
             'correcting an address removes the account made for the typo');
 select t.ok(not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'),
@@ -846,6 +851,7 @@ select t.ok(not exists (select 1 from public.profiles where id = '00000000-0000-
 update private.allowed_emails set email = 'LIA@example.com' where lower(btrim(email)) = 'lia@example.com';
 select t.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1'),
             'changing only the case keeps the account');
+select t.ok((select count(*) = :sent_before from net.sent), 'and sends no new email');
 delete from private.allowed_emails where lower(btrim(email)) = 'lia@example.com';
 select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1'),
             'deleting an address removes an account that never signed in');

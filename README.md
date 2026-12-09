@@ -86,7 +86,8 @@ Adding the address also sends them a welcome email. Add people a few at a time: 
 email limits can drop some emails from a big batch, and anyone who didn't get one just
 uses the login page (type the email, get a 6-digit code; the first time, that makes
 their account). Deleting a row (or correcting its address) also removes the account made
-for it, if that person never signed in. Someone who has signed in keeps their account:
+for the old address, if that person never signed in; a corrected address gets the
+welcome email. Someone who has signed in keeps their account:
 to remove a member, delete them in Authentication → Users.
 
 The welcome email needs two secrets, made once in the SQL editor (they are kept in Vault).

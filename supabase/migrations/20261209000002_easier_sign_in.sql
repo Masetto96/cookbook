@@ -55,6 +55,14 @@ create trigger allowed_emails_welcome
   after insert on private.allowed_emails
   for each row execute function private.send_welcome_email();
 
+-- Correcting an address emails the corrected one too (a change of case or
+-- stray spaces alone sends nothing).
+create trigger allowed_emails_welcome_corrected
+  after update of email on private.allowed_emails
+  for each row
+  when (lower(btrim(old.email)) <> lower(btrim(new.email)))
+  execute function private.send_welcome_email();
+
 create function private.drop_unused_account()
 returns trigger
 language plpgsql
