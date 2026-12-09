@@ -98,6 +98,14 @@ select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
 select vault.create_secret('<publishable or anon key>', 'anon_key');
 ```
 
+Production dashboard checklist (the owner does this once; the local stack reads `supabase/config.jsonc`):
+
+1. Authentication → Sign In / Providers → Email: Password Requirements → "Lowercase, uppercase letters and digits"; Email OTP Expiration → 86400.
+2. Authentication → URL Configuration: Site URL `https://masetto96.github.io/cookbook`; add the same to Redirect URLs.
+3. Authentication → Emails: paste `supabase/templates/welcome.html` into "Confirm sign up" (subject "Benvenuto nel Ricettario / Welcome to the Ricettario") and `supabase/templates/sign_in_code.html` into "Magic Link" (subject "Entra nel Ricettario / Log in to the Ricettario").
+4. Vault: `project_url` and `anon_key`, as above.
+5. Afterwards, `supabase config diff` should show only the SMTP lines.
+
 ## 2. Flutter app
 
 Needs a recent Flutter (3.35 or newer).
