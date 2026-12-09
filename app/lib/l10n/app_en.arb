@@ -313,5 +313,15 @@
         "type": "String"
       }
     }
+  },
+  "copyRecipe": "Copy recipe",
+  "recipeCopied": "Recipe copied. Paste it in a message.",
+  "recipeByAuthor": "Recipe by {author}",
+  "@recipeByAuthor": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
   }
 }

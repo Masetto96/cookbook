@@ -209,5 +209,8 @@
   "reportIntro": "Dis-nous ce qui ne va pas, par exemple un texte copié d'un autre site ou quelque chose d'offensant. Seules les personnes qui gèrent le carnet le verront.",
   "reportReasonHint": "Qu'est-ce qui ne va pas ? (facultatif)",
   "reportSend": "Envoyer",
-  "reportThanks": "Merci, on va y jeter un œil."
+  "reportThanks": "Merci, on va y jeter un œil.",
+  "copyRecipe": "Copier la recette",
+  "recipeCopied": "Recette copiée. Colle-la dans un message.",
+  "recipeByAuthor": "Recette de {author}"
 }

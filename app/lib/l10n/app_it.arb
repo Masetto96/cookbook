@@ -209,5 +209,8 @@
   "reportIntro": "Dicci cosa non va, per esempio un testo copiato da un altro sito o qualcosa di offensivo. Lo vedrà solo chi gestisce il ricettario.",
   "reportReasonHint": "Cosa non va? (facoltativo)",
   "reportSend": "Invia",
-  "reportThanks": "Grazie, daremo un'occhiata."
+  "reportThanks": "Grazie, daremo un'occhiata.",
+  "copyRecipe": "Copia la ricetta",
+  "recipeCopied": "Ricetta copiata. Incollala in un messaggio.",
+  "recipeByAuthor": "Ricetta di {author}"
 }
