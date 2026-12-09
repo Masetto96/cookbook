@@ -205,10 +205,13 @@ const _plain = {
   'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
   'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
   'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
-  'ç': 'c', 'ñ': 'n',
+  'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
+  // Phones type ’ where a title may have ' (all'amatriciana), and the other way round.
+  '’': "'", '‘': "'", 'ʼ': "'",
 };
 
-/// [s] in lower case without accents, so "Tiramisù" and "tiramisu" meet.
+/// [s] in lower case without accents, ligatures or curly apostrophes, so
+/// "Tiramisù" and "tiramisu" meet.
 @visibleForTesting
 String foldForFilter(String s) =>
     s.toLowerCase().split('').map((ch) => _plain[ch] ?? ch).join();

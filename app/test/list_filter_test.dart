@@ -53,6 +53,16 @@ void main() {
     });
 
     test('the fold', () => expect(foldForFilter('ÀÉÎÕÜ Çñ'), 'aeiou cn'));
+
+    test('curly and straight apostrophes meet', () {
+      expect(matchesFilter(_c("Pasta all'amatriciana"), 'all’amatriciana'), isTrue);
+      expect(matchesFilter(_c('Pasta all’amatriciana'), "all'amatriciana"), isTrue);
+    });
+
+    test('French ligatures fold to two letters', () {
+      expect(matchesFilter(_c('Bœuf bourguignon'), 'boeuf'), isTrue);
+      expect(matchesFilter(_c('Ex æquo'), 'AEQUO'), isTrue);
+    });
   });
 
   test('the new strings exist in all four languages', () {
