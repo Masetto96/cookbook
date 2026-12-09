@@ -82,9 +82,20 @@ them until they change it):
 insert into private.allowed_emails (email, name) values ('maria@example.com', 'Zia Maria');
 ```
 
-They open the app, type that email, and get a 6-digit code; the first time, that makes
-their account. Taking someone off the list only stops them joining: to remove a member,
-delete them in Authentication → Users.
+Adding the address also sends them a welcome email. Add people a few at a time: Auth's
+email limits can drop some emails from a big batch, and anyone who didn't get one just
+uses the login page (type the email, get a 6-digit code; the first time, that makes
+their account). Deleting a row (or correcting its address) also removes the account made
+for it, if that person never signed in. Someone who has signed in keeps their account:
+to remove a member, delete them in Authentication → Users.
+
+The welcome email needs two secrets, made once in the SQL editor (they are kept in Vault).
+Without them nothing is sent, and adding an address still works:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+select vault.create_secret('<publishable or anon key>', 'anon_key');
+```
 
 ## 2. Flutter app
 

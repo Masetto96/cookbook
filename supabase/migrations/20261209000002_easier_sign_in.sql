@@ -1,0 +1,95 @@
+-- Easier sign-in: a welcome email when someone is invited, clean-up of
+-- accounts nobody used, and a way for the app to know if a member has a password.
+--
+-- Adding an address to private.allowed_emails now also asks Supabase Auth
+-- (POST /auth/v1/otp with create_user) to email that person, so they get the
+-- welcome email with its one-tap button without having to find the login page.
+-- It is fire-and-forget through pg_net: if it fails, the row is still added
+-- and anyone who didn't get an email uses the login page. It needs two Vault
+-- secrets, made once in the SQL editor (like the ones in 20261208000010):
+--   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+--   select vault.create_secret('<publishable or anon key>', 'anon_key');
+-- If either is missing, nothing is sent. Add people a few at a time: Auth's
+-- email limits can drop some emails from a big batch.
+--
+-- Deleting a row (or correcting its address) also removes the account made for
+-- the old address, if that person never signed in (never confirmed their email).
+-- Their profile goes with it. Someone who has signed in keeps their account.
+
+create function private.send_welcome_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  project_url text;
+  anon_key    text;
+begin
+  select decrypted_secret into project_url from vault.decrypted_secrets where name = 'project_url';
+  select decrypted_secret into anon_key    from vault.decrypted_secrets where name = 'anon_key';
+  if coalesce(project_url, '') = '' or coalesce(anon_key, '') = '' then
+    return null;
+  end if;
+
+  -- No Authorization header: a publishable key (sb_publishable_...) is not a
+  -- JWT and Auth refuses it as a Bearer token; the apikey header is enough.
+  perform net.http_post(
+    url     := project_url || '/auth/v1/otp',
+    headers := jsonb_build_object(
+                 'apikey', anon_key,
+                 'Content-Type', 'application/json'),
+    body    := jsonb_build_object(
+                 'email', lower(btrim(new.email)),
+                 'create_user', true));
+  return null;
+exception when others then
+  raise warning 'send_welcome_email: not sent: %', sqlerrm;
+  return null;
+end;
+$$;
+
+revoke all on function private.send_welcome_email() from public, anon, authenticated;
+
+create trigger allowed_emails_welcome
+  after insert on private.allowed_emails
+  for each row execute function private.send_welcome_email();
+
+create function private.drop_unused_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE'
+     or lower(btrim(old.email)) <> lower(btrim(new.email)) then
+    delete from auth.users
+     where lower(email) = lower(btrim(old.email))
+       and email_confirmed_at is null;
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function private.drop_unused_account() from public, anon, authenticated;
+
+create trigger allowed_emails_drop_unused
+  after delete or update of email on private.allowed_emails
+  for each row execute function private.drop_unused_account();
+
+-- Does the signed-in member have a password? (The app offers to set one if not.)
+create function public.has_password()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(encrypted_password, '') <> ''
+    from auth.users
+   where id = auth.uid()
+$$;
+
+revoke execute on function public.has_password() from public, anon;
+grant execute on function public.has_password() to authenticated;
