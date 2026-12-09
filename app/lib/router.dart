@@ -9,6 +9,7 @@ import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/login_screen.dart';
 import 'ui/new_recipe_screen.dart';
+import 'ui/password_screen.dart';
 import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
 import 'ui/recipe_detail_screen.dart';
@@ -69,6 +70,10 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
+          GoRoute(
+            path: '/password',
+            pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1')),
+          ),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
           GoRoute(
             path: '/me',

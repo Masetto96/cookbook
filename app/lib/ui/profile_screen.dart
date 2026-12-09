@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -197,6 +198,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onSelected: _setLanguage,
         ),
         const Gap(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Transform.translate(
+            offset: const Offset(-10, 0),
+            child: FutureBuilder<bool>(
+              future: Repository.instance.hasPassword().catchError((_) => false),
+              builder: (context, snap) => TextButton.icon(
+                onPressed: () => context.push('/password'),
+                icon: const Icon(Icons.key_outlined, size: 18),
+                label: Text(snap.data == true ? l.passwordChange : l.passwordSet),
+              ),
+            ),
+          ),
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Transform.translate(
