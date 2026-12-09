@@ -102,7 +102,10 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
     final top = [
       ValueListenableBuilder(
         valueListenable: myProfile,
-        builder: (context, me, _) => PageTitle(myRecipesTitle(me, l.tabMine)),
+        builder: (context, me, _) => PageTitle(
+          myRecipesTitle(me, l.tabMine),
+          leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 40),
+        ),
       ),
       const _MyPageLine(),
       const Gap(),
@@ -153,9 +156,9 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
   }
 }
 
-/// My drawing, then "Your page and settings": opens my own page. The page
-/// heading above already gives my name. Two lines tall, so it is big
-/// enough to tap and the pages stay level.
+/// A cog, then "Your page and settings": opens my own page. The page
+/// heading above already gives my drawing and name. Two lines tall, so it
+/// is big enough to tap and the pages stay level.
 class _MyPageLine extends StatelessWidget {
   const _MyPageLine();
 
@@ -174,12 +177,12 @@ class _MyPageLine extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The drawing spans both lines; it and the words stand on the second rule.
+                // The cog, in ink, and the words stand on the second rule.
                 Padding(
-                  padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 34),
-                  child: CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 34),
+                  padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 21),
+                  child: Icon(Icons.settings_outlined, size: 22, color: n.ink),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Container(
                     height: Rules.lines(2),
@@ -207,10 +210,10 @@ class _MyPageLine extends StatelessWidget {
 }
 
 /// The "Friends" tab. On a spread, the people I follow on the left
-/// page (each opens their page) with a way to find more people, and their
-/// latest recipes on the right, all of them or only the savoury or sweet
-/// ones. On a phone, a row of their drawings above that list. Following
-/// nobody, it says where to find people.
+/// page (each opens their page), and their latest recipes on the right, all
+/// of them or only the savoury or sweet ones. On a phone, a row of their
+/// drawings above that list. "Find people" is on the title line; following
+/// nobody, a note under it also says where to find people.
 class FriendsRecipesScreen extends StatefulWidget {
   const FriendsRecipesScreen({super.key});
 
@@ -311,7 +314,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
           onNearEnd: _recipes.loadMore,
           onRefresh: _refresh,
           children: [
-            PageTitle(l.tabFriends),
+            PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
             if (_hasFriends == false) ...noFriends else ...[_FriendsRow(friends: _friends), const Gap()],
             ..._recipeList,
           ],
@@ -323,16 +326,13 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
       left: PageScroll(
         onRefresh: _refresh,
         children: [
-          PageTitle(l.tabFriends),
+          PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
           if (_hasFriends == false)
             ...noFriends
-          else ...[
-            if (_hasFriends == null)
-              const LoadingLine()
-            else
-              for (final p in _friends) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
-            const _FindPeopleButton(),
-          ],
+          else if (_hasFriends == null)
+            const LoadingLine()
+          else
+            for (final p in _friends) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
         ],
       ),
       right: PageScroll(
@@ -345,7 +345,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
 }
 
 /// The drawings of the people I follow, side by side (each opens their
-/// page), then "Find people". Two lines tall; scrolls sideways when long.
+/// page). Two lines tall; scrolls sideways when long.
 class _FriendsRow extends StatelessWidget {
   const _FriendsRow({required this.friends});
 
@@ -384,14 +384,32 @@ class _FriendsRow extends StatelessWidget {
                 ),
               ),
             ),
-          const Center(child: _FindPeopleButton()),
         ],
       ),
     );
   }
 }
 
-/// Opens the list of everyone in the cookbook, to follow them.
+/// "Find people ›" in pencil, on the Friends title line: opens the list of
+/// everyone in the cookbook, to follow them.
+class _FindPeopleLink extends StatelessWidget {
+  const _FindPeopleLink();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    return TextButton.icon(
+      onPressed: () => context.push('/people'),
+      style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
+      icon: HugIcon(hugging: false, size: 22, color: n.pencil),
+      label: Text('${l.findPeople} ›', semanticsLabel: l.findPeople),
+    );
+  }
+}
+
+/// Following nobody: the big button under the note, to the list of everyone
+/// in the cookbook.
 class _FindPeopleButton extends StatelessWidget {
   const _FindPeopleButton();
 

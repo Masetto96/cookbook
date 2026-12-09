@@ -98,6 +98,9 @@ class RecipeCard {
   /// Where the recipe was adapted from (imported from a link), or null.
   final String? sourceUrl;
 
+  /// When the recipe was first written (edits don't move it).
+  final DateTime? createdAt;
+
   /// The source's site, e.g. "giallozafferano.it" (without "www.").
   String? get sourceHost {
     final host = sourceUrl == null ? null : Uri.tryParse(sourceUrl!)?.host;
@@ -124,6 +127,7 @@ class RecipeCard {
     required this.commentCount,
     required this.forkCount,
     this.sourceUrl,
+    this.createdAt,
   });
 
   factory RecipeCard.fromMap(Map<String, dynamic> m) => RecipeCard(
@@ -148,6 +152,7 @@ class RecipeCard {
         commentCount: _int(m['comment_count']) ?? 0,
         forkCount: _int(m['fork_count']) ?? 0,
         sourceUrl: webLink(m['source_url']),
+        createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.

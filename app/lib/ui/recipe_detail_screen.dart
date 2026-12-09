@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,7 +22,7 @@ Future<void> Function(Uri uri) openExternalLink =
     (uri) async => await launchUrl(uri, mode: LaunchMode.externalApplication);
 
 /// A recipe as a notebook spread: on the left page its drawing, title, who
-/// wrote it, the servings and the ingredients with the utensils; on the right
+/// wrote it and when, the servings and the ingredients with the utensils; on the right
 /// the method, then what people do with it. On phones, one page, in that order.
 class RecipeDetailScreen extends StatefulWidget {
   const RecipeDetailScreen({super.key, required this.recipeId});
@@ -263,23 +264,28 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         spacing: 6,
         runSpacing: 4,
         children: [
-          TextButton.icon(
-            onPressed: _fork,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
-              foregroundColor: n.ink,
-              side: BorderSide(color: n.ink, width: 1.5),
-              shape: const StadiumBorder(),
+          // My own recipe I edit; a version of it is for everyone else.
+          if (!_isMine)
+            TextButton.icon(
+              onPressed: _fork,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
+                foregroundColor: n.ink,
+                // A fine pen line, the same weight as the drawing inside:
+                // on a phone's dense screen anything heavier reads as a
+                // marker. The tap target stays 48 tall (padded in the theme).
+                side: BorderSide(color: n.ink, width: 1),
+                shape: const StadiumBorder(),
+              ),
+              // A pencil writing your own line on a dog-eared page.
+              icon: SvgPicture.asset(
+                'assets/make_it_mine.svg',
+                width: 26,
+                height: 26,
+                colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
+              ),
+              label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
             ),
-            // A pencil writing your own line on a dog-eared page.
-            icon: SvgPicture.asset(
-              'assets/make_it_mine.svg',
-              width: 26,
-              height: 26,
-              colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
-            ),
-            label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
-          ),
           drawings,
         ],
       ),
@@ -348,7 +354,7 @@ class _FoldState extends State<_Fold> {
   }
 }
 
-/// The drawing, the title, who wrote it, what it is based on.
+/// Who wrote it, the drawing, the title, what it is based on.
 class _Header extends StatelessWidget {
   const _Header({required this.recipe, required this.compact});
 
@@ -364,6 +370,8 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Who wrote it, in the page's top left corner.
+        OnRules(child: _AuthorRow(card: card)),
         // The drawing stands on the third rule.
         SizedBox(
           height: Rules.lines(compact ? 3 : 4),
@@ -383,7 +391,6 @@ class _Header extends StatelessWidget {
           header: true,
           child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
         ),
-        OnRules(child: _AuthorRow(card: card)),
         if (recipe.parent != null)
           OnRules(
             child: Align(
@@ -417,6 +424,11 @@ class _AuthorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
+    final style = n.small.copyWith(fontSize: 15, height: 1.3);
+    final created = card.createdAt;
+    final date = created == null
+        ? null
+        : DateFormat.yMMMMd(Localizations.localeOf(context).toLanguageTag()).format(created.toLocal());
     return Align(
       alignment: Alignment.centerLeft,
       child: PaperTap(
@@ -429,7 +441,15 @@ class _AuthorRow extends StatelessWidget {
             children: [
               CookAvatar(avatarKey: card.authorAvatarKey, colorKey: card.authorAvatarColor, size: 28),
               const SizedBox(width: 8),
-              Flexible(child: Text(card.authorDisplayName, style: n.small.copyWith(fontSize: 15, height: 1.3))),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: card.authorDisplayName),
+                    if (date != null) TextSpan(text: ' · $date', style: TextStyle(color: n.pencil)),
+                  ]),
+                  style: style,
+                ),
+              ),
             ],
           ),
         ),

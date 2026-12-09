@@ -60,6 +60,7 @@ class FakeRepository extends Repository {
       parentRecipeId: parent,
       forkNote: forkNote,
       sourceUrl: sourceUrl,
+      createdAt: DateTime(2026, 12, 4),
       cookedCount: cookedCount,
       commentCount: 0,
       forkCount: 0,

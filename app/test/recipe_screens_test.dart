@@ -312,6 +312,11 @@ void main() {
       });
     }
 
+    testWidgets('says when it was written, after who wrote it', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      expect(find.textContaining('· December 4, 2026'), findsOneWidget);
+    });
+
     testWidgets('says nothing about a source when there is none', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
       expect(find.textContaining('Adapted from'), findsNothing);
@@ -345,6 +350,13 @@ void main() {
       await pumpNotebook(tester, location: '/recipe/r12');
       expect(find.text('Adapted from blog.example.com'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Report'), findsNothing);
+    });
+
+    testWidgets('no "Make it my way" on my own recipe', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12');
+      expect(find.text('Adapted from blog.example.com'), findsOneWidget);
+      expect(find.text('Make it my way'), findsNothing);
+      expect(find.byTooltip('Edit'), findsOneWidget, reason: 'I edit my own recipe instead');
     });
   });
 
