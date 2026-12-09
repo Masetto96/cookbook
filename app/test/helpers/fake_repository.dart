@@ -305,6 +305,9 @@ class FakeRepository extends Repository {
   Future<bool> isFollowing(String userId) async => follows.contains(userId);
 
   @override
+  Future<bool> hasPassword() async => false;
+
+  @override
   Future<void> setFollowing(String userId, bool follow) async =>
       follow ? follows.add(userId) : follows.remove(userId);
 }

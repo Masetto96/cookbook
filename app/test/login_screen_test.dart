@@ -1,4 +1,5 @@
 import 'package:cookbook/l10n/app_localizations.dart';
+import 'package:cookbook/ui/email_link.dart';
 import 'package:cookbook/ui/login_screen.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Records the calls and answers with whatever the test set up.
-class FakeSignIn implements CodeSignIn {
+class FakeSignIn implements EmailSignIn {
   final sent = <String>[];
   final verified = <(String, String)>[];
   Object? sendError;
   Object? verifyError;
+  Object? passwordError;
+  final passwordLogins = <(String, String)>[];
 
   @override
   Future<void> sendCode(String email) async {
@@ -22,6 +25,15 @@ class FakeSignIn implements CodeSignIn {
   Future<void> verifyCode(String email, String code) async {
     if (verifyError != null) throw verifyError!;
     verified.add((email, code));
+  }
+
+  @override
+  Future<void> verifyLink(String tokenHash) async {}
+
+  @override
+  Future<void> signInWithPassword(String email, String password) async {
+    if (passwordError != null) throw passwordError!;
+    passwordLogins.add((email, password));
   }
 }
 
@@ -40,9 +52,12 @@ Future<void> _pump(WidgetTester tester, FakeSignIn auth, {Size size = const Size
 }
 
 Future<void> _askForCode(WidgetTester tester, String email) async {
-  // The email step has one field.
-  await tester.enterText(find.byType(TextField), email);
-  await tester.tap(find.text('Send me a code'));
+  // The email step has two fields; the email is the first.
+  await tester.enterText(find.byType(TextField).first, email);
+  // On a phone the link is below the fold.
+  final link = find.text("Forgot your password, or don't have one? Send me a code by email");
+  await tester.ensureVisible(link);
+  await tester.tap(link);
   await tester.pumpAndSettle();
 }
 
@@ -50,7 +65,7 @@ void main() {
   testWidgets('email, then the code: signs in with both', (tester) async {
     final auth = FakeSignIn();
     await _pump(tester, auth);
-    expect(find.textContaining('No password needed'), findsOneWidget);
+    expect(find.textContaining("No password? We'll email you a code"), findsOneWidget);
 
     await _askForCode(tester, '  maria@example.com ');
     expect(auth.sent, ['maria@example.com']);
@@ -67,7 +82,7 @@ void main() {
     await _pump(tester, auth);
     await _askForCode(tester, 'eve@example.com');
     expect(find.textContaining('invite-only'), findsOneWidget);
-    expect(find.text('Send me a code'), findsOneWidget, reason: 'still asking for the email');
+    expect(find.text('Log in'), findsOneWidget, reason: 'still asking for the email');
   });
 
   testWidgets('a typo in the email is caught before anything is sent', (tester) async {
@@ -115,14 +130,14 @@ void main() {
     await _askForCode(tester, 'maria@example.com');
     await tester.tap(find.text('Use a different email'));
     await tester.pumpAndSettle();
-    expect(find.text('Send me a code'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
     expect(find.byKey(const ValueKey('code')), findsNothing);
   });
 
   testWidgets('"I already have a code" goes to the code without sending one', (tester) async {
     final auth = FakeSignIn();
     await _pump(tester, auth);
-    await tester.enterText(find.byType(TextField), 'maria@example.com');
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
     await tester.tap(find.text('I already have a code'));
     await tester.pumpAndSettle();
     expect(auth.sent, isEmpty);
@@ -148,6 +163,139 @@ void main() {
     await _pump(tester, auth);
     await _askForCode(tester, 'maria@example.com');
     expect(find.textContaining('invite-only'), findsOneWidget);
+  });
+
+  const codeLink = "Forgot your password, or don't have one? Send me a code by email";
+
+  testWidgets('email and password log in', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(auth.passwordLogins, [('maria@example.com', 'Secret123')]);
+  });
+
+  testWidgets('a wrong password says so without saying which', (tester) async {
+    final auth = FakeSignIn()
+      ..passwordError = const AuthApiException('x', statusCode: '400', code: 'invalid_credentials');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Nope1234');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't match"), findsOneWidget);
+    expect(find.text('maria@example.com'), findsOneWidget);
+    expect(find.text('Nope1234'), findsOneWidget);
+  });
+
+  testWidgets('too many password tries says to wait', (tester) async {
+    final auth = FakeSignIn()..passwordError = const AuthApiException('x', statusCode: '429');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Nope1234');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Too many tries'), findsOneWidget);
+  });
+
+  testWidgets('no password: asks for one, sends nothing', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type your password, or get a code by email below.'), findsOneWidget);
+    expect(auth.passwordLogins, isEmpty);
+    expect(auth.sent, isEmpty);
+  });
+
+  testWidgets('the code link sends a code to the typed email', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text(codeLink));
+    await tester.pumpAndSettle();
+    expect(auth.sent, ['maria@example.com']);
+    expect(find.byKey(const ValueKey('code')), findsOneWidget);
+  });
+
+  testWidgets('the code link with no email sends nothing', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.tap(find.text(codeLink));
+    await tester.pumpAndSettle();
+    expect(find.text('Type your email address.'), findsOneWidget);
+    expect(auth.sent, isEmpty);
+  });
+
+  testWidgets('an expired link opens pre-filled', (tester) async {
+    expiredLink.value = 'lia@example.com';
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    expect(find.text('lia@example.com'), findsOneWidget);
+    expect(find.textContaining('has expired or was already used'), findsOneWidget);
+    expect(expiredLink.value, isNull);
+    expect(find.text('Log in'), findsNothing);
+    await tester.tap(find.text('Send me a new one'));
+    await tester.pumpAndSettle();
+    expect(auth.sent, ['lia@example.com']);
+  });
+
+  testWidgets('typing a password after an expired link brings back Log in', (tester) async {
+    expiredLink.value = 'lia@example.com';
+    await _pump(tester, FakeSignIn());
+    await tester.enterText(find.byType(TextField).last, 'S');
+    await tester.pumpAndSettle();
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Send me a new one'), findsNothing);
+  });
+
+  testWidgets('sending a code clears the password field', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text(codeLink));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use a different email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Secret123'), findsNothing);
+  });
+
+  testWidgets('an unconfirmed email gets the wrong-password message', (tester) async {
+    final auth = FakeSignIn()
+      ..passwordError = const AuthApiException('x', statusCode: '400', code: 'email_not_confirmed');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't match"), findsOneWidget);
+  });
+
+  testWidgets('an unexpected password error says something went wrong', (tester) async {
+    final auth = FakeSignIn()..passwordError = const AuthApiException('boom', statusCode: '500');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+  });
+
+  testWidgets('another 400 is not taken for a wrong password', (tester) async {
+    final auth = FakeSignIn()
+      ..passwordError = const AuthApiException('x', statusCode: '400', code: 'validation_failed');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't match"), findsNothing);
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
   });
 
   testWidgets('fits on a phone', (tester) async {

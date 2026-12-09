@@ -2,7 +2,7 @@
   "@@locale": "en",
   "appTitle": "Cookbook",
   "email": "Email",
-  "loginIntro": "Type your email and we'll send you a 6-digit code. No password needed.",
+  "loginIntro": "Type your email and password. No password? We'll email you a code.",
   "loginSendCode": "Send me a code",
   "loginCodeSent": "We sent a code to {email}. It can take a minute: look in spam too.",
   "@loginCodeSent": {
@@ -345,5 +345,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "password": "Password",
+  "loginWithPassword": "Log in",
+  "loginNoPasswordLink": "Forgot your password, or don't have one? Send me a code by email",
+  "loginNoPassword": "Type your password, or get a code by email below.",
+  "loginWrongPassword": "That email and password don't match. Try again, or get a code by email.",
+  "loginLinkExpired": "This link has expired or was already used. We can send you a new one.",
+  "loginSendNewLink": "Send me a new one",
+  "passwordShow": "Show password",
+  "passwordOfferTitle": "Choose a password for next time",
+  "passwordOfferText": "Next time you can log in with your email and this password, without waiting for an email.",
+  "passwordRule": "At least 8 characters, with a lowercase letter, a capital letter and a number.",
+  "passwordSave": "Save password",
+  "passwordNotNow": "Not now",
+  "passwordSaved": "Password saved.",
+  "passwordSet": "Set a password",
+  "passwordChange": "Change password"
 }

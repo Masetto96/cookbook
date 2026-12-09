@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config.dart';
+import 'ui/address_bar.dart';
+import 'ui/email_link.dart';
+import 'ui/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +21,14 @@ Future<void> main() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabaseAnonKey,
   );
+
+  final link = EmailLink.fromUri(Uri.base);
+  if (link != null) {
+    await openEmailLink(link, const SupabaseEmailSignIn(),
+        signedIn: () => Supabase.instance.client.auth.currentSession != null,
+        currentEmail: () => Supabase.instance.client.auth.currentUser?.email);
+    clearAddressQuery();
+  }
 
   runApp(const CookbookApp());
 }

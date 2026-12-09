@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -37,6 +38,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _filter = TextEditingController();
 
   bool get _isMe => widget.userId == Repository.instance.myId;
+
+  late Future<bool> _hasPassword = _askHasPassword();
+
+  Future<bool> _askHasPassword() => Repository.instance.hasPassword().catchError((_) => false);
 
   @override
   void initState() {
@@ -197,6 +202,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onSelected: _setLanguage,
         ),
         const Gap(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Transform.translate(
+            offset: const Offset(-10, 0),
+            child: FutureBuilder<bool>(
+              future: _hasPassword,
+              builder: (context, snap) => TextButton.icon(
+                onPressed: () async {
+                  await context.push('/password');
+                  if (mounted) setState(() => _hasPassword = _askHasPassword());
+                },
+                icon: const Icon(Icons.key_outlined, size: 18),
+                label: Text(snap.data == true ? l.passwordChange : l.passwordSet),
+              ),
+            ),
+          ),
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Transform.translate(

@@ -92,6 +92,12 @@ class Repository {
     return _rows(data).map(PersonResult.fromMap).toList();
   }
 
+  /// Whether I have chosen a password (the server knows; the app cannot see it).
+  Future<bool> hasPassword() async {
+    final data = await _db.rpc('has_password');
+    return data == true;
+  }
+
   /// Whether I follow [userId] (I can only see whom I follow).
   Future<bool> isFollowing(String userId) async {
     final rows = await _db.from('follows').select('followee_id').eq('followee_id', userId);

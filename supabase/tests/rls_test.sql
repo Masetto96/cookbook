@@ -817,6 +817,96 @@ select t.fails($$insert into private.allowed_emails (email) values ('eve@example
                'members cannot add to the invite list');
 select t.fails($$select private.before_user_created('{}')$$, 'members cannot call the hook');
 
+-- Welcome email and passwords ----------------------------------------------------
+reset role;
+-- No secrets: nothing is sent.
+delete from net.sent;
+insert into private.allowed_emails (email) values ('quiet@example.com');
+select t.ok((select count(*) = 0 from net.sent where url like '%/auth/v1/otp'),
+            'without project_url/anon_key no welcome email is asked for');
+
+insert into vault.decrypted_secrets values
+  ('project_url', 'https://proj.supabase.co'), ('anon_key', 'anon-test');
+insert into private.allowed_emails (email, name) values (' Lia@Example.com ', 'Nonna Lia');
+select t.ok((select count(*) = 1 from net.sent
+              where url = 'https://proj.supabase.co/auth/v1/otp'
+                and body = '{"email":"lia@example.com","create_user":true}'
+                and headers ->> 'apikey' = 'anon-test'),
+            'adding an address asks Auth to email it, trimmed and lower-cased');
+
+-- Removing / correcting addresses.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'lia@example.com');
+insert into private.allowed_emails (email) values ('typo@gmial.com');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a2', 'typo@gmial.com');
+update private.allowed_emails set email = 'typo@gmail.com' where email = 'typo@gmial.com';
+select t.ok((select count(*) = 1 from net.sent
+              where url = 'https://proj.supabase.co/auth/v1/otp'
+                and body = '{"email":"typo@gmail.com","create_user":true}'),
+            'correcting an address emails the corrected one');
+select count(*) as sent_before from net.sent \gset
+select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a2'),
+            'correcting an address removes the account made for the typo');
+select t.ok(not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'),
+            'and its profile');
+update private.allowed_emails set email = 'LIA@example.com' where lower(btrim(email)) = 'lia@example.com';
+select t.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1'),
+            'changing only the case keeps the account');
+select t.ok((select count(*) = :sent_before from net.sent), 'and sends no new email');
+delete from private.allowed_emails where lower(btrim(email)) = 'lia@example.com';
+select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1'),
+            'deleting an address removes an account that never signed in');
+delete from private.allowed_emails where lower(btrim(email)) = 'maria@example.com';
+select t.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000f1'),
+            'deleting the address of someone who signed in keeps their account');
+-- (f1 = maria: confirmed, with password '$2a$mine', by the invite-list tests above.
+--  f2 = nina: unconfirmed, no password.)
+
+-- has_password: only a password chosen on a confirmed account counts.
+-- f5: joined before passwords were forgotten at confirmation, so it still has
+-- the random password Auth gave it at creation (never updated since).
+-- f6: its only password was set before confirming, so it was forgotten.
+insert into auth.users (id, email, encrypted_password, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000f5', 'early@example.com', '$2a$random64', now());
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000f6', 'late@example.com');
+update auth.users set encrypted_password = '$2a$before' where id = '00000000-0000-0000-0000-0000000000f6';
+update auth.users set email_confirmed_at = now(), encrypted_password = encrypted_password
+ where id = '00000000-0000-0000-0000-0000000000f6';
+select t.ok(not exists (select 1 from private.chosen_passwords
+                         where user_id = '00000000-0000-0000-0000-0000000000f6'),
+            'a password forgotten at confirmation is not noted as chosen');
+-- Auth rewrites the whole row on sign-in: an unchanged password is not a new one.
+update auth.users set encrypted_password = encrypted_password, email_confirmed_at = email_confirmed_at
+ where id = '00000000-0000-0000-0000-0000000000f5';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000f1');
+select t.ok(public.has_password(), 'has_password is true for a member who chose a password after confirming');
+select t.login('00000000-0000-0000-0000-0000000000f2');
+select t.ok(not public.has_password(), 'has_password is false without one');
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(not public.has_password(), 'has_password is false for the random password an account was made with');
+select t.login('00000000-0000-0000-0000-0000000000f4');
+select t.ok(not public.has_password(), 'has_password is false for a password an account was made with');
+select t.login('00000000-0000-0000-0000-0000000000f6');
+select t.ok(not public.has_password(), 'has_password is false when the only password was set before confirming');
+select t.fails($$select * from private.chosen_passwords$$, 'members cannot read the chosen passwords list');
+reset role;
+update auth.users set encrypted_password = '$2a$chosen' where id = '00000000-0000-0000-0000-0000000000f5';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(public.has_password(), 'has_password is true once that member chooses one');
+reset role;
+update auth.users set encrypted_password = '' where id = '00000000-0000-0000-0000-0000000000f5';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(not public.has_password(), 'has_password is false again when the password is removed');
+reset role;
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select t.fails($$select public.has_password()$$, 'anon cannot ask has_password');
+reset role;
+delete from vault.decrypted_secrets where name in ('project_url', 'anon_key');
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -832,6 +922,7 @@ select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read in
 select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
 select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
 select t.fails($$select * from private.allowed_emails$$, 'anon cannot read the invite list');
+select t.fails($$select * from private.chosen_passwords$$, 'anon cannot read the chosen passwords list');
 select t.fails($$select private.before_user_created('{}')$$, 'anon cannot call the hook');
 select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
 select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
