@@ -122,6 +122,79 @@ void main() {
             isFalse));
   });
 
+  group('signing in from the login page', () {
+    late bool signedIn;
+    late GoRouter router;
+    late FakePasswordAccount a;
+
+    Future<void> pumpAtLogin(WidgetTester tester) async {
+      signedIn = false;
+      a = FakePasswordAccount()..hasGate = Completer<void>();
+      router = GoRouter(
+        initialLocation: '/login',
+        redirect: (_, s) {
+          final atLogin = s.matchedLocation == '/login';
+          if (!signedIn) return atLogin ? null : '/login';
+          return atLogin ? '/' : null;
+        },
+        routes: [
+          GoRoute(
+              path: '/login',
+              builder: (_, __) => const Scaffold(body: Text('login'))),
+          GoRoute(
+              path: '/', builder: (_, __) => const Scaffold(body: Text('home'))),
+          GoRoute(
+              path: '/password',
+              builder: (_, s) => Scaffold(
+                  body: PasswordScreen(
+                      first: s.uri.queryParameters['first'] == '1',
+                      account: a))),
+        ],
+      );
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp.router(
+        theme: buildNotebookTheme(Brightness.light),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      ));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.toString(), '/login');
+    }
+
+    testWidgets('the redirect home during the checks still gets the offer',
+        (tester) async {
+      await pumpAtLogin(tester);
+      signedIn = true;
+      final offer = offerPasswordIfNeeded(router, a);
+      router.refresh();
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.toString(), '/');
+      a.hasGate!.complete();
+      await offer;
+      await tester.pumpAndSettle();
+      expect(a.marked, isTrue);
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/password?first=1');
+    });
+
+    testWidgets('still at the login page when the checks end: offered too',
+        (tester) async {
+      await pumpAtLogin(tester);
+      signedIn = true;
+      final offer = offerPasswordIfNeeded(router, a);
+      a.hasGate!.complete();
+      await offer;
+      await tester.pumpAndSettle();
+      expect(a.marked, isTrue);
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/password?first=1');
+    });
+  });
+
   testWidgets('a member who moved on during the checks is left there',
       (tester) async {
     final a = FakePasswordAccount()..hasGate = Completer<void>();

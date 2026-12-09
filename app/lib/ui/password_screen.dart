@@ -69,12 +69,16 @@ Future<bool> shouldOfferPassword(PasswordAccount a) async {
 /// After signing in: if it is time, take note that the offer was made (first,
 /// so it is shown once even if the tab is closed), then show it. If the member
 /// went to another page while the checks ran, they are left there and the
-/// offer waits for the next sign-in.
+/// offer waits for the next sign-in. Being taken from the login page to home
+/// on sign-in is not moving: that is the usual case.
 Future<void> offerPasswordIfNeeded(GoRouter router, PasswordAccount a) async {
   if (_offering) return;
   _offering = true;
   try {
-    String location() => router.routeInformationProvider.value.uri.toString();
+    String location() {
+      final uri = router.routeInformationProvider.value.uri;
+      return uri.path == '/login' ? '/' : uri.toString();
+    }
     final start = location();
     if (!await shouldOfferPassword(a)) return;
     final here = location();
@@ -85,7 +89,7 @@ Future<void> offerPasswordIfNeeded(GoRouter router, PasswordAccount a) async {
       // Not marked means it could be offered at every sign-in: skip it instead.
       return;
     }
-    final next = (here == '/' || here == '/login' || here.startsWith('/password')) ? '' : '&next=${Uri.encodeComponent(here)}';
+    final next = (here == '/' || here.startsWith('/password')) ? '' : '&next=${Uri.encodeComponent(here)}';
     router.go('/password?first=1$next');
   } finally {
     _offering = false;
