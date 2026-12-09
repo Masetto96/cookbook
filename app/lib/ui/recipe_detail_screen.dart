@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,7 +22,7 @@ Future<void> Function(Uri uri) openExternalLink =
     (uri) async => await launchUrl(uri, mode: LaunchMode.externalApplication);
 
 /// A recipe as a notebook spread: on the left page its drawing, title, who
-/// wrote it, the servings and the ingredients with the utensils; on the right
+/// wrote it and when, the servings and the ingredients with the utensils; on the right
 /// the method, then what people do with it. On phones, one page, in that order.
 class RecipeDetailScreen extends StatefulWidget {
   const RecipeDetailScreen({super.key, required this.recipeId});
@@ -417,6 +418,11 @@ class _AuthorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
+    final style = n.small.copyWith(fontSize: 15, height: 1.3);
+    final created = card.createdAt;
+    final date = created == null
+        ? null
+        : DateFormat.yMMMMd(Localizations.localeOf(context).toLanguageTag()).format(created.toLocal());
     return Align(
       alignment: Alignment.centerLeft,
       child: PaperTap(
@@ -429,7 +435,15 @@ class _AuthorRow extends StatelessWidget {
             children: [
               CookAvatar(avatarKey: card.authorAvatarKey, colorKey: card.authorAvatarColor, size: 28),
               const SizedBox(width: 8),
-              Flexible(child: Text(card.authorDisplayName, style: n.small.copyWith(fontSize: 15, height: 1.3))),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: card.authorDisplayName),
+                    if (date != null) TextSpan(text: ' · $date', style: TextStyle(color: n.pencil)),
+                  ]),
+                  style: style,
+                ),
+              ),
             ],
           ),
         ),

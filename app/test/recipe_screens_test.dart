@@ -312,6 +312,11 @@ void main() {
       });
     }
 
+    testWidgets('says when it was written, after who wrote it', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      expect(find.textContaining('· December 4, 2026'), findsOneWidget);
+    });
+
     testWidgets('says nothing about a source when there is none', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
       expect(find.textContaining('Adapted from'), findsNothing);
