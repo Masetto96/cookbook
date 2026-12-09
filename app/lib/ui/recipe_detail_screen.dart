@@ -389,6 +389,8 @@ class _Header extends StatelessWidget {
           header: true,
           child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
         ),
+        // One empty rule between the title and who wrote it.
+        const SizedBox(height: Rules.pitch),
         OnRules(child: _AuthorRow(card: card)),
         if (recipe.parent != null)
           OnRules(
