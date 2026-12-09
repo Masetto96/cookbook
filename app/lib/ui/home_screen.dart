@@ -779,7 +779,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final l = AppLocalizations.of(context);
     final all = _favorites ?? const <RecipeCard>[];
     final loading = _favorites == null && _error == null;
-    final shown = all.where((r) => matchesFilter(r, _filter.text)).toList();
+    final shown = filterRecipes(all, _filter.text);
     final nothingFound = all.isNotEmpty && shown.isEmpty;
     final filtering = all.length >= kFilterFrom;
     final title = [
