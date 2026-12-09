@@ -98,6 +98,7 @@ class FakeRepository extends Repository {
     _card('r10', 'Polpette al sugo', 'u3', _s, icon: 'meat', utensils: ['pan']),
     _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
     _card('r12', 'Torta di mele', 'u1', _d,
+        iconColor: 'saffron',
         servings: 8, utensils: ['oven', 'baking_tin', 'whisk'], sourceUrl: 'https://blog.example.com/torta'),
     _card('r13', 'Tiramisù classico', 'u4', _d, icon: 'cake', servings: 6),
     _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', servings: 2),

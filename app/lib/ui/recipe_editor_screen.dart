@@ -74,6 +74,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   String? _kind; // nothing preselected for a new recipe
   String? _icon; // null = the kind's default drawing
+  String? _iconColor; // null = the notebook's ink
   int _servings = 4;
   bool _isFork = false;
 
@@ -128,6 +129,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _forkNote.text = widget.recipeId == null ? '' : c.forkNote ?? '';
       _kind = c.kind;
       _icon = c.icon;
+      _iconColor = c.iconColor;
       _servings = c.servings;
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
@@ -184,6 +186,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         kind: _kind!,
         servings: _servings,
         icon: _icon,
+        iconColor: _iconColor,
         parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
         forkNote: _isFork ? optional(_forkNote) : null,
         ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
@@ -254,6 +257,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 selected: _icon,
                 fallback: fallback,
                 onChanged: (key) => setState(() => _icon = key),
+                color: _iconColor,
+                onColorChanged: (c) => setState(() => _iconColor = c),
               ),
             ),
           ),

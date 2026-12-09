@@ -262,6 +262,110 @@ void main() {
     expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
   });
 
+  testWidgets('the ink picker: ink is the default, choose one, back to ink', (tester) async {
+    String? selected;
+    final changes = <String?>[];
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeInkPicker(
+        selected: selected,
+        onChanged: (c) {
+          changes.add(c);
+          setState(() => selected = c);
+        },
+      ),
+    )));
+    bool isSelected(String label) => tester.widget<Semantics>(_choice(label)).properties.selected == true;
+
+    for (final label in ['Blue-black', 'Tomato', 'Basil', 'Saffron', 'Plum', 'Olive']) {
+      expect(_choice(label), findsOneWidget, reason: label);
+    }
+    expect(isSelected('Blue-black'), isTrue, reason: 'nothing chosen is ink');
+
+    await tester.tap(_choice('Basil'));
+    await tester.pump();
+    expect(changes, ['basil']);
+    expect(isSelected('Basil'), isTrue);
+    expect(isSelected('Blue-black'), isFalse);
+
+    // Ink is stored as nothing chosen.
+    await tester.tap(_choice('Blue-black'));
+    await tester.pump();
+    expect(changes, ['basil', null]);
+    expect(isSelected('Blue-black'), isTrue);
+
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  testWidgets('the editor: picking an ink keeps the menu open and recolours the drawings', (tester) async {
+    await pumpNotebook(tester, location: '/new/write');
+    final drawing = _choice('Change the drawing');
+    ColorFilter? anchorInk() => tester
+        .widget<SvgPicture>(find.descendant(of: find.byType(RecipeIconMenu), matching: find.byType(SvgPicture)).first)
+        .colorFilter;
+    ColorFilter? inkOf(String choice) =>
+        tester.widget<SvgPicture>(find.descendant(of: _choice(choice), matching: find.byType(SvgPicture))).colorFilter;
+    final plum = avatarColors['plum']!;
+
+    await tester.ensureVisible(drawing);
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
+    await tester.tap(_choice('Plum'));
+    await tester.pumpAndSettle();
+
+    // Still open, every drawing now in plum; the automatic one on the page stays faint.
+    expect(_choice('Fish'), findsOneWidget);
+    expect(tester.widget<Semantics>(_choice('Plum')).properties.selected, isTrue);
+    expect(inkOf('Fish'), ColorFilter.mode(plum.withValues(alpha: 0.72), BlendMode.srcIn));
+    expect(inkOf('Pot (automatic)'), ColorFilter.mode(plum, BlendMode.srcIn));
+    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.35), BlendMode.srcIn));
+
+    // A drawing still closes it, and stands on the page in plum.
+    await tester.tap(_choice('Fish'));
+    await tester.pumpAndSettle();
+    expect(_choice('Fish'), findsNothing);
+    expect(anchorInk(), ColorFilter.mode(plum, BlendMode.srcIn));
+  });
+
+  group('the ink is saved', () {
+    Future<void> tapText(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('editing my recipe keeps its ink', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.iconColor, 'saffron');
+    });
+
+    testWidgets('editing my recipe changes its ink, or back to ink', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      await tapText(tester, _choice('Change the drawing'));
+      await tapText(tester, _choice('Basil'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.last.iconColor, 'basil');
+
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      await tapText(tester, _choice('Change the drawing'));
+      await tapText(tester, _choice('Blue-black'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.last.iconColor, isNull);
+    });
+
+    testWidgets('"Make it my way" starts in the original\'s ink', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r3');
+      await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.iconColor, 'tomato');
+    });
+  });
+
   testWidgets('the drawing menu works from the keyboard', (tester) async {
     String? selected;
     await tester.pumpWidget(_app(StatefulBuilder(
