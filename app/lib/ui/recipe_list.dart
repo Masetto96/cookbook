@@ -10,11 +10,21 @@ import 'widgets/recipe_icon.dart';
 
 /// One recipe in a list, written across two lines of the page: its drawing
 /// standing on the rule, the title in handwriting, the author in pencil.
+/// Without an author it says sweet or savoury instead, unless [showKind] is
+/// off (the list already sits under a "Savoury" or "Sweet" heading): then the
+/// title alone stands on the rule beside the drawing.
 class RecipeRow extends StatelessWidget {
-  const RecipeRow({super.key, required this.recipe, this.showAuthor = true, this.onReturn});
+  const RecipeRow({
+    super.key,
+    required this.recipe,
+    this.showAuthor = true,
+    this.showKind = true,
+    this.onReturn,
+  });
 
   final RecipeCard recipe;
   final bool showAuthor;
+  final bool showKind;
 
   /// Called after coming back from the recipe's page (to refresh lists).
   final VoidCallback? onReturn;
@@ -24,7 +34,9 @@ class RecipeRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
-    final meta = showAuthor ? recipe.authorDisplayName : kind;
+    final meta = showAuthor ? recipe.authorDisplayName : (showKind ? kind : null);
+
+    final title = Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
 
     Widget line(Widget child) => SizedBox(
           height: Rules.pitch,
@@ -50,14 +62,10 @@ class RecipeRow extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                // A title alone goes on the second line, beside the drawing.
                 children: [
-                  line(Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle)),
-                  line(Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: n.small,
-                  )),
+                  line(meta == null ? const Text('') : title),
+                  line(meta == null ? title : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small)),
                 ],
               ),
             ),
@@ -100,6 +108,7 @@ List<Widget> recipeLines(
   bool loading = false,
   Object? error,
   bool showAuthor = true,
+  bool showKind = true,
   VoidCallback? onReturn,
 }) {
   if (recipes.isEmpty) {
@@ -107,11 +116,13 @@ List<Widget> recipeLines(
     if (error != null) return [PencilNote(AppLocalizations.of(context).genericError)];
     return [PencilNote(emptyText)];
   }
-  // A blank line between two recipes, so each reads as one entry.
+  // A blank line between two recipes, so each reads as one entry. A title
+  // alone already has the blank line above it in its own row.
+  final spaced = showAuthor || showKind;
   return [
     for (final (i, r) in recipes.indexed) ...[
-      if (i > 0) Gap(1, ValueKey('gap-${r.id}')),
-      RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, onReturn: onReturn),
+      if (i > 0 && spaced) Gap(1, ValueKey('gap-${r.id}')),
+      RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, showKind: showKind, onReturn: onReturn),
     ],
     if (loading) const LoadingLine(),
   ];

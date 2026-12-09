@@ -89,13 +89,15 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
     final loading = _recipes == null && _error == null;
     final none = all.isEmpty && !loading && _error == null;
 
-    List<Widget> list(Iterable<RecipeCard> recipes, String empty) => recipeLines(
+    List<Widget> list(Iterable<RecipeCard> recipes, String empty, {bool showKind = false}) => recipeLines(
           context,
           recipes.toList(),
           emptyText: empty,
           loading: loading,
           error: _error,
           showAuthor: false,
+          // Under a "Savoury" / "Sweet" heading, or the switch picks one kind.
+          showKind: showKind,
           onReturn: _load,
         );
 
@@ -125,7 +127,8 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
             else ...[
               KindChoice(kind: _kind, onChanged: (k) => setState(() => _kind = k)),
               const Gap(),
-              ...list(shown, l.noRecipes),
+              // "All" mixes both kinds, so each recipe still says which.
+              ...list(shown, l.noRecipes, showKind: _kind == null),
             ],
           ],
         ),
