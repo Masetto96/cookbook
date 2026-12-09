@@ -104,6 +104,33 @@ void main() {
     });
   }
 
+  test('rings every 64 px, centred', () {
+    final ys = ringCentres(800);
+    expect(ys.length, 11);
+    for (var i = 1; i < ys.length; i++) {
+      expect(ys[i] - ys[i - 1], 64);
+    }
+    expect(ys.first, closeTo(800 - ys.last, 0.01));
+  });
+
+  test('rings are the cover colour by day, lighter indigo at night', () {
+    expect(ringColour(Notebook.day()), Notebook.day().cover);
+    expect(ringColour(Notebook.night()), const Color(0xFF6F7399));
+  });
+
+  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+    testWidgets('$size: the rings are drawn, no grey wire', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final rings = find.byKey(const ValueKey('rings'));
+      final painter = tester.widget<CustomPaint>(rings).foregroundPainter!;
+      final page = tester.getSize(rings);
+      void draw(Canvas c) => painter.paint(c, page);
+      // Each ring: its flat shade, then the ring itself. One ring per place, no twins.
+      expect(draw, paints..path()..path(color: Notebook.day().cover));
+      expect(draw, paintsExactlyCountTimes(#drawPath, 2 * ringCentres(page.height).length));
+    });
+  }
+
   testWidgets('a link to a recipe opens the notebook straight away', (tester) async {
     await pumpNotebook(tester, location: '/recipe/r1');
     expect(cover, findsNothing);

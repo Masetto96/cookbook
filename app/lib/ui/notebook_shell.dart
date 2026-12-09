@@ -157,7 +157,7 @@ class _NotebookShellState extends State<NotebookShell> {
           // The table shows around the notebook; the tabs stick out on the right.
           final spread = wide
               ? Rect.fromLTRB(24, 20, box.maxWidth - 24 - _IndexTab.out, box.maxHeight - 26)
-              : Rect.fromLTRB(4, 6, box.maxWidth - _Strip.out - 4, box.maxHeight - 10);
+              : Rect.fromLTRB(8, 6, box.maxWidth - _Strip.out - 4, box.maxHeight - 10);
           // Shut, on a wide screen, the notebook is one page wide, in the middle.
           final shutWidth = math.min(spread.width / 2, spread.height * 0.78);
           final book = open || !wide
@@ -237,10 +237,78 @@ class _Book extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
-    return PaperSheet(
-      child: CustomPaint(foregroundPainter: _SpinePainter(n, wide: wide), child: child),
+    // The rings go outside the paper's clip: on a phone they arc off its edge.
+    return CustomPaint(
+      key: const ValueKey('rings'),
+      foregroundPainter: _RingsPainter(n, wide: wide),
+      child: PaperSheet(
+        child: CustomPaint(foregroundPainter: _SpinePainter(n, wide: wide), child: child),
+      ),
     );
   }
+}
+
+/// How far apart the rings are.
+const double _ringPitch = 64;
+
+/// Where the rings go down a page [height] tall: every [_ringPitch], the set
+/// in the middle.
+@visibleForTesting
+List<double> ringCentres(double height) {
+  final count = ((height - _ringPitch) / _ringPitch).floor();
+  final top = (height - (count - 1) * _ringPitch) / 2;
+  return [for (var i = 0; i < count; i++) top + i * _ringPitch];
+}
+
+/// The rings are the cover's indigo; at night a lighter one, to show on the table.
+@visibleForTesting
+Color ringColour(Notebook n) => n.isNight ? const Color(0xFF6F7399) : n.cover;
+
+/// Flat rings, each through a punched hole: across the gap of a spread, or on
+/// a phone from a hole near the page's left edge off to its left.
+class _RingsPainter extends CustomPainter {
+  const _RingsPainter(this.n, {required this.wide});
+
+  final Notebook n;
+  final bool wide;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hole = Paint()..color = n.table;
+    final holeEdge = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    Paint stroke(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final ring = stroke(ringColour(n));
+    final shade = stroke(n.shadow.withValues(alpha: n.isNight ? 0.4 : 0.18));
+
+    final x = size.width / 2;
+    for (final y in ringCentres(size.height)) {
+      // A spread: from a hole on each side of the gap. A phone: from a hole
+      // near the edge to just off the page.
+      final (a, b, rise) = wide
+          ? (Offset(x - 13, y), Offset(x + 13, y), 8.0)
+          : (Offset(9, y), Offset(-4, y), 7.0);
+      for (final c in wide ? [a, b] : [a]) {
+        final r = Rect.fromCircle(center: c, radius: 2.5);
+        canvas.drawOval(r, hole);
+        canvas.drawOval(r, holeEdge);
+      }
+      final path = Path()
+        ..moveTo(a.dx, a.dy)
+        ..quadraticBezierTo((a.dx + b.dx) / 2, y - rise, b.dx, b.dy);
+      canvas.drawPath(path.shift(const Offset(0, 2.5)), shade);
+      canvas.drawPath(path, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingsPainter old) => old.n != n || old.wide != wide;
 }
 
 class _SpinePainter extends CustomPainter {
@@ -249,14 +317,8 @@ class _SpinePainter extends CustomPainter {
   final Notebook n;
   final bool wide;
 
-  /// The gap between the two pages of a spread, and how far each punched
-  /// hole is from it.
+  /// The gap between the two pages of a spread.
   static const double gap = 12;
-  static const double holeIn = 13;
-
-  /// Between two pairs of rings, and between the two rings of a pair.
-  static const double pitch = 46;
-  static const double twin = 9;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -278,50 +340,6 @@ class _SpinePainter extends CustomPainter {
     final right = Rect.fromLTRB(x + gap / 2, 0, x + gap / 2 + 18, size.height);
     canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
     canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
-
-    // Twin wire rings, through a hole in each page.
-    final metal = n.isNight ? const Color(0xFF8E919C) : const Color(0xFF9A9DA6);
-    final edge = n.isNight ? const Color(0xFF4A4D58) : const Color(0xFF6B6E78);
-    final shine = n.isNight ? const Color(0xFFC9CCD4) : const Color(0xFFF1F2F5);
-    final hole = Paint()..color = n.table;
-    final holeEdge = Paint()
-      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final shadow = Paint()
-      ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    Paint wire(Color c, double w) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round;
-    final body = wire(edge, 3.6), face = wire(metal, 2.4), light = wire(shine, 0.9);
-
-    final count = ((size.height - pitch) / pitch).floor();
-    final top = (size.height - (count - 1) * pitch) / 2;
-    for (var i = 0; i < count; i++) {
-      for (final dy in [-twin / 2, twin / 2]) {
-        final y = top + i * pitch + dy;
-        final a = Offset(x - holeIn, y), b = Offset(x + holeIn, y);
-        for (final c in [a, b]) {
-          final r = Rect.fromCenter(center: c, width: 5, height: 5);
-          canvas.drawOval(r, hole);
-          canvas.drawOval(r, holeEdge);
-        }
-        // The ring arches over the gap, from one hole to the other.
-        final ring = Path()
-          ..moveTo(a.dx, a.dy)
-          ..quadraticBezierTo(x, y - 9, b.dx, b.dy);
-        canvas.drawPath(ring.shift(const Offset(0, 3)), shadow);
-        canvas.drawPath(ring, body);
-        canvas.drawPath(ring, face);
-        canvas.drawPath(ring.shift(const Offset(0, -0.8)), light);
-      }
-    }
   }
 
   @override
