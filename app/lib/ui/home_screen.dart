@@ -746,6 +746,7 @@ class FavoritesScreen extends StatefulWidget {
 class _FavoritesScreenState extends State<FavoritesScreen> {
   List<RecipeCard>? _favorites;
   Object? _error;
+  final _filter = TextEditingController();
 
   @override
   void initState() {
@@ -757,13 +758,17 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   void dispose() {
     recipesChanged.removeListener(_load);
+    _filter.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final favorites = await Repository.instance.favoriteRecipes();
-      if (mounted) setState(() => _favorites = favorites);
+      if (!mounted) return;
+      setState(() => _favorites = favorites);
+      // A short list has no filter line: nothing may stay hidden behind it.
+      if (favorites.length < kFilterFrom) _filter.clear();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -774,6 +779,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final l = AppLocalizations.of(context);
     final all = _favorites ?? const <RecipeCard>[];
     final loading = _favorites == null && _error == null;
+    final shown = all.where((r) => matchesFilter(r, _filter.text)).toList();
+    final nothingFound = all.isNotEmpty && shown.isEmpty;
+    final filtering = all.length >= kFilterFrom;
+    final title = [
+      PageTitle(l.tabSaved),
+      if (filtering)
+        ListFilter(key: const ValueKey('list-filter'), controller: _filter, onChanged: (_) => setState(() {})),
+    ];
 
     List<Widget> list(Iterable<RecipeCard> recipes, String empty) =>
         recipeLines(context, recipes.toList(), emptyText: empty, loading: loading, error: _error, onReturn: _load);
@@ -784,26 +797,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         right: const SizedBox(),
         phone: PageScroll(
           onRefresh: _load,
-          children: [PageTitle(l.tabSaved), ...list(all, l.noFavorites)],
+          children: [...title, ...list(shown, nothingFound ? l.noFilterResults : l.noFavorites)],
         ),
       );
     }
 
-    final savoury = all.where((r) => r.kind != RecipeKind.sweet);
-    final sweet = all.where((r) => r.kind == RecipeKind.sweet);
+    final savoury = shown.where((r) => r.kind != RecipeKind.sweet);
+    final sweet = shown.where((r) => r.kind == RecipeKind.sweet);
     return NotebookPages(
       left: PageScroll(children: [
-        PageTitle(l.tabSaved),
+        ...title,
         if (all.isEmpty && !loading)
           PencilNote(l.noFavorites)
+        else if (nothingFound)
+          PencilNote(l.noFilterResults)
         else ...[
           SectionHeading(l.kindSavoury),
           ...list(savoury, '–'),
         ],
       ]),
       right: PageScroll(children: [
-        const Gap(3),
-        if (all.isNotEmpty || loading) ...[
+        // Level with the left page, whose filter line takes one more.
+        Gap(filtering ? 4 : 3),
+        if ((all.isNotEmpty || loading) && !nothingFound) ...[
           SectionHeading(l.kindSweet),
           ...list(sweet, '–'),
         ],
