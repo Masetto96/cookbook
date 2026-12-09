@@ -742,4 +742,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.feedback, ['Lovely notebook']);
   });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the About page links to the code on GitHub and to Ko-fi', (tester) async {
+      final opened = <Uri>[];
+      openExternalLink = (uri) async => opened.add(uri);
+      await pumpNotebook(tester, size: size, location: '/about');
+      expect(tester.takeException(), isNull);
+
+      final github = find.widgetWithText(OutlinedButton, 'Code on GitHub');
+      await tester.ensureVisible(github);
+      await tester.tap(github);
+      await tester.pumpAndSettle();
+
+      final kofi = find.widgetWithText(OutlinedButton, 'Buy me a coffee');
+      await tester.ensureVisible(kofi);
+      await tester.tap(kofi);
+      await tester.pumpAndSettle();
+
+      expect(opened, [Uri.parse('https://github.com/Masetto96/cookbook'), Uri.parse('https://ko-fi.com/ricettario')]);
+    });
+  }
 }

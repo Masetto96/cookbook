@@ -2,14 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'recipe_detail_screen.dart' show openExternalLink;
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 
+/// Where the app's code lives.
+final githubUrl = Uri.parse('https://github.com/Masetto96/cookbook');
+
+/// Where people can buy the maker a coffee.
+final kofiUrl = Uri.parse('https://ko-fi.com/ricettario');
+
 /// "What is this?", written on the notebook's back cover like the blurb on
 /// the back of a book: a short note about the cookbook, a place to tell
-/// whoever made it what you think, and the logo at the foot.
+/// whoever made it what you think, links to the code and a tip jar, and the
+/// logo at the foot.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
@@ -29,10 +37,41 @@ class AboutScreen extends StatelessWidget {
             const Gap(2),
             const FeedbackNote(),
             const Gap(2),
+            const BackCoverLinks(),
+            const Gap(2),
             OnRules(centre: true, child: Center(child: AppLogo(size: 40, color: n.pencil))),
           ],
         );
       },
+    );
+  }
+}
+
+/// The code on GitHub and a coffee on Ko-fi, side by side; on a narrow phone
+/// the second goes under the first.
+class BackCoverLinks extends StatelessWidget {
+  const BackCoverLinks({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return OnRules(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => openExternalLink(githubUrl),
+            icon: const Icon(Icons.code, size: 18),
+            label: Text(l.aboutGithub),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => openExternalLink(kofiUrl),
+            icon: const Icon(Icons.local_cafe_outlined, size: 18),
+            label: Text(l.aboutKofi),
+          ),
+        ],
+      ),
     );
   }
 }
