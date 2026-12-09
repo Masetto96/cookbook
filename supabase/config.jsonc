@@ -291,7 +291,7 @@
       // The hosted project needs custom SMTP for these (see README).
       "template": {
         "confirmation": {
-          "subject": "Benvenuto nel Ricettario / Welcome to the Ricettario",
+          "subject": "Benvenut* nel Ricettario / Welcome to the Ricettario",
           "content_path": "./supabase/templates/welcome.html"
         },
         "magic_link": {
