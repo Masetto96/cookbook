@@ -102,7 +102,10 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
     final top = [
       ValueListenableBuilder(
         valueListenable: myProfile,
-        builder: (context, me, _) => PageTitle(myRecipesTitle(me, l.tabMine)),
+        builder: (context, me, _) => PageTitle(
+          myRecipesTitle(me, l.tabMine),
+          leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 40),
+        ),
       ),
       const _MyPageLine(),
       const Gap(),
@@ -153,9 +156,9 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
   }
 }
 
-/// My drawing, then "Your page and settings": opens my own page. The page
-/// heading above already gives my name. Two lines tall, so it is big
-/// enough to tap and the pages stay level.
+/// A cog, then "Your page and settings": opens my own page. The page
+/// heading above already gives my drawing and name. Two lines tall, so it
+/// is big enough to tap and the pages stay level.
 class _MyPageLine extends StatelessWidget {
   const _MyPageLine();
 
@@ -174,12 +177,12 @@ class _MyPageLine extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The drawing spans both lines; it and the words stand on the second rule.
+                // The cog, in ink, and the words stand on the second rule.
                 Padding(
-                  padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 34),
-                  child: CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 34),
+                  padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 21),
+                  child: Icon(Icons.settings_outlined, size: 22, color: n.ink),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Container(
                     height: Rules.lines(2),

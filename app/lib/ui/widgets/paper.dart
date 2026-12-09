@@ -374,24 +374,41 @@ class NotebookPages extends StatelessWidget {
 /// A page's title, in handwriting, on two lines of the page, then a blank
 /// line (unless [gap] is false: a line that belongs to the title follows).
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.text, {super.key, this.gap = true});
+  const PageTitle(this.text, {super.key, this.gap = true, this.leading});
 
   final String text;
   final bool gap;
 
+  /// A drawing before the words (about 40 tall), level with their first line.
+  final Widget? leading;
+
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: OnRules(
-              child: Text(text, style: context.notebook.pageTitle, strutStyle: strutFor(context.notebook.pageTitle)),
-            ),
+  Widget build(BuildContext context) {
+    final style = context.notebook.pageTitle;
+    final title = Text(text, style: style, strutStyle: strutFor(style));
+    final leading = this.leading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: OnRules(
+            child: leading == null
+                ? title
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Centred on the capitals of the first line.
+                      Padding(padding: const EdgeInsets.only(top: 8, right: 12), child: leading),
+                      Expanded(child: title),
+                    ],
+                  ),
           ),
-          if (gap) const Gap(),
-        ],
-      );
+        ),
+        if (gap) const Gap(),
+      ],
+    );
+  }
 }
 
 /// Forces every line of [style] to the same height, whatever the glyphs.
