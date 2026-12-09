@@ -354,7 +354,7 @@ class _FoldState extends State<_Fold> {
   }
 }
 
-/// The drawing, the title, who wrote it, what it is based on.
+/// Who wrote it, the drawing, the title, what it is based on.
 class _Header extends StatelessWidget {
   const _Header({required this.recipe, required this.compact});
 
@@ -370,6 +370,8 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Who wrote it, in the page's top left corner.
+        OnRules(child: _AuthorRow(card: card)),
         // The drawing stands on the third rule.
         SizedBox(
           height: Rules.lines(compact ? 3 : 4),
@@ -389,9 +391,6 @@ class _Header extends StatelessWidget {
           header: true,
           child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
         ),
-        // One empty rule between the title and who wrote it.
-        const SizedBox(height: Rules.pitch),
-        OnRules(child: _AuthorRow(card: card)),
         if (recipe.parent != null)
           OnRules(
             child: Align(
