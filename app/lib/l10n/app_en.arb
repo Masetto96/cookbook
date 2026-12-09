@@ -144,7 +144,7 @@
   "filterSweet": "Sweet",
   "tabSearch": "Search",
   "tabAbout": "What is this?",
-  "aboutBody": "This is a shared notebook of recipes from friends and family. Write down the dishes you cook at home, look through the ones the others have added, and keep your favorites close at hand.\n\nEvery page here was written by someone you know.",
+  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\n\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
   "bannedWord": "«{word}» isn't allowed here. Please rephrase.",
   "@bannedWord": {
     "placeholders": {
@@ -253,6 +253,7 @@
   "feedbackHint": "What works, what doesn't, what you'd like…",
   "feedbackSend": "Send",
   "feedbackThanks": "Thanks, sent.",
+  "aboutSupport": "The cookbook is free and always will be (if it ever costs money, it means I've been kidnapped). If you'd like to support the idea, you can leave a tip. That money, if any ever comes in, goes only toward the costs of running the app, like the server and publishing it in the app stores.",
   "aboutGithub": "Code on GitHub",
   "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",

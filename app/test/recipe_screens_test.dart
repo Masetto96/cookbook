@@ -750,6 +750,8 @@ void main() {
       await pumpNotebook(tester, size: size, location: '/about');
       expect(tester.takeException(), isNull);
 
+      expect(find.textContaining('The cookbook is free and always will be'), findsOneWidget);
+
       final github = find.widgetWithText(OutlinedButton, 'Code on GitHub');
       await tester.ensureVisible(github);
       await tester.tap(github);
