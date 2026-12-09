@@ -77,6 +77,15 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(
             path: '/new',
             pageBuilder: (_, s) => _page(s, RecipeEditorScreen(forkOf: s.uri.queryParameters['from'])),
+            routes: [
+              // The editor for a new recipe, blank or filled from an import
+              // (passed as extra); back returns to /new.
+              GoRoute(
+                path: 'write',
+                pageBuilder: (_, s) =>
+                    _page(s, RecipeEditorScreen(imported: s.extra as ImportedDraft?, popWithId: true)),
+              ),
+            ],
           ),
           GoRoute(
             path: '/recipe/:id',

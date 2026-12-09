@@ -29,18 +29,36 @@ List<String> splitSteps(String text) =>
 /// Records a recipe by voice and returns it as a draft. Replaced in tests.
 Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
 
+/// A recipe read from a link, text, screenshots, a PDF or a recording, to
+/// start a new recipe from. Nothing is saved until the person saves.
+class ImportedDraft {
+  const ImportedDraft(this.draft, {this.byVoice = false});
+
+  final RecipeDraft draft;
+
+  /// Recorded by voice, not read from somewhere: says so when it fills the page.
+  final bool byVoice;
+}
+
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
 /// and written straight on the page's lines: drawing, title and ingredients
 /// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
+  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.popWithId = false});
 
   final String? recipeId;
 
   /// "Make it my way": the recipe to start from. Its content fills the page;
   /// nothing is saved until I save, and then as a new recipe linked to it.
   final String? forkOf;
+
+  /// A new recipe that starts filled in with what was read or recorded.
+  final ImportedDraft? imported;
+
+  /// Opened from the New recipe page: saving goes back to it with the new
+  /// recipe's id, and that page opens the recipe in its own place.
+  final bool popWithId;
 
   @override
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
@@ -86,6 +104,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     final sourceId = widget.recipeId ?? widget.forkOf;
     if (sourceId == null) {
       setState(() => _loading = false);
+      final imported = widget.imported;
+      if (imported != null) {
+        // After the first frame: the kind field must exist to be filled.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final l = AppLocalizations.of(context);
+          _fillFromDraft(
+            imported.draft,
+            imported.byVoice
+                ? l.editorVoiceFilled
+                : imported.draft.sourceUrl != null
+                    ? l.editorLinkFilled
+                    : l.editorImportFilled,
+          );
+        });
+      }
       return;
     }
 
@@ -186,7 +220,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       notifyRecipesChanged();
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
-      if (widget.recipeId == null || !context.canPop()) {
+      if (widget.popWithId && widget.recipeId == null && context.canPop()) {
+        context.pop<String>(id);
+      } else if (widget.recipeId == null || !context.canPop()) {
         context.pushReplacement('/recipe/$id');
       } else {
         context.pop(id);

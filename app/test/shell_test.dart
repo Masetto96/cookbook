@@ -162,6 +162,28 @@ void main() {
     expect(cover, findsOneWidget);
   });
 
+  testWidgets('on a new recipe the New recipe tab is open, and pressing it again does nothing', (tester) async {
+    final router = await pumpNotebook(tester, location: '/mine');
+    for (final path in ['/new', '/new/write']) {
+      router.push(path);
+      await tester.pumpAndSettle();
+      expect(isSelected(tester, tab('+ New recipe')), isTrue, reason: path);
+      expect(isSelected(tester, tab('Stefano')), isFalse, reason: path);
+    }
+    final pages = find.byType(RecipeEditorScreen).evaluate().length;
+    await tester.tap(tab('+ New recipe'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/new/write');
+    expect(find.byType(RecipeEditorScreen).evaluate().length, pages, reason: 'nothing pushed');
+
+    router.pop();
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/mine');
+    expect(isSelected(tester, tab('Stefano')), isTrue, reason: 'back on my recipes');
+  });
+
   testWidgets('phone: What is this? and day/night are in the margin', (tester) async {
     final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     router.push('/recipe/r1');

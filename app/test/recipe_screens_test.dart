@@ -525,6 +525,85 @@ void main() {
     });
   });
 
+  group('/new/write', () {
+    const url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci';
+    const draft = RecipeDraft(
+      title: 'Pasta e ceci',
+      kind: 'savoury',
+      servings: 4,
+      description: '',
+      ingredients: ['200 g ceci', '250 g ditalini'],
+      steps: ['Cuoci i ceci.', 'Aggiungi la pasta.'],
+      utensils: ['pot'],
+      sourceUrl: url,
+    );
+
+    List<String> fields(WidgetTester tester) =>
+        [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
+
+    Future<void> save(WidgetTester tester) async {
+      final f = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an imported draft fills the page with its message', (tester) async {
+      final router = await pumpNotebook(tester, location: '/mine');
+      router.push('/new/write', extra: const ImportedDraft(draft));
+      await tester.pumpAndSettle();
+
+      expect(fields(tester), containsAll(['Pasta e ceci', '200 g ceci\n250 g ditalini']));
+      expect(find.text('Filled in from the link. Check everything, then save.'), findsOneWidget);
+      await save(tester);
+      expect(repo.saved.single.sourceUrl, url);
+    });
+
+    testWidgets('a draft without a source says only "Filled in"', (tester) async {
+      final router = await pumpNotebook(tester, location: '/mine');
+      router.push('/new/write',
+          extra: const ImportedDraft(RecipeDraft(
+            title: 'Torta di mele',
+            kind: 'sweet',
+            servings: 8,
+            description: 'La torta della nonna Pina.',
+            ingredients: ['3 mele'],
+            steps: ['Sbucciare le mele.'],
+            utensils: [],
+          )));
+      await tester.pumpAndSettle();
+      expect(fields(tester), containsAll(['Torta di mele', 'La torta della nonna Pina.']));
+      expect(find.text('Filled in. Check everything, then save.'), findsOneWidget);
+    });
+
+    testWidgets('a recording fills the page with the voice message', (tester) async {
+      final router = await pumpNotebook(tester, location: '/mine');
+      router.push('/new/write', extra: const ImportedDraft(draft, byVoice: true));
+      await tester.pumpAndSettle();
+      expect(fields(tester), contains('Pasta e ceci'));
+      expect(find.text('Written down from your recording. Check everything, then save.'), findsOneWidget);
+    });
+
+    testWidgets('saving pops with the new id', (tester) async {
+      final router = await pumpNotebook(tester, location: '/mine');
+      final id = router.push<String>('/new/write');
+      await tester.pumpAndSettle();
+      expect(fields(tester).every((t) => t.isEmpty), isTrue, reason: 'a blank page');
+
+      Finder field(String hint) => find.descendant(
+          of: find.byWidgetPredicate((w) => w is RuledField && w.hint == hint), matching: find.byType(EditableText));
+      await tester.enterText(field('Name of the dish'), 'Pane');
+      await tester.enterText(field('200 g flour\n2 eggs\nsalt to taste'), '500 g farina');
+      await tester.ensureVisible(find.text('Savoury'));
+      await tester.tap(find.text('Savoury'));
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect(await id, 'new1');
+      expect(repo.saved.single.title, 'Pane');
+    });
+  });
+
   testWidgets('feedback: send is off until something is written, then thanks in place', (tester) async {
     final sent = <String>[];
     await tester.pumpWidget(_app(FeedbackNote(send: (body) async => sent.add(body))));
