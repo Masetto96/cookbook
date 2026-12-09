@@ -8,18 +8,24 @@ import 'theme.dart';
 import 'widgets/cover.dart';
 import 'widgets/paper.dart';
 
-/// The two calls the sign-in makes. Tests stand in for Supabase with their own.
-abstract class CodeSignIn {
+/// The calls the sign-in makes. Tests stand in for Supabase with their own.
+abstract class EmailSignIn {
   /// Emails a 6-digit code. The first time, this also creates the account,
   /// which the invite list allows or refuses (403).
   Future<void> sendCode(String email);
 
   /// Signs in with the code; the router then leaves the login page.
   Future<void> verifyCode(String email, String code);
+
+  /// Signs in with the token from the button in the email.
+  Future<void> verifyLink(String tokenHash);
+
+  /// Signs in with an email and a password.
+  Future<void> signInWithPassword(String email, String password);
 }
 
-class SupabaseCodeSignIn implements CodeSignIn {
-  const SupabaseCodeSignIn();
+class SupabaseEmailSignIn implements EmailSignIn {
+  const SupabaseEmailSignIn();
 
   GoTrueClient get _auth => Supabase.instance.client.auth;
 
@@ -29,6 +35,14 @@ class SupabaseCodeSignIn implements CodeSignIn {
   @override
   Future<void> verifyCode(String email, String code) =>
       _auth.verifyOTP(type: OtpType.email, email: email, token: code);
+
+  @override
+  Future<void> verifyLink(String tokenHash) =>
+      _auth.verifyOTP(type: OtpType.email, tokenHash: tokenHash);
+
+  @override
+  Future<void> signInWithPassword(String email, String password) =>
+      _auth.signInWithPassword(email: email, password: password);
 }
 
 /// Sign-in with a code sent by email, written on the shut notebook's cover,
@@ -36,9 +50,9 @@ class SupabaseCodeSignIn implements CodeSignIn {
 /// on phones). Only addresses on the invite list can join (see migration
 /// 20261208000011_invite_list.sql); there are no passwords.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.auth = const SupabaseCodeSignIn()});
+  const LoginScreen({super.key, this.auth = const SupabaseEmailSignIn()});
 
-  final CodeSignIn auth;
+  final EmailSignIn auth;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();

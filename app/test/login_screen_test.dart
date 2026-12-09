@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Records the calls and answers with whatever the test set up.
-class FakeSignIn implements CodeSignIn {
+class FakeSignIn implements EmailSignIn {
   final sent = <String>[];
   final verified = <(String, String)>[];
   Object? sendError;
@@ -23,6 +23,12 @@ class FakeSignIn implements CodeSignIn {
     if (verifyError != null) throw verifyError!;
     verified.add((email, code));
   }
+
+  @override
+  Future<void> verifyLink(String tokenHash) async {}
+
+  @override
+  Future<void> signInWithPassword(String email, String password) async {}
 }
 
 Future<void> _pump(WidgetTester tester, FakeSignIn auth, {Size size = const Size(1440, 900)}) async {
