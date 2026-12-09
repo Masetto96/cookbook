@@ -160,6 +160,37 @@ void main() {
     expect(cover, findsOneWidget);
   });
 
+  testWidgets('phone: What is this? and day/night are in the margin', (tester) async {
+    final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    router.push('/recipe/r1');
+    await tester.pumpAndSettle();
+    // Top to bottom, inside the margin, none on top of another.
+    final order = ['Close the notebook', 'Back', 'What is this?', 'Dark pages'];
+    final rects = [for (final l in order) tester.getRect(l == 'Back' ? find.byTooltip(l) : tab(l))];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom), reason: order[i]);
+    }
+    for (final r in rects) {
+      expect(r.right, lessThanOrEqualTo(8 + 48));
+    }
+
+    await tester.tap(tab('Dark pages'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byType(NotebookShell))).brightness, Brightness.dark);
+
+    await tester.tap(tab('What is this?'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/about');
+    expect(find.text('Tell us what you think'), findsOneWidget);
+    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites']) {
+      expect(isSelected(tester, tab(l)), isFalse, reason: l);
+    }
+    await tester.tap(tab('Friends'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a small phone with a long name: nothing overflows', (tester) async {
     // (/search: the Friends title line is too long for 320 px of its own.)
     await pumpNotebook(tester, size: const Size(320, 640), location: '/search');

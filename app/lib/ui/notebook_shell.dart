@@ -206,7 +206,7 @@ class _NotebookShellState extends State<NotebookShell> {
                   left: book.left,
                   top: book.top,
                   width: layout.marginX < 48 ? 48 : layout.marginX,
-                  child: _MarginMarks(canPop: _canPop),
+                  child: _MarginMarks(canPop: _canPop, wide: wide, onAbout: () => _open(NotebookTab.about)),
                 ),
               if (wide)
                 AnimatedPositioned(
@@ -360,9 +360,14 @@ class _SpinePainter extends CustomPainter {
 /// In the left page's margin: the logo (closes the notebook) and, inside the
 /// notebook, a back arrow.
 class _MarginMarks extends StatelessWidget {
-  const _MarginMarks({required this.canPop});
+  const _MarginMarks({required this.canPop, required this.wide, required this.onAbout});
 
   final bool canPop;
+
+  /// On a phone, What is this? ([onAbout]) and the day/night switch are here
+  /// too, under the back arrow: the tabs along the bottom have no room for them.
+  final bool wide;
+  final VoidCallback onAbout;
 
   @override
   Widget build(BuildContext context) {
@@ -395,7 +400,47 @@ class _MarginMarks extends StatelessWidget {
               onPressed: () => context.pop(),
               icon: Icon(Icons.arrow_back, size: 20, color: n.ink),
             ),
+          if (!wide) ...[
+            _MarginButton(label: l.tabAbout, icon: Icons.help_outline, onTap: onAbout),
+            _MarginButton(
+              key: const ValueKey('theme-switch'),
+              label: n.isNight ? l.themeLight : l.themeDark,
+              toggled: n.isNight,
+              icon: n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              onTap: () => themeMode.choose(n.isNight ? Brightness.light : Brightness.dark),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// A small pencil drawing in the margin that does something when tapped.
+class _MarginButton extends StatelessWidget {
+  const _MarginButton({super.key, required this.label, required this.icon, required this.onTap, this.toggled});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool? toggled;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Semantics(
+      button: true,
+      toggled: toggled,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          child: SizedBox.square(dimension: 44, child: Icon(icon, size: 20, color: n.pencil)),
+        ),
       ),
     );
   }
