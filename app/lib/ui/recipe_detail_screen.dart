@@ -271,7 +271,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
                 foregroundColor: n.ink,
-                side: BorderSide(color: n.ink, width: 1.5),
+                // A fine pen line, the same weight as the drawing inside:
+                // on a phone's dense screen anything heavier reads as a
+                // marker. The tap target stays 48 tall (padded in the theme).
+                side: BorderSide(color: n.ink, width: 1),
                 shape: const StadiumBorder(),
               ),
               // A pencil writing your own line on a dog-eared page.
