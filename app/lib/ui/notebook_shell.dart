@@ -43,7 +43,7 @@ class NotebookShell extends StatefulWidget {
     if (path == '/friends' || path == '/people') return NotebookTab.friends;
     if (path == '/search') return NotebookTab.search;
     if (path == '/favorites') return NotebookTab.favorites;
-    if (path == '/new') return NotebookTab.newRecipe;
+    if (path == '/new' || path == '/new/write') return NotebookTab.newRecipe;
     if (path == '/about') return NotebookTab.about;
     return null;
   }
@@ -95,7 +95,9 @@ class _NotebookShellState extends State<NotebookShell> {
   void _onRoute({bool first = false}) {
     final router = _router;
     if (router == null) return;
-    final path = router.routerDelegate.currentConfiguration.uri.path;
+    // The page on top: a pushed page (a new recipe, a recipe) leaves the
+    // configuration's uri at the page underneath.
+    final path = router.state.uri.path;
     final tab = NotebookShell.tabFor(path, _myIdOrNull()) ?? _tab;
     final face = NotebookShell.faceFor(path);
     if (first) {
@@ -136,7 +138,11 @@ class _NotebookShellState extends State<NotebookShell> {
       case NotebookTab.favorites:
         router.go('/favorites');
       case NotebookTab.newRecipe:
-        if (router.routerDelegate.currentConfiguration.uri.path != '/new') router.push('/new');
+        // Already on the New recipe page or writing a new recipe: stay.
+        // From "Make it my way" (/new?from=…) it starts a new one.
+        final here = router.state.uri;
+        final onNew = here.path == '/new/write' || (here.path == '/new' && !here.queryParameters.containsKey('from'));
+        if (!onNew) router.push('/new');
       case NotebookTab.about:
         router.go('/about');
     }

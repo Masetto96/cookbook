@@ -35,6 +35,17 @@
   "tabMine": "My recipes",
   "myPage": "Your page and settings",
   "newRecipe": "New recipe",
+  "newRecipeHow": "How do you want to add it?",
+  "wayLinkHint": "A blog, a recipe site, Instagram",
+  "wayScreenshotsHint": "Up to 3, e.g. a caption",
+  "wayTextHint": "Copied from anywhere",
+  "wayPdfHint": "One someone typed up",
+  "wayVoiceHint": "Tell it out loud, up to 3 minutes",
+  "wayWrite": "Write it myself",
+  "wayWriteHint": "Start with a blank page",
+  "newRecipeNoteCheck": "Whichever you pick, the recipe lands on the page for you to check. Nothing is saved until you press Save.",
+  "newRecipeNoteWeb": "Recipes from the web keep their ingredients, get the method in our own words, and link back to where they came from.",
+  "newRecipeNotePrivacy": "Your voice, screenshots and files are never kept: they're read, then thrown away.",
   "editRecipe": "Edit recipe",
   "searchHint": "Search people, recipes or ingredients",
   "noRecipes": "No recipes here yet.",
@@ -155,7 +166,6 @@
   "utensilRollingPin": "Rolling pin",
   "utensilScale": "Scale",
   "editorVoiceButton": "Record by voice",
-  "editorStartNote": "Tell the recipe out loud, or paste the link, the text or a screenshot of one you found online. Your voice is not saved.",
   "editorVoiceFilled": "Written down from your recording. Check everything, then save.",
   "editProfile": "Edit profile",
   "language": "Language",
@@ -279,6 +289,16 @@
   "linkPasteText": "Paste the text",
   "linkAddScreenshots": "Add screenshots",
   "linkAddPdf": "Upload a PDF",
+  "linkSourceOptional": "Where did you find it? (optional)",
+  "linkScreenshotsChosen": "{count, plural, =1{1 screenshot} other{{count} screenshots}}",
+  "@linkScreenshotsChosen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkReadScreenshots": "Read them",
   "linkTextHint": "Paste the recipe here, e.g. the caption of an Instagram post",
   "linkReadText": "Read the text",
   "linkCredit": "We keep the ingredients, write the method in our own words and link back to the original.",
