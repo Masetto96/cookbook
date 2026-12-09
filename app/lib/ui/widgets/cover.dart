@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -65,12 +68,10 @@ class ClothPainter extends CustomPainter {
     canvas.drawRRect(shape, Paint()..color = n.cover);
     canvas.save();
     canvas.clipRRect(shape);
-    final weave = Paint()
-      ..color = n.onCover.withValues(alpha: n.isNight ? 0.025 : 0.035)
-      ..strokeWidth = 1;
-    for (var d = -size.height; d < size.width; d += 4) {
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), weave);
-    }
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..shader = _weave(n.onCover.withValues(alpha: n.isNight ? 0.025 : 0.035)),
+    );
 
     // The spine: darker cloth, a light edge and the groove where it bends.
     canvas.drawRect(Rect.fromLTWH(0, 0, g.spine, size.height), Paint()..color = n.spine);
@@ -111,6 +112,43 @@ class ClothPainter extends CustomPainter {
       canvas.drawLine(Offset(x + g.bandWidth - 0.5, 0), Offset(x + g.bandWidth - 0.5, size.height), edge);
     }
     canvas.restore();
+  }
+
+  /// The weave's lines are [_weavePitch] apart, rising to the right.
+  static const _weavePitch = 4.0;
+
+  /// The tile is drawn at this scale, so it stays crisp on dense screens.
+  static const _weaveScale = 3.0;
+
+  static final _weaveTiles = <Color, ui.Image>{};
+
+  /// The weave as one small tile, repeated over the cloth. Drawn line by line
+  /// it took hundreds of draws, and the web draws the whole scene again every
+  /// frame: typing on the login lagged. One tile per colour, kept for good.
+  static ImageShader _weave(Color color) {
+    final tile = _weaveTiles.putIfAbsent(color, () {
+      const t = _weavePitch;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)..scale(_weaveScale);
+      final line = Paint()
+        ..color = color
+        ..strokeWidth = 1;
+      // The lines where x + y is a multiple of the pitch: the diagonal, and
+      // the corners where the next tiles' lines come in.
+      for (var s = 0.0; s <= 2 * t; s += t) {
+        canvas.drawLine(Offset(s - t, t), Offset(s, 0), line);
+      }
+      final px = (t * _weaveScale).round();
+      return recorder.endRecording().toImageSync(px, px);
+    });
+    const k = 1 / _weaveScale;
+    return ImageShader(
+      tile,
+      TileMode.repeated,
+      TileMode.repeated,
+      Float64List.fromList([k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      filterQuality: FilterQuality.medium,
+    );
   }
 
   @override
