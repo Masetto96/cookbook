@@ -6,6 +6,7 @@ import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -188,6 +189,39 @@ void main() {
     await tester.tap(tab('Friends'));
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone: while typing, the tabs make way for the keyboard', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(tab('Friends'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tab('Friends'), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tab('Friends'), findsOneWidget);
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: screen readers can press every tab and margin button', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      const names = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
+      for (final l in names) {
+        final data = tester.getSemantics(tab(l)).getSemanticsData();
+        expect(data.hasAction(SemanticsAction.tap), isTrue, reason: l);
+      }
+      handle.dispose();
+    });
+  }
+
+  testWidgets('phone: large text still fits on the tabs', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // (/search: the Friends title line does not fit large text either.)
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/search');
     expect(tester.takeException(), isNull);
   });
 

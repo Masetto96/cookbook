@@ -148,18 +148,24 @@ class _NotebookShellState extends State<NotebookShell> {
     final still = MediaQuery.disableAnimationsOf(context);
     const opening = Duration(milliseconds: 420);
     const curve = Curves.easeInOutCubic;
+    // Read above the Scaffold, which hides the keyboard from what it holds.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: n.table,
       body: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth >= notebookWideBreakpoint;
+          // On a phone, while the keyboard is up, the tabs make way for the
+          // page: no stray tap on one just above the keys leaves what is being written.
+          final tabsShown = wide || !typing;
           final layout = NotebookLayout(wide: wide, child: const SizedBox());
           final open = _face == NotebookFace.open;
           // The table shows around the notebook; the tabs stick out on the
           // right, or on a phone along the bottom.
           final spread = wide
               ? Rect.fromLTRB(24, 20, box.maxWidth - 24 - _IndexTab.out, box.maxHeight - 26)
-              : Rect.fromLTRB(8, 6, box.maxWidth - 8, box.maxHeight - _BottomTab.bigOut - 4);
+              : Rect.fromLTRB(
+                  8, 6, box.maxWidth - 8, math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + 4 : 10)));
           // Shut, on a wide screen, the notebook is one page wide, in the middle.
           final shutWidth = math.min(spread.width / 2, spread.height * 0.78);
           final book = open || !wide
@@ -219,7 +225,7 @@ class _NotebookShellState extends State<NotebookShell> {
                   width: _IndexTab.out + _IndexTab.under,
                   child: tabs,
                 )
-              else
+              else if (tabsShown)
                 Positioned(
                   left: book.left,
                   right: box.maxWidth - book.right,
@@ -303,9 +309,7 @@ class _RingsPainter extends CustomPainter {
     for (final y in ringCentres(size.height)) {
       // A spread: from a hole on each side of the gap. A phone: from a hole
       // near the edge to just off the page.
-      final (a, b, rise) = wide
-          ? (Offset(x - 13, y), Offset(x + 13, y), 8.0)
-          : (Offset(9, y), Offset(-4, y), 7.0);
+      final (a, b, rise) = wide ? (Offset(x - 13, y), Offset(x + 13, y), 8.0) : (Offset(9, y), Offset(-4, y), 7.0);
       for (final c in wide ? [a, b] : [a]) {
         final r = Rect.fromCircle(center: c, radius: 2.5);
         canvas.drawOval(r, hole);
@@ -350,8 +354,10 @@ class _SpinePainter extends CustomPainter {
     final soft = n.shadow.withValues(alpha: n.isNight ? 0.35 : 0.12);
     final left = Rect.fromLTRB(x - gap / 2 - 18, 0, x - gap / 2, size.height);
     final right = Rect.fromLTRB(x + gap / 2, 0, x + gap / 2 + 18, size.height);
-    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
-    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
+    canvas.drawRect(
+        left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
+    canvas.drawRect(
+        right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
   }
 
   @override
@@ -433,6 +439,7 @@ class _MarginButton extends StatelessWidget {
       button: true,
       toggled: toggled,
       label: label,
+      onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
@@ -676,6 +683,7 @@ class _IndexTabState extends State<_IndexTab> {
       button: true,
       selected: active,
       label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: AnimatedPadding(
         duration: still ? Duration.zero : const Duration(milliseconds: 140),
@@ -812,6 +820,7 @@ class _BottomTabState extends State<_BottomTab> {
       button: true,
       selected: active,
       label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: widget.label,
@@ -827,11 +836,11 @@ class _BottomTabState extends State<_BottomTab> {
               onTap: widget.onTap,
               onFocusChange: (f) => setState(() => _focused = f),
               child: CustomPaint(
-                painter: active ? null : _TabShadePainter(n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.22), top: true),
+                painter:
+                    active ? null : _TabShadePainter(n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.22), top: true),
                 child: Container(
-                  foregroundDecoration: showRing
-                      ? BoxDecoration(border: Border.all(color: fg, width: 2), borderRadius: radius)
-                      : null,
+                  foregroundDecoration:
+                      showRing ? BoxDecoration(border: Border.all(color: fg, width: 2), borderRadius: radius) : null,
                   padding: EdgeInsets.fromLTRB(3, active ? _IndexTab.under + 4 : 4, 3, 4),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -839,12 +848,14 @@ class _BottomTabState extends State<_BottomTab> {
                       IconTheme.merge(data: IconThemeData(color: fg), child: widget.icon),
                       const SizedBox(height: 2),
                       // A word a little too long is written smaller; a long name is cut short.
-                      LayoutBuilder(
-                        builder: (context, box) => FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
-                            child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                      Flexible(
+                        child: LayoutBuilder(
+                          builder: (context, box) => FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
+                              child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                            ),
                           ),
                         ),
                       ),
@@ -860,7 +871,6 @@ class _BottomTabState extends State<_BottomTab> {
   }
 }
 
-
 /// The sun/moon switch at the bottom of the tabs: day or night notebook.
 class _ThemeSwitch extends StatelessWidget {
   const _ThemeSwitch();
@@ -873,6 +883,7 @@ class _ThemeSwitch extends StatelessWidget {
     final n = context.notebook;
     final night = n.isNight;
     final label = night ? l.themeLight : l.themeDark;
+    void flip() => themeMode.choose(night ? Brightness.light : Brightness.dark);
     return Padding(
       padding: const EdgeInsets.only(left: _IndexTab.under),
       child: SizedBox(
@@ -882,13 +893,14 @@ class _ThemeSwitch extends StatelessWidget {
           button: true,
           toggled: night,
           label: label,
+          onTap: flip,
           excludeSemantics: true,
           child: Tooltip(
             message: label,
             excludeFromSemantics: true,
             child: IconButton(
               key: const ValueKey('theme-switch'),
-              onPressed: () => themeMode.choose(night ? Brightness.light : Brightness.dark),
+              onPressed: flip,
               style: IconButton.styleFrom(
                 backgroundColor: n.toggleTab,
                 padding: EdgeInsets.zero,
