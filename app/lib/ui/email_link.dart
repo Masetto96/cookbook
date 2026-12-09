@@ -26,16 +26,29 @@ class EmailLink {
 
 /// Signs in with [link]. If that fails while signed out (used, expired or no
 /// network), [expiredLink] is set so the login page can offer a new one. If
-/// someone was already signed in beforehand, a failure changes nothing.
+/// someone was already signed in beforehand, a failure changes nothing. A
+/// stalled network counts as failed after [timeout], so the app still starts.
 Future<void> openEmailLink(
   EmailLink link,
   EmailSignIn auth, {
   required bool Function() signedIn,
+  Duration timeout = const Duration(seconds: 10),
 }) async {
   final wasSignedIn = signedIn();
   try {
-    await auth.verifyLink(link.tokenHash);
+    await auth.verifyLink(link.tokenHash).timeout(timeout);
   } catch (_) {
     if (!wasSignedIn) expiredLink.value = link.email ?? '';
   }
+}
+
+/// [uri] as a string without its query, keeping the hash (where the app's
+/// route lives, and which may itself contain a `?`).
+String addressWithoutQuery(Uri uri) {
+  final text = uri.toString();
+  final hash = text.indexOf('#');
+  final head = hash < 0 ? text : text.substring(0, hash);
+  final tail = hash < 0 ? '' : text.substring(hash);
+  final query = head.indexOf('?');
+  return (query < 0 ? head : head.substring(0, query)) + tail;
 }

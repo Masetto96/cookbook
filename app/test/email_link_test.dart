@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cookbook/ui/email_link.dart';
 import 'package:cookbook/ui/login_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,9 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class _FakeAuth implements EmailSignIn {
   final links = <String>[];
   Object? linkError;
+  bool hang = false;
 
   @override
   Future<void> verifyLink(String tokenHash) async {
+    if (hang) await Completer<void>().future;
     if (linkError != null) throw linkError!;
     links.add(tokenHash);
   }
@@ -83,5 +87,27 @@ void main() {
     final auth = _FakeAuth()..linkError = Exception('offline');
     await openEmailLink(const EmailLink(tokenHash: 'abc'), auth, signedIn: () => false);
     expect(expiredLink.value, '');
+  });
+
+  test('a stalled link counts as failed after the timeout', () async {
+    final auth = _FakeAuth()..hang = true;
+    await openEmailLink(link, auth,
+        signedIn: () => false, timeout: const Duration(milliseconds: 10));
+    expect(expiredLink.value, 'lia@example.com');
+  });
+
+  group('addressWithoutQuery', () {
+    String f(String u) => addressWithoutQuery(Uri.parse(u));
+    test('drops the query, keeps the hash', () {
+      expect(f('https://x.github.io/cookbook/?token_hash=a&email=b#/'),
+          'https://x.github.io/cookbook/#/');
+    });
+    test('no hash', () {
+      expect(f('http://localhost:8080/?token_hash=a'), 'http://localhost:8080/');
+    });
+    test('a ? inside the hash route stays', () {
+      expect(f('https://x/cookbook/?token_hash=a#/new?from=1'),
+          'https://x/cookbook/#/new?from=1');
+    });
   });
 }
