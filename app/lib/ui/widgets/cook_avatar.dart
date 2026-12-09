@@ -9,10 +9,10 @@ import '../theme.dart';
 const avatarKeys = ['spoon', 'whisk', 'moka', 'lemon', 'garlic'];
 
 /// The inks an avatar can be drawn in (`profiles.avatar_color`), on the day
-/// notebook. Every ink is text-safe on the paper (WCAG contrast on eggshell):
-/// ink 8.9, tomato 5.5, basil 5.6, saffron 4.7, plum 6.9, olive 5.1.
+/// notebook. Every ink is text-safe on the paper (WCAG contrast on cream):
+/// ink 12.8, tomato 5.5, basil 5.6, saffron 4.6, plum 6.8, olive 5.1.
 const avatarColors = <String, Color>{
-  'ink': Palette.indigo,
+  'ink': Palette.crimsonViolet,
   'tomato': Color(0xFFA83C2C),
   'basil': Color(0xFF2F6A4F),
   'saffron': Color(0xFF96600C),
@@ -21,8 +21,8 @@ const avatarColors = <String, Color>{
 };
 
 /// The same inks on the night notebook: lighter, so they read on the dark
-/// paper (contrast on it: ink 10.9, tomato 6.2, basil 7.2, saffron 7.3,
-/// plum 6.5, olive 7.8).
+/// paper (contrast on it: ink 12.7, tomato 7.2, basil 8.3, saffron 8.4,
+/// plum 7.5, olive 9.0).
 const avatarColorsNight = <String, Color>{
   'ink': Palette.nightInk,
   'tomato': Color(0xFFEF9A85),
@@ -102,8 +102,8 @@ class CookAvatar extends StatelessWidget {
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel}) : coloured = false;
 
-  /// In the app icon's colours (red spoon, yellow pencil) instead of one ink;
-  /// the one-ink version keeps the spoon paler so the pencil reads on top.
+  /// In the app icon's colours (green knife, yellow pencil, orange spoon)
+  /// instead of one ink; the one-ink version draws the details paler.
   /// Flat and bright, so it reads on day and night paper.
   const AppLogo.coloured({super.key, this.size = 40, this.semanticLabel})
       : coloured = true,
