@@ -24,7 +24,7 @@ const double notebookWideBreakpoint = 900;
 
 /// The open notebook lying on the table, around every signed-in page.
 ///
-/// Wide: a two-page spread bound with flat crimson-violet rings in the middle, a few
+/// Wide: a two-page spread bound with flat indigo rings in the middle, a few
 /// pages showing underneath; coloured index tabs stick out of the right edge, the
 /// open one page-coloured and joined to the page. Phone: one page, rings off
 /// its left edge, the tabs along its bottom with New recipe in the middle.
@@ -284,9 +284,9 @@ List<double> ringCentres(double height) {
   return [for (var i = 0; i < count; i++) top + i * _ringPitch];
 }
 
-/// The rings are the cover's crimson-violet; at night a lighter plum, to show on the table.
+/// The rings are the cover's indigo; at night a lighter indigo, to show on the table.
 @visibleForTesting
-Color ringColour(Notebook n) => n.isNight ? const Color(0xFF8A5F70) : n.cover;
+Color ringColour(Notebook n) => n.isNight ? const Color(0xFF7C80A3) : n.cover;
 
 /// Flat rings, each through a punched hole: across the gap of a spread, or on
 /// a phone from a hole near the page's left edge off to its left.
