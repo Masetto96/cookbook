@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -170,7 +171,11 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     // The router redirects to home on sign-in.
-    await _run(() => widget.auth.signInWithPassword(email, password), (e) {
+    await _run(() async {
+      await widget.auth.signInWithPassword(email, password);
+      // Lets the browser offer to save the password.
+      TextInput.finishAutofillContext();
+    }, (e) {
       if (e.statusCode == '429') return l.loginTooManyTries;
       if (e.code == 'invalid_credentials' || e.code == 'email_not_confirmed' || e.statusCode == '400') {
         return l.loginWrongPassword;
@@ -240,8 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             children: [
                               Padding(padding: const EdgeInsets.only(top: Rules.pitch / 2), child: label),
                               const SizedBox(width: 56),
-                              Flexible(
-                                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form)),
+                              Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form)),
                             ],
                           )
                         : Column(
@@ -267,8 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
             offset: const Offset(-8, 0),
             child: TextButton(
               onPressed: _busy ? null : onTap,
-              style:
-                  TextButton.styleFrom(foregroundColor: n.pencil, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(foregroundColor: n.pencil, padding: const EdgeInsets.symmetric(horizontal: 8)),
               child: Text(label, style: n.body.copyWith(color: n.pencil, height: 1.3)),
             ),
           ),
@@ -290,6 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
               if (_sentTo == null) ...[
                 if (_linkExpired) Lines(l.loginLinkExpired, style: n.body) else Lines(l.loginIntro, style: n.body),
                 AutofillGroup(
+                  onDisposeAction: AutofillContextAction.cancel,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

@@ -253,6 +253,39 @@ void main() {
     expect(find.text('Send me a new one'), findsNothing);
   });
 
+  testWidgets('sending a code clears the password field', (tester) async {
+    final auth = FakeSignIn();
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text(codeLink));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use a different email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Secret123'), findsNothing);
+  });
+
+  testWidgets('an unconfirmed email gets the wrong-password message', (tester) async {
+    final auth = FakeSignIn()
+      ..passwordError = const AuthApiException('x', statusCode: '400', code: 'email_not_confirmed');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't match"), findsOneWidget);
+  });
+
+  testWidgets('an unexpected password error says something went wrong', (tester) async {
+    final auth = FakeSignIn()..passwordError = const AuthApiException('boom', statusCode: '500');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+  });
+
   testWidgets('fits on a phone', (tester) async {
     final auth = FakeSignIn();
     await _pump(tester, auth, size: const Size(360, 740));

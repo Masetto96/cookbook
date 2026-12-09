@@ -889,7 +889,7 @@ class RuledField extends StatelessWidget {
         prefixIcon: prefix,
         prefixIconConstraints: prefix == null ? null : const BoxConstraints(minWidth: 30, minHeight: 20, maxHeight: 24),
         suffixIcon: suffix,
-        suffixIconConstraints: suffix == null ? null : const BoxConstraints(minWidth: 30, minHeight: 20, maxHeight: 24),
+        suffixIconConstraints: suffix == null ? null : const BoxConstraints(minWidth: 40, minHeight: 40),
       ),
     );
     return Column(
