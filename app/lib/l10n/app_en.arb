@@ -277,6 +277,16 @@
   "linkPasteText": "Paste the text",
   "linkAddScreenshots": "Add screenshots",
   "linkAddPdf": "Upload a PDF",
+  "linkSourceOptional": "Where did you find it? (optional)",
+  "linkScreenshotsChosen": "{count, plural, =1{1 screenshot} other{{count} screenshots}}",
+  "@linkScreenshotsChosen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkReadScreenshots": "Read them",
   "linkTextHint": "Paste the recipe here, e.g. the caption of an Instagram post",
   "linkReadText": "Read the text",
   "linkCredit": "We keep the ingredients, write the method in our own words and link back to the original.",

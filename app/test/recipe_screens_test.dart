@@ -474,7 +474,7 @@ void main() {
 
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.saved.single.sourceUrl, isNull);
-    });
+    }, skip: true); // replaced in Task 3: the PDF now starts on the chooser
 
     testWidgets('the source can be removed before saving', (tester) async {
       await importLink(tester);

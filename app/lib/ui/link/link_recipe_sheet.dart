@@ -112,9 +112,21 @@ Future<PickedImage?> _pickPdfFile() async {
   return PickedImage(await file.readAsBytes(), file.name, 'application/pdf');
 }
 
+/// How the sheet starts: on a link to read, a box to paste text into,
+/// screenshots already chosen, or a PDF already chosen (read at once).
+enum LinkMode { link, text, screenshots, pdf }
+
 /// Reads a recipe from a link, pasted text, screenshots or a PDF and returns it as
 /// a draft for the editor, or null when the user cancels. Nothing is saved.
-Future<RecipeDraft?> showLinkRecipeSheet(BuildContext context) {
+/// [images] come with [LinkMode.screenshots], [pdf] with [LinkMode.pdf].
+Future<RecipeDraft?> showLinkRecipeSheet(
+  BuildContext context, {
+  LinkMode mode = LinkMode.link,
+  List<PickedImage> images = const [],
+  PickedImage? pdf,
+}) {
+  assert(mode != LinkMode.screenshots || images.isNotEmpty, 'screenshots mode needs images');
+  assert(mode != LinkMode.pdf || pdf != null, 'pdf mode needs a pdf');
   return showModalBottomSheet<RecipeDraft>(
     context: context,
     // Above the notebook: the shell paints its spine over its own pages.
@@ -123,7 +135,7 @@ Future<RecipeDraft?> showLinkRecipeSheet(BuildContext context) {
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => const LinkRecipeSheet(),
+    builder: (_) => LinkRecipeSheet(mode: mode, images: images, pdf: pdf),
   );
 }
 
@@ -132,7 +144,6 @@ enum _Problem {
   cantRead,
   notARecipe,
   tooLarge,
-  pdfTooBig,
   pdfTooLong,
   pdfCantRead,
   noText,
@@ -144,7 +155,15 @@ enum _Problem {
 }
 
 class LinkRecipeSheet extends StatefulWidget {
-  const LinkRecipeSheet({super.key});
+  const LinkRecipeSheet({super.key, this.mode = LinkMode.link, this.images = const [], this.pdf});
+
+  final LinkMode mode;
+
+  /// The screenshots chosen before the sheet opened ([LinkMode.screenshots]).
+  final List<PickedImage> images;
+
+  /// The PDF chosen before the sheet opened ([LinkMode.pdf]).
+  final PickedImage? pdf;
 
   @override
   State<LinkRecipeSheet> createState() => _LinkRecipeSheetState();
@@ -154,12 +173,25 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
   final _link = TextEditingController();
   final _text = TextEditingController();
 
+  /// Link mode: the page couldn't give us the recipe, so paste the text
+  /// and add screenshots are offered; [_showText] once paste is chosen.
+  bool _showOtherWays = false;
   bool _showText = false;
   bool _sending = false;
   _Problem? _problem;
 
   /// Ignores answers to requests the user has moved on from.
   int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.mode == LinkMode.pdf) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _send(LinkRequest(pdf: widget.pdf));
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -203,9 +235,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       _sending = false;
       _problem = problem;
       // The page couldn't give us the recipe: offer the other ways in.
-      if (const {_Problem.cantRead, _Problem.notARecipe, _Problem.noText, _Problem.pdfCantRead}.contains(problem)) {
-        _showText = true;
-      }
+      if (const {_Problem.cantRead, _Problem.notARecipe}.contains(problem)) _showOtherWays = true;
     });
   }
 
@@ -236,7 +266,6 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         _Problem.cantRead => l.linkErrCantRead,
         _Problem.notARecipe => l.linkErrNotRecipe,
         _Problem.tooLarge => l.linkErrTooLarge,
-        _Problem.pdfTooBig => l.linkErrPdfTooBig,
         _Problem.pdfTooLong => l.linkErrPdfTooLarge,
         _Problem.pdfCantRead => l.linkErrPdfCantRead,
         _Problem.noText => l.linkErrNoText,
@@ -259,6 +288,10 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
     _send(LinkRequest(url: _linkOrNull, text: text));
   }
 
+  void _readScreenshots() => _send(LinkRequest(url: _linkOrNull, images: widget.images));
+
+  /// Link mode, after a page couldn't be read: sent with the link as their
+  /// source. PDF mode: sent alone, as the PDF had no source either.
   Future<void> _addScreenshots() async {
     final List<PickedImage> images;
     try {
@@ -269,25 +302,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       return;
     }
     if (images.isEmpty || !mounted) return;
-    await _send(LinkRequest(url: _linkOrNull, images: images));
-  }
-
-  /// A document someone typed: sent alone, its words kept, no source.
-  Future<void> _uploadPdf() async {
-    final PickedImage? pdf;
-    try {
-      pdf = await pickPdf();
-    } on PdfTooLarge {
-      if (mounted) _fail(_Problem.pdfTooBig);
-      return;
-    } catch (e) {
-      debugPrint('link: could not pick a PDF (${e.runtimeType})');
-      if (mounted) _fail(_Problem.unknown);
-      return;
-    }
-    if (pdf == null || !mounted) return;
-    if (pdf.bytes.length > maxPdfBytes) return _fail(_Problem.pdfTooBig);
-    await _send(LinkRequest(pdf: pdf));
+    await _send(LinkRequest(url: widget.mode == LinkMode.pdf ? null : _linkOrNull, images: images));
   }
 
   @override
@@ -296,59 +311,89 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    final form = <Widget>[
-      Text(l.linkIntro, style: theme.textTheme.bodyLarge),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _link,
-        keyboardType: TextInputType.url,
-        autocorrect: false,
-        textInputAction: TextInputAction.go,
-        onSubmitted: (_) => _readLink(),
-        decoration: InputDecoration(hintText: l.linkHint, border: const OutlineInputBorder()),
-      ),
-      const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(onPressed: _readLink, child: Text(l.linkRead)),
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TextButton.icon(
-            onPressed: () => setState(() => _showText = true),
-            icon: const Icon(Icons.notes, size: 20),
-            label: Text(l.linkPasteText),
-          ),
-          TextButton.icon(
-            onPressed: _addScreenshots,
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-            label: Text(l.linkAddScreenshots),
-          ),
-          TextButton.icon(
-            onPressed: _uploadPdf,
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-            label: Text(l.linkAddPdf),
-          ),
-        ],
-      ),
-      if (_showText) ...[
-        const SizedBox(height: 8),
-        TextField(
-          controller: _text,
-          minLines: 4,
-          maxLines: 10,
-          decoration: InputDecoration(hintText: l.linkTextHint, border: const OutlineInputBorder()),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(onPressed: _readText, child: Text(l.linkReadText)),
-        ),
-      ],
+    final linkField = TextField(
+      controller: _link,
+      keyboardType: TextInputType.url,
+      autocorrect: false,
+      textInputAction: widget.mode == LinkMode.link ? TextInputAction.go : TextInputAction.done,
+      onSubmitted: widget.mode == LinkMode.link ? (_) => _readLink() : null,
+      decoration: InputDecoration(hintText: l.linkHint, border: const OutlineInputBorder()),
+    );
+    // Pasted text and screenshots may say where they come from, to credit it.
+    final optionalSource = <Widget>[
+      const SizedBox(height: 12),
+      Text(l.linkSourceOptional, style: theme.textTheme.bodyMedium),
+      const SizedBox(height: 4),
+      linkField,
     ];
+    final textBox = TextField(
+      controller: _text,
+      autofocus: widget.mode == LinkMode.text,
+      minLines: 4,
+      maxLines: 10,
+      decoration: InputDecoration(hintText: l.linkTextHint, border: const OutlineInputBorder()),
+    );
+    Widget action(String label, VoidCallback onPressed) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: onPressed, child: Text(label))),
+        );
+    final addScreenshots = TextButton.icon(
+      onPressed: _addScreenshots,
+      icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+      label: Text(l.linkAddScreenshots),
+    );
+
+    final form = <Widget>[
+      ...switch (widget.mode) {
+        LinkMode.link => [
+            Text(l.linkIntro, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            linkField,
+            action(l.linkRead, _readLink),
+            if (_showOtherWays) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => setState(() => _showText = true),
+                    icon: const Icon(Icons.notes, size: 20),
+                    label: Text(l.linkPasteText),
+                  ),
+                  addScreenshots,
+                ],
+              ),
+            ],
+            if (_showText) ...[
+              const SizedBox(height: 8),
+              textBox,
+              action(l.linkReadText, _readText),
+            ],
+          ],
+        LinkMode.text => [
+            textBox,
+            ...optionalSource,
+            action(l.linkReadText, _readText),
+          ],
+        LinkMode.screenshots => [
+            Text(l.linkScreenshotsChosen(widget.images.length), style: theme.textTheme.bodyLarge),
+            ...optionalSource,
+            action(l.linkReadScreenshots, _readScreenshots),
+          ],
+        LinkMode.pdf => [
+            if (const {_Problem.pdfCantRead, _Problem.noText}.contains(_problem))
+              Align(alignment: Alignment.centerLeft, child: addScreenshots),
+          ],
+      },
+    ];
+
+    final title = switch (widget.mode) {
+      LinkMode.link => l.linkTitle,
+      LinkMode.text => l.linkPasteText,
+      LinkMode.screenshots => l.linkAddScreenshots,
+      LinkMode.pdf => l.linkAddPdf,
+    };
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
@@ -356,7 +401,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.linkTitle, style: theme.textTheme.titleLarge),
+          Text(title, style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
           if (_sending) ...[
             const SizedBox(height: 8),
@@ -386,8 +431,11 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
             ...form,
           ],
           const SizedBox(height: 24),
-          _Note(icon: Icons.link, text: l.linkCredit),
-          const SizedBox(height: 8),
+          // A family document keeps its words and has no source to credit.
+          if (widget.mode != LinkMode.pdf) ...[
+            _Note(icon: Icons.link, text: l.linkCredit),
+            const SizedBox(height: 8),
+          ],
           _Note(icon: Icons.edit_note, text: l.voiceReview),
           const SizedBox(height: 16),
           Align(
