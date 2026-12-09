@@ -264,23 +264,25 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         spacing: 6,
         runSpacing: 4,
         children: [
-          TextButton.icon(
-            onPressed: _fork,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
-              foregroundColor: n.ink,
-              side: BorderSide(color: n.ink, width: 1.5),
-              shape: const StadiumBorder(),
+          // My own recipe I edit; a version of it is for everyone else.
+          if (!_isMine)
+            TextButton.icon(
+              onPressed: _fork,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
+                foregroundColor: n.ink,
+                side: BorderSide(color: n.ink, width: 1.5),
+                shape: const StadiumBorder(),
+              ),
+              // A pencil writing your own line on a dog-eared page.
+              icon: SvgPicture.asset(
+                'assets/make_it_mine.svg',
+                width: 26,
+                height: 26,
+                colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
+              ),
+              label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
             ),
-            // A pencil writing your own line on a dog-eared page.
-            icon: SvgPicture.asset(
-              'assets/make_it_mine.svg',
-              width: 26,
-              height: 26,
-              colorFilter: ColorFilter.mode(n.ink, BlendMode.srcIn),
-            ),
-            label: Text(l.forkAction, style: n.bodyStrong.copyWith(height: 1.2)),
-          ),
           drawings,
         ],
       ),
