@@ -21,6 +21,16 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Marco (u4) and I (u1) have written 12 more loaves than the cookbook holds.
+class _Prolific extends FakeRepository {
+  @override
+  Future<List<RecipeCard>> recipesBy(String authorId) async => [
+        ...await super.recipesBy(authorId),
+        if (authorId == 'u4' || authorId == 'u1')
+          for (var i = 0; i < 12; i++) FakeRepository.extraCard('x$authorId$i', 'Pane $i', authorId, RecipeKind.savoury),
+      ];
+}
+
 RecipeCard _c(String title, [String? description]) =>
     FakeRepository.extraCard('x', title, 'u1', RecipeKind.savoury, description: description);
 
@@ -136,6 +146,47 @@ void main() {
       expect(_filter, findsNothing);
       expect(find.text('Pizza del venerdì'), findsOneWidget);
       expect(find.text('Tiramisù classico'), findsOneWidget);
+    });
+  });
+
+  group('Someone\'s page', () {
+    setUp(() => Repository.instance = _Prolific());
+
+    for (final (name, size) in _sizes) {
+      testWidgets('$name: my page with 15 recipes shows the filter under Recipes', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/me');
+        expect(_filter, findsOneWidget);
+        final heading = find.widgetWithText(SectionHeading, _en.searchRecipes);
+        expect(tester.getTopLeft(_filter).dy, greaterThan(tester.getTopLeft(heading).dy));
+      });
+    }
+
+    testWidgets('typing on someone\'s page narrows their recipes', (tester) async {
+      await pumpNotebook(tester, location: '/user/u4');
+      await _type(tester, 'pizza');
+      expect(find.text('Pizza del venerdì'), findsOneWidget);
+      expect(find.text('Pane 0'), findsNothing);
+    });
+
+    testWidgets('nothing matches on someone\'s page says so', (tester) async {
+      await pumpNotebook(tester, location: '/user/u4');
+      await _type(tester, 'zzz');
+      expect(find.text(_en.noFilterResults), findsOneWidget);
+    });
+
+    testWidgets('a short page has no filter', (tester) async {
+      await pumpNotebook(tester, location: '/user/u2');
+      expect(find.text('Branzino al forno'), findsOneWidget);
+      expect(_filter, findsNothing);
+    });
+
+    testWidgets('moving to another person clears the filter', (tester) async {
+      final router = await pumpNotebook(tester, location: '/user/u4');
+      await _type(tester, 'pizza');
+      router.go('/user/u1');
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(find.descendant(of: _filter, matching: find.byType(EditableText))).controller.text, isEmpty);
+      expect(find.text('Pane 0'), findsOneWidget);
     });
   });
 }
