@@ -8,6 +8,7 @@ import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/link/link_recipe_sheet.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/cook_avatar.dart';
 import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
 import 'package:cookbook/ui/widgets/utensil_icon.dart';
@@ -182,6 +183,45 @@ void main() {
     expect(svgs, containsAll(['assets/recipe_icons/pizza.svg', 'assets/recipe_icons/fish.svg']));
     // "Ragù del giovedì" has no drawing chosen: the savoury default.
     expect(svgs, contains('assets/recipe_icons/pot.svg'));
+  });
+
+  test('a recipe card reads its ink; anything unknown, or ink itself, is the default', () {
+    RecipeCard card(Object? color) => RecipeCard.fromMap({
+          'id': 'r',
+          'author_id': 'u',
+          'author_username': 'u',
+          'author_display_name': 'U',
+          'title': 'T',
+          'icon_color': color,
+        });
+    expect(card('plum').iconColor, 'plum');
+    for (final odd in ['Tomato', '', 'blue', 'ink', null, 3]) {
+      expect(card(odd).iconColor, isNull, reason: '$odd');
+    }
+  });
+
+  ColorFilter? drawnIn(WidgetTester tester, Finder icon) =>
+      tester.widget<SvgPicture>(find.descendant(of: icon, matching: find.byType(SvgPicture))).colorFilter;
+  ColorFilter ink(Color? c) => ColorFilter.mode(c!, BlendMode.srcIn);
+
+  for (final (mode, inks) in [(ThemeMode.light, avatarColors), (ThemeMode.dark, avatarColorsNight)]) {
+    testWidgets('${mode.name}: lists draw each recipe in its ink', (tester) async {
+      themeMode.value = mode;
+      await pumpNotebook(tester, location: '/search');
+      Finder iconOf(String key) =>
+          find.byWidgetPredicate((w) => w is RecipeIcon && w.iconKey == key).first;
+      // The pizza is in tomato; the fish has no ink chosen: the notebook's.
+      expect(tester.widget<RecipeIcon>(iconOf('pizza')).colorKey, 'tomato');
+      expect(drawnIn(tester, iconOf('pizza')), ink(inks['tomato']));
+      expect(drawnIn(tester, iconOf('fish')), ink(inks['ink']));
+    });
+  }
+
+  testWidgets('the recipe page draws its drawing in its ink', (tester) async {
+    await pumpNotebook(tester, location: '/recipe/r3');
+    final icon = find.byType(RecipeIcon).first;
+    expect(tester.widget<RecipeIcon>(icon).colorKey, 'tomato');
+    expect(drawnIn(tester, icon), ink(avatarColors['tomato']));
   });
 
   testWidgets('the editor starts on the automatic drawing and picks one', (tester) async {

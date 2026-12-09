@@ -23,13 +23,15 @@ String recipeIconLabel(AppLocalizations l, String key) => switch (key) {
       _ => key,
     };
 
-/// A recipe's drawing, in the notebook's ink (or [color]). Decoration unless
+/// A recipe's drawing, in its ink ([colorKey], one of [RecipeIconColors.all];
+/// the notebook's ink when null), or in [color] when given. Decoration unless
 /// given a [semanticLabel]: it usually sits next to the recipe's title.
 class RecipeIcon extends StatelessWidget {
-  const RecipeIcon(this.iconKey, {super.key, this.size = 28, this.color, this.semanticLabel});
+  const RecipeIcon(this.iconKey, {super.key, this.size = 28, this.colorKey, this.color, this.semanticLabel});
 
   final String iconKey;
   final double size;
+  final String? colorKey;
   final Color? color;
   final String? semanticLabel;
 
@@ -40,7 +42,7 @@ class RecipeIcon extends StatelessWidget {
       'assets/recipe_icons/$key.svg',
       width: size,
       height: size,
-      colorFilter: ColorFilter.mode(color ?? context.notebook.ink, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(color ?? avatarInk(context, colorKey ?? RecipeIconColors.ink), BlendMode.srcIn),
       semanticsLabel: semanticLabel,
       excludeFromSemantics: semanticLabel == null,
     );

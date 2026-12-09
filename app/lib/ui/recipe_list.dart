@@ -56,7 +56,7 @@ class RecipeRow extends StatelessWidget {
             // The drawing spans both lines, standing on the second rule.
             Padding(
               padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
-              child: RecipeIcon(recipe.iconKey, size: 32),
+              child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: 32),
             ),
             const SizedBox(width: 12),
             Expanded(

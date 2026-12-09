@@ -173,6 +173,7 @@ class Repository {
     required String kind,
     required int servings,
     String? icon,
+    String? iconColor,
     String? parentRecipeId,
     String? forkNote,
     required List<Ingredient> ingredients,
@@ -187,6 +188,7 @@ class Repository {
       'servings': servings,
       'utensils': utensils,
       'icon': icon,
+      'icon_color': iconColor,
       'fork_note': forkNote,
       'source_url': sourceUrl,
     };

@@ -53,6 +53,13 @@ abstract final class RecipeIcons {
   static String fallback(String kind) => kind == RecipeKind.sweet ? 'cake' : 'pot';
 }
 
+/// Values of recipes.icon_color: the avatar inks (checked by the database).
+/// A recipe without one is drawn in [RecipeIconColors.ink], the notebook's.
+abstract final class RecipeIconColors {
+  static const ink = 'ink';
+  static const all = [ink, 'tomato', 'basil', 'saffron', 'plum', 'olive'];
+}
+
 /// Values of recipes.utensils: a fixed set (checked by the database).
 abstract final class Utensil {
   static const all = [
@@ -89,6 +96,10 @@ class RecipeCard {
   /// A key from [RecipeIcons.all], or null to use the kind's default.
   final String? icon;
 
+  /// The ink its drawing is in: a key from [RecipeIconColors.all], never
+  /// [RecipeIconColors.ink]; null for the notebook's ink.
+  final String? iconColor;
+
   /// Keys from [Utensil.all], in the author's order.
   final List<String> utensils;
   final int cookedCount;
@@ -122,6 +133,7 @@ class RecipeCard {
     required this.kind,
     required this.servings,
     this.icon,
+    this.iconColor,
     this.utensils = const [],
     required this.cookedCount,
     required this.commentCount,
@@ -144,6 +156,9 @@ class RecipeCard {
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
         icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
+        iconColor: RecipeIconColors.all.contains(m['icon_color']) && m['icon_color'] != RecipeIconColors.ink
+            ? m['icon_color'] as String
+            : null,
         utensils: [
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,
