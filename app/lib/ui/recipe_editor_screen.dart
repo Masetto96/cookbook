@@ -221,7 +221,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       );
     }
 
-    final heading = PageTitle(widget.recipeId == null ? l.newRecipe : l.editRecipe);
+    // A new recipe starts straight at its drawing and name: the tab already
+    // says New recipe.
+    final heading = widget.recipeId == null ? null : PageTitle(l.editRecipe);
     final fallback = RecipeIcons.fallback(_kind ?? RecipeKind.savoury);
 
     final top = <Widget>[
@@ -253,9 +255,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
       if (_sourceLine(l) case final source?) source,
       const Gap(),
-      _kindPicker(l),
-      const Gap(),
-      _servingsRow(l),
+      _kindAndServings(l),
     ];
 
     final ingredients = <Widget>[
@@ -306,13 +306,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     return Form(
       key: _form,
       child: NotebookPages(
-        left: PageScroll(children: [heading, ...top, ...ingredients]),
+        left: PageScroll(children: [if (heading != null) heading, ...top, ...ingredients]),
         right: PageScroll(children: [
           if (voice != null) ...[voice, const Gap(2)] else const Gap(3),
           ...method
         ]),
         phone: PageScroll(children: [
-          heading,
+          if (heading != null) heading,
           if (voice != null) ...[voice, const Gap()],
           ...top,
           ...ingredients,
@@ -466,7 +466,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Widget _servingsRow(AppLocalizations l) {
-    return Row(children: [
+    return Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3))),
       const SizedBox(width: 4),
       IconButton(
@@ -482,8 +482,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ]);
   }
 
-  /// Savoury or sweet: required, with nothing chosen for a new recipe.
-  Widget _kindPicker(AppLocalizations l) {
+  /// Savoury or sweet (required, with nothing chosen for a new recipe) and
+  /// the servings on one line. Each sits on the rules by itself, so on a
+  /// narrow page the servings drop to the next line and still stand on a rule.
+  Widget _kindAndServings(AppLocalizations l) {
     final n = context.notebook;
     return FormField<String>(
       key: _kindField,
@@ -492,15 +494,21 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       builder: (field) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OnRules(
-            child: WordChoice<String>(
-              options: [(RecipeKind.savoury, l.kindSavoury), (RecipeKind.sweet, l.kindSweet)],
-              selected: field.value,
-              onSelected: (v) {
-                setState(() => _kind = v);
-                field.didChange(v);
-              },
-            ),
+          Wrap(
+            spacing: 32,
+            children: [
+              OnRules(
+                child: WordChoice<String>(
+                  options: [(RecipeKind.savoury, l.kindSavoury), (RecipeKind.sweet, l.kindSweet)],
+                  selected: field.value,
+                  onSelected: (v) {
+                    setState(() => _kind = v);
+                    field.didChange(v);
+                  },
+                ),
+              ),
+              OnRules(child: _servingsRow(l)),
+            ],
           ),
           if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
         ],
