@@ -151,6 +151,8 @@ class _Way extends StatelessWidget {
       button: true,
       label: name,
       hint: hint,
+      // The InkWell's own tap is excluded with its semantics: give it back.
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

@@ -109,6 +109,12 @@ void main() {
       expect(find.text('Add screenshots'), findsOneWidget);
     });
 
+    testWidgets('the link field is ready to type in', (tester) async {
+      await _open(tester);
+      final field = find.descendant(of: find.byType(TextField), matching: find.byType(EditableText));
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    });
+
     testWidgets('reading a link returns the draft with its source', (tester) async {
       answers.add(_answer());
       final results = await _open(tester);
@@ -294,6 +300,27 @@ void main() {
       expect(sent.last.url, isNull);
       expect(sent.last.pdf, isNull);
       expect(results.single, isNotNull);
+    });
+
+    testWidgets('a passing failure can be tried again with the same PDF', (tester) async {
+      answers
+        ..add(const FunctionException(status: 0))
+        ..add(_answer(source: null));
+      final results = await _open(tester, mode: LinkMode.pdf, pdf: _pdf);
+      expect(find.text('No connection. Check your internet, then try again.'), findsOneWidget);
+      expect(results, isEmpty, reason: 'still open');
+
+      await tapButton(tester, 'Try again');
+      expect(sent, hasLength(2));
+      expect(sent.last.pdf?.name, 'torta.pdf');
+      expect(sent.last.url, isNull);
+      expect(results.single, isNotNull);
+    });
+
+    testWidgets('a PDF that is not a recipe has nothing to try again', (tester) async {
+      answers.add(_error('not_a_recipe'));
+      await _open(tester, mode: LinkMode.pdf, pdf: _pdf);
+      expect(find.widgetWithText(FilledButton, 'Try again'), findsNothing);
     });
 
     testWidgets('too long for one recipe says so', (tester) async {

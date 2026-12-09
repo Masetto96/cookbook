@@ -9,6 +9,7 @@ import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/paper.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +91,31 @@ void main() {
       }
     });
   }
+
+  testWidgets('a screen reader can open each way', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpNotebook(tester, location: '/new');
+    final row = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'From a link');
+    final node = tester.getSemantics(row);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(node.getSemanticsData().hint, 'A blog, a recipe site, Instagram');
+
+    tester.semantics.tap(find.semantics.byLabel('From a link'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LinkRecipeSheet), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('"+ New recipe" from "Make it my way" starts a new one', (tester) async {
+    final router = await pumpNotebook(tester, location: '/recipe/r2');
+    router.push('/new?from=r2');
+    await tester.pumpAndSettle();
+    expect(find.byType(RecipeEditorScreen), findsOneWidget);
+    await tapIt(tester, tab('+ New recipe'));
+    expect(find.byType(NewRecipeScreen), findsOneWidget);
+    expect(path(router), '/new');
+    expect(router.state.uri.queryParameters['from'], isNull);
+  });
 
   testWidgets('From a link → sheet → filled editor', (tester) async {
     final router = await pumpNotebook(tester, location: '/new');

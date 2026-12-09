@@ -313,6 +313,8 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
 
     final linkField = TextField(
       controller: _link,
+      // Link mode opens on it; elsewhere it's an optional extra.
+      autofocus: widget.mode == LinkMode.link,
       keyboardType: TextInputType.url,
       autocorrect: false,
       textInputAction: widget.mode == LinkMode.link ? TextInputAction.go : TextInputAction.done,
@@ -384,6 +386,9 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         LinkMode.pdf => [
             if (const {_Problem.pdfCantRead, _Problem.noText}.contains(_problem))
               Align(alignment: Alignment.centerLeft, child: addScreenshots),
+            // A passing failure: the same PDF again, without picking it again.
+            if (const {_Problem.network, _Problem.service, _Problem.unknown}.contains(_problem))
+              action(l.voiceRetry, () => _send(LinkRequest(pdf: widget.pdf))),
           ],
       },
     ];

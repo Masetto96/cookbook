@@ -138,8 +138,11 @@ class _NotebookShellState extends State<NotebookShell> {
       case NotebookTab.favorites:
         router.go('/favorites');
       case NotebookTab.newRecipe:
-        // Already writing a new recipe (or my version of one): stay.
-        if (!router.state.uri.path.startsWith('/new')) router.push('/new');
+        // Already on the New recipe page or writing a new recipe: stay.
+        // From "Make it my way" (/new?from=…) it starts a new one.
+        final here = router.state.uri;
+        final onNew = here.path == '/new/write' || (here.path == '/new' && !here.queryParameters.containsKey('from'));
+        if (!onNew) router.push('/new');
       case NotebookTab.about:
         router.go('/about');
     }
