@@ -57,19 +57,33 @@ Future<bool> shouldOfferPassword(PasswordAccount a) async {
 /// After signing in: if it is time, take note that the offer was made (first,
 /// so it is shown once even if the tab is closed), then show it.
 Future<void> offerPasswordIfNeeded(GoRouter router, PasswordAccount a) async {
-  if (!await shouldOfferPassword(a)) return;
+  if (_offering) return;
+  _offering = true;
   try {
-    await a.markOffered();
-  } catch (_) {
-    return;
+    if (!await shouldOfferPassword(a)) return;
+    final here = router.routeInformationProvider.value.uri.toString();
+    try {
+      await a.markOffered();
+    } catch (_) {
+      // Not marked means it could be offered at every sign-in: skip it instead.
+      return;
+    }
+    final next = (here == '/' || here == '/login' || here.startsWith('/password')) ? '' : '&next=${Uri.encodeComponent(here)}';
+    router.go('/password?first=1$next');
+  } finally {
+    _offering = false;
   }
-  router.go('/password?first=1');
 }
+
+bool _offering = false;
 
 /// Choosing a password: offered once after the first sign-in ([first]), and
 /// reachable from the profile to set or change it.
 class PasswordScreen extends StatefulWidget {
-  const PasswordScreen({super.key, this.first = false, this.account});
+  const PasswordScreen({super.key, this.first = false, this.next, this.account});
+
+  /// Where the person was going when the offer came; the page returns there.
+  final String? next;
 
   final bool first;
   final PasswordAccount? account;
@@ -100,6 +114,8 @@ class _PasswordScreenState extends State<PasswordScreen> {
     super.dispose();
   }
 
+  String get _after => (widget.next != null && widget.next!.startsWith('/')) ? widget.next! : '/';
+
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -117,7 +133,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
       messenger?.showSnackBar(SnackBar(content: Text(l.passwordSaved)));
       if (!mounted) return;
       if (widget.first) {
-        router.go('/');
+        router.go(_after);
       } else if (router.canPop()) {
         router.pop();
       } else {
@@ -151,7 +167,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
           children: [
             PageTitle(title),
             if (widget.first) Lines(l.passwordOfferText),
-            Lines(l.passwordRule, style: n.small),
+            Lines(l.passwordRule, style: _refused ? n.small.copyWith(color: n.error) : n.small),
             AutofillGroup(
               child: OnRules(
                 child: RuledField(
@@ -176,7 +192,6 @@ class _PasswordScreenState extends State<PasswordScreen> {
                 ),
               ),
             ),
-            if (_refused) Lines(l.passwordRule, style: n.body.copyWith(color: n.error)),
             const Gap(),
             Align(
               alignment: Alignment.centerLeft,
@@ -186,7 +201,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
               const Gap(),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: () => context.go('/'), child: Text(l.passwordNotNow)),
+                child: TextButton(onPressed: () => context.go(_after), child: Text(l.passwordNotNow)),
               ),
             ],
           ],

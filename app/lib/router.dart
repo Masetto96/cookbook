@@ -72,7 +72,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
           GoRoute(
             path: '/password',
-            pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1')),
+            pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1', next: s.uri.queryParameters['next'])),
           ),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
           GoRoute(

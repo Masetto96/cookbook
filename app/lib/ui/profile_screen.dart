@@ -39,6 +39,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool get _isMe => widget.userId == Repository.instance.myId;
 
+  late Future<bool> _hasPassword = _askHasPassword();
+
+  Future<bool> _askHasPassword() => Repository.instance.hasPassword().catchError((_) => false);
+
   @override
   void initState() {
     super.initState();
@@ -203,9 +207,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Transform.translate(
             offset: const Offset(-10, 0),
             child: FutureBuilder<bool>(
-              future: Repository.instance.hasPassword().catchError((_) => false),
+              future: _hasPassword,
               builder: (context, snap) => TextButton.icon(
-                onPressed: () => context.push('/password'),
+                onPressed: () async {
+                  await context.push('/password');
+                  if (mounted) setState(() => _hasPassword = _askHasPassword());
+                },
                 icon: const Icon(Icons.key_outlined, size: 18),
                 label: Text(snap.data == true ? l.passwordChange : l.passwordSet),
               ),

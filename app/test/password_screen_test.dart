@@ -16,8 +16,12 @@ class FakePasswordAccount implements PasswordAccount {
   final saved = <String>[];
   Object? setError;
 
+  int markedCount = 0;
   @override
-  Future<void> markOffered() async => marked = true;
+  Future<void> markOffered() async {
+    marked = true;
+    markedCount++;
+  }
 
   @override
   Future<bool> hasPassword() async {
@@ -32,16 +36,27 @@ class FakePasswordAccount implements PasswordAccount {
   }
 }
 
-GoRouter _router(Widget password) => GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('home'))),
-      GoRoute(path: '/password', builder: (_, __) => Scaffold(body: password)),
+GoRouter _router(PasswordAccount a, bool first) => GoRouter(routes: [
+      GoRoute(
+          path: '/', builder: (_, __) => const Scaffold(body: Text('home'))),
+      GoRoute(
+          path: '/recipe/abc',
+          builder: (_, __) => const Scaffold(body: Text('recipe'))),
+      GoRoute(
+          path: '/password',
+          builder: (_, s) => Scaffold(
+              body: PasswordScreen(
+                  first: first || s.uri.queryParameters['first'] == '1',
+                  next: s.uri.queryParameters['next'],
+                  account: a))),
     ]);
 
-Future<GoRouter> _pump(WidgetTester tester, PasswordAccount a, {bool first = false, bool startOnPage = true}) async {
+Future<GoRouter> _pump(WidgetTester tester, PasswordAccount a,
+    {bool first = false, bool startOnPage = true}) async {
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final router = _router(PasswordScreen(first: first, account: a));
+  final router = _router(a, first);
   await tester.pumpWidget(MaterialApp.router(
     theme: buildNotebookTheme(Brightness.light),
     locale: const Locale('en'),
@@ -54,7 +69,8 @@ Future<GoRouter> _pump(WidgetTester tester, PasswordAccount a, {bool first = fal
   return router;
 }
 
-const _rule = 'At least 8 characters, with a lowercase letter, a capital letter and a number.';
+const _rule =
+    'At least 8 characters, with a lowercase letter, a capital letter and a number.';
 
 void main() {
   test('meetsPasswordRule', () {
@@ -65,19 +81,60 @@ void main() {
   });
 
   group('shouldOfferPassword', () {
-    test('already offered', () async => expect(await shouldOfferPassword(FakePasswordAccount(offered: true)), isFalse));
-    test('has a password', () async => expect(await shouldOfferPassword(FakePasswordAccount(has: true)), isFalse));
-    test('neither', () async => expect(await shouldOfferPassword(FakePasswordAccount()), isTrue));
-    test('error', () async => expect(await shouldOfferPassword(FakePasswordAccount()..hasThrows = true), isFalse));
+    test(
+        'already offered',
+        () async => expect(
+            await shouldOfferPassword(FakePasswordAccount(offered: true)),
+            isFalse));
+    test(
+        'has a password',
+        () async => expect(
+            await shouldOfferPassword(FakePasswordAccount(has: true)),
+            isFalse));
+    test(
+        'neither',
+        () async =>
+            expect(await shouldOfferPassword(FakePasswordAccount()), isTrue));
+    test(
+        'error',
+        () async => expect(
+            await shouldOfferPassword(FakePasswordAccount()..hasThrows = true),
+            isFalse));
   });
 
-  testWidgets('offerPasswordIfNeeded marks offered before going', (tester) async {
+  testWidgets('offerPasswordIfNeeded marks offered before going',
+      (tester) async {
     final a = FakePasswordAccount();
     final router = await _pump(tester, a, startOnPage: false);
     await offerPasswordIfNeeded(router, a);
     await tester.pumpAndSettle();
     expect(a.marked, isTrue);
-    expect(router.routeInformationProvider.value.uri.toString(), '/password?first=1');
+    expect(router.routeInformationProvider.value.uri.toString(),
+        '/password?first=1');
+  });
+
+  testWidgets('offer keeps where the member was going; Not now returns there',
+      (tester) async {
+    final a = FakePasswordAccount();
+    final router = await _pump(tester, a, startOnPage: false);
+    router.go('/recipe/abc');
+    await tester.pumpAndSettle();
+    await offerPasswordIfNeeded(router, a);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.toString(),
+        '/password?first=1&next=%2Frecipe%2Fabc');
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.text('recipe'), findsOneWidget);
+  });
+
+  testWidgets('two concurrent offers mark and navigate once', (tester) async {
+    final a = FakePasswordAccount();
+    final router = await _pump(tester, a, startOnPage: false);
+    await Future.wait(
+        [offerPasswordIfNeeded(router, a), offerPasswordIfNeeded(router, a)]);
+    await tester.pumpAndSettle();
+    expect(a.markedCount, 1);
   });
 
   testWidgets('does nothing when not needed', (tester) async {
@@ -89,7 +146,8 @@ void main() {
     expect(router.routeInformationProvider.value.uri.toString(), '/');
   });
 
-  testWidgets('first time: Not now goes home and saves nothing', (tester) async {
+  testWidgets('first time: Not now goes home and saves nothing',
+      (tester) async {
     final a = FakePasswordAccount();
     await _pump(tester, a, first: true);
     expect(find.text('Choose a password for next time'), findsOneWidget);
@@ -99,16 +157,19 @@ void main() {
     expect(a.saved, isEmpty);
   });
 
-  testWidgets('a password that breaks the rule is refused on the page', (tester) async {
+  testWidgets('a password that breaks the rule is refused on the page',
+      (tester) async {
     final a = FakePasswordAccount();
     await _pump(tester, a);
     await tester.enterText(find.byType(TextField), 'ricetta');
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
     expect(a.saved, isEmpty);
-    final shown = tester.widgetList<Text>(find.text(_rule)).toList();
-    expect(shown.length, 2); // the hint and the error
-    expect(shown.any((t) => t.style?.color == tester.element(find.byType(PasswordScreen)).notebook.error), isTrue);
+    final err = tester.element(find.byType(PasswordScreen)).notebook.error;
+    expect(tester.widget<Text>(find.text(_rule)).style?.color, err);
+    await tester.enterText(find.byType(TextField), 'r');
+    await tester.pump();
+    expect(tester.widget<Text>(find.text(_rule)).style?.color, isNot(err));
   });
 
   testWidgets('a good password is saved', (tester) async {
@@ -123,12 +184,13 @@ void main() {
   });
 
   testWidgets("Auth's weak_password is shown as the rule", (tester) async {
-    final a = FakePasswordAccount()..setError = const AuthException('weak', code: 'weak_password');
+    final a = FakePasswordAccount()
+      ..setError = const AuthException('weak', code: 'weak_password');
     await _pump(tester, a);
     await tester.enterText(find.byType(TextField), 'Ricetta12');
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
-    expect(find.text(_rule), findsNWidgets(2));
+    expect(find.text(_rule), findsOneWidget);
   });
 
   testWidgets('from the profile, no Not now', (tester) async {
@@ -137,7 +199,8 @@ void main() {
     expect(find.text('Set a password'), findsOneWidget);
   });
 
-  testWidgets('from the profile, a password already set says Change', (tester) async {
+  testWidgets('from the profile, a password already set says Change',
+      (tester) async {
     await _pump(tester, FakePasswordAccount(has: true));
     expect(find.text('Change password'), findsWidgets);
     expect(find.text('Set a password'), findsNothing);
