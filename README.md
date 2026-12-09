@@ -218,6 +218,16 @@ The script uses Chrome, or Brave/Edge when Chrome isn't installed.
 - Run `supabase db reset` after adding a migration, or whenever you want clean data.
   `supabase stop` shuts everything down.
 
+## Logo and app icons
+
+The knife, pencil and spoon are drawn in `scripts/make_icons.py`, and every logo and icon
+file is made from it: the in-app logos (`app/assets/logo*.svg`), the iOS, Android and web
+icons, and the favicon. To change them, edit the script and run:
+
+```bash
+scripts/make_icons.sh   # installs rsvg-convert and Pillow the first time
+```
+
 ## Tests
 
 ```bash
