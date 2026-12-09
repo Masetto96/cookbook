@@ -276,9 +276,7 @@ void main() {
 
     for (final size in [const Size(1440, 900), const Size(390, 844)]) {
       await pumpNotebook(tester, size: size, location: '/new');
-      final ex = tester.takeException();
-      if (ex != null) { debugPrint('PROBE $size ${(ex as FlutterError).toStringDeep()}'); }
-      expect(ex, isNull);
+      expect(tester.takeException(), isNull);
 
       // Nothing between the title and the ingredients but the kind and
       // the servings; no note under the utensils.
