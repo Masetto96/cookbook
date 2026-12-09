@@ -31,8 +31,8 @@ Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoic
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
-/// and written straight on the page's lines: drawing, title, a few words and
-/// ingredients on the left page; the method and saving on the right.
+/// and written straight on the page's lines: drawing, title and ingredients
+/// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
   const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
 
@@ -64,6 +64,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   int _servings = 4;
   bool _isFork = false;
 
+  /// "A few words about it" is open: it has words, or was opened to write
+  /// some. Closed, it is one quiet pencil line after the method.
+  bool _aboutOpen = false;
+  bool _aboutJustOpened = false;
+
   /// Where an imported recipe came from; on variations the original's,
   /// kept by the database whatever we send.
   String? _sourceUrl;
@@ -89,6 +94,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       final c = r.card;
       _title.text = c.title;
       _description.text = c.description ?? '';
+      _aboutOpen = _description.text.trim().isNotEmpty;
       // My version starts with nothing changed yet.
       _forkNote.text = widget.recipeId == null ? '' : c.forkNote ?? '';
       _kind = c.kind;
@@ -137,7 +143,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     setState(() {
       _sourceUrl = draft.sourceUrl;
       if (draft.title.isNotEmpty) _title.text = draft.title;
-      if (draft.description.isNotEmpty) _description.text = draft.description;
+      if (draft.description.isNotEmpty) {
+        _description.text = draft.description;
+        _aboutOpen = true;
+      }
       if (draft.ingredients.isNotEmpty) _ingredients.text = draft.ingredients.join('\n');
       if (draft.steps.isNotEmpty) _method.text = draft.steps.join('\n\n');
       _kind = draft.kind;
@@ -242,9 +251,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         maxLines: null,
         validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
       ),
-      const Gap(),
-      SectionHeading(l.aboutRecipe),
-      RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
       if (_sourceLine(l) case final source?) source,
       const Gap(),
       _kindPicker(l),
@@ -265,7 +271,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
       const Gap(),
       SectionHeading(l.utensils),
-      PencilNote(l.utensilsHelper),
       _utensilChoices(l),
     ];
 
@@ -278,6 +283,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         hint: l.methodHint,
         note: l.methodHelper,
       ),
+      const Gap(),
+      ..._about(l),
       if (_isFork) ...[
         const Gap(),
         SectionHeading(l.whatChanged),
@@ -346,6 +353,49 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         ),
       ],
     );
+  }
+
+  /// A few words about the recipe: open with its field when there are
+  /// words, otherwise one pencil line that opens it, so it does not compete
+  /// with the ingredients and the method.
+  List<Widget> _about(AppLocalizations l) {
+    if (_aboutOpen) {
+      final autofocus = _aboutJustOpened;
+      _aboutJustOpened = false;
+      return [
+        SectionHeading(l.aboutRecipe),
+        RuledField(
+          controller: _description,
+          minLines: 2,
+          maxLines: null,
+          hint: l.descriptionHint,
+          autofocus: autofocus,
+        ),
+      ];
+    }
+    final n = context.notebook;
+    return [
+      OnRules(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: PaperTap(
+            onTap: () => setState(() => _aboutOpen = _aboutJustOpened = true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add, size: 16, color: n.pencil),
+                  const SizedBox(width: 6),
+                  // Wraps rather than overflows: long translations, large text.
+                  Flexible(child: Text(l.aboutRecipe, style: n.small.copyWith(color: n.pencil, fontSize: 15))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// "Source: giallozafferano.it", removable unless this is a variation

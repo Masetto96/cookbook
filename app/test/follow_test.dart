@@ -15,8 +15,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/fake_repository.dart';
 import 'shell_test.dart' show pumpNotebook;
 
-/// "Find people", on the title line ("Find people ›") or as a big button.
-final _findPeople = find.textContaining('Find people');
+/// "Find people", on the title line ("Find people ›", or "›" by the drawing
+/// where the line is short) or as a big button.
+final _findPeople = find.byWidgetPredicate(
+  (w) => w is Text && ((w.data?.contains('Find people') ?? false) || w.semanticsLabel == 'Find people'),
+);
 
 /// Where [text]'s words stand on the screen.
 double _baseline(WidgetTester tester, Finder text) {

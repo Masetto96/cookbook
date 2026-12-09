@@ -192,7 +192,6 @@ class PaperSheetPainter extends CustomPainter {
   bool shouldRepaint(PaperSheetPainter old) => old.n != n;
 }
 
-
 /// A sheet of the notebook: ruled lines that move with whatever scrolls on
 /// it, and the margin line. The paper itself is painted by the notebook.
 class RuledPaper extends StatefulWidget {
@@ -383,25 +382,42 @@ class PageTitle extends StatelessWidget {
   final Widget? leading;
 
   /// A small action at the end of the line (a link in pencil), its words
-  /// standing on the same rule as the title's.
+  /// standing on the same rule as the title's. It gets the width the title
+  /// leaves, never less than [trailingAtLeast]: it should fit itself to that
+  /// (see [LayoutBuilder]).
   final Widget? trailing;
+
+  static const double trailingAtLeast = 64;
 
   @override
   Widget build(BuildContext context) {
     final style = context.notebook.pageTitle;
     final words = Text(text, style: style, strutStyle: strutFor(style));
     final trailing = this.trailing;
+    // The title comes first: the action gets what is left of the line, and
+    // at least a little, so a small action of its own (a drawing) still fits.
     final title = trailing == null
         ? words
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(child: words),
-              const SizedBox(width: 12),
-              trailing,
-            ],
-          );
+        : LayoutBuilder(builder: (context, box) {
+            final painter = TextPainter(
+              text: TextSpan(text: text, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout();
+            final width = painter.width;
+            painter.dispose();
+            final room = math.max(box.maxWidth - width - 12, PageTitle.trailingAtLeast);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: words),
+                const SizedBox(width: 12),
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: room), child: trailing),
+              ],
+            );
+          });
     final leading = this.leading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
