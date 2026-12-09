@@ -86,7 +86,49 @@ create trigger allowed_emails_drop_unused
   after delete or update of email on private.allowed_emails
   for each row execute function private.drop_unused_account();
 
--- Does the signed-in member have a password? (The app offers to set one if not.)
+-- Does the signed-in member have a password they chose? (The app offers to set
+-- one if not.) Not "is encrypted_password set": Auth gives every account it
+-- makes through /otp a random password nobody knows. Since 20261208000011 that
+-- one is forgotten when the account is confirmed, but members who joined
+-- before still have it. So the passwords members choose are noted here: a
+-- password set on a confirmed account. Passwords set before confirming are
+-- forgotten at confirmation (and never noted), and the random one comes with
+-- the insert, not an update, so it is never noted either. Nothing is wiped.
+
+create table private.chosen_passwords (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  set_at  timestamptz not null default now()
+);
+
+alter table private.chosen_passwords enable row level security;
+revoke all on table private.chosen_passwords from public, anon, authenticated;
+
+create function private.note_chosen_password()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(new.encrypted_password, '') = '' then
+    delete from private.chosen_passwords where user_id = new.id;
+  elsif new.email_confirmed_at is not null
+        and new.encrypted_password is distinct from old.encrypted_password then
+    insert into private.chosen_passwords (user_id) values (new.id)
+      on conflict (user_id) do update set set_at = now();
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function private.note_chosen_password() from public, anon, authenticated;
+grant execute on function private.note_chosen_password() to supabase_auth_admin;
+
+-- AFTER, so it sees what forget_unconfirmed_password (a BEFORE trigger) left.
+create trigger note_chosen_password
+  after update of encrypted_password on auth.users
+  for each row execute function private.note_chosen_password();
+
 create function public.has_password()
 returns boolean
 language sql
@@ -94,9 +136,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(encrypted_password, '') <> ''
-    from auth.users
-   where id = auth.uid()
+  select exists (select 1 from private.chosen_passwords where user_id = auth.uid())
 $$;
 
 revoke execute on function public.has_password() from public, anon;

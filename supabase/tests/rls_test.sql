@@ -861,12 +861,45 @@ select t.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000
 -- (f1 = maria: confirmed, with password '$2a$mine', by the invite-list tests above.
 --  f2 = nina: unconfirmed, no password.)
 
--- has_password
+-- has_password: only a password chosen on a confirmed account counts.
+-- f5: joined before passwords were forgotten at confirmation, so it still has
+-- the random password Auth gave it at creation (never updated since).
+-- f6: its only password was set before confirming, so it was forgotten.
+insert into auth.users (id, email, encrypted_password, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000f5', 'early@example.com', '$2a$random64', now());
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000f6', 'late@example.com');
+update auth.users set encrypted_password = '$2a$before' where id = '00000000-0000-0000-0000-0000000000f6';
+update auth.users set email_confirmed_at = now(), encrypted_password = encrypted_password
+ where id = '00000000-0000-0000-0000-0000000000f6';
+select t.ok(not exists (select 1 from private.chosen_passwords
+                         where user_id = '00000000-0000-0000-0000-0000000000f6'),
+            'a password forgotten at confirmation is not noted as chosen');
+-- Auth rewrites the whole row on sign-in: an unchanged password is not a new one.
+update auth.users set encrypted_password = encrypted_password, email_confirmed_at = email_confirmed_at
+ where id = '00000000-0000-0000-0000-0000000000f5';
 set role authenticated;
 select t.login('00000000-0000-0000-0000-0000000000f1');
-select t.ok(public.has_password(), 'has_password is true for a member with a password');
+select t.ok(public.has_password(), 'has_password is true for a member who chose a password after confirming');
 select t.login('00000000-0000-0000-0000-0000000000f2');
 select t.ok(not public.has_password(), 'has_password is false without one');
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(not public.has_password(), 'has_password is false for the random password an account was made with');
+select t.login('00000000-0000-0000-0000-0000000000f4');
+select t.ok(not public.has_password(), 'has_password is false for a password an account was made with');
+select t.login('00000000-0000-0000-0000-0000000000f6');
+select t.ok(not public.has_password(), 'has_password is false when the only password was set before confirming');
+select t.fails($$select * from private.chosen_passwords$$, 'members cannot read the chosen passwords list');
+reset role;
+update auth.users set encrypted_password = '$2a$chosen' where id = '00000000-0000-0000-0000-0000000000f5';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(public.has_password(), 'has_password is true once that member chooses one');
+reset role;
+update auth.users set encrypted_password = '' where id = '00000000-0000-0000-0000-0000000000f5';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000f5');
+select t.ok(not public.has_password(), 'has_password is false again when the password is removed');
 reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
@@ -889,6 +922,7 @@ select t.fails($$select * from public.recipe_ingredients$$, 'anon cannot read in
 select t.fails($$select public.find_banned_word('cazzo')$$, 'anon cannot call find_banned_word');
 select t.fails($$select * from private.banned_words$$, 'anon cannot read the word list');
 select t.fails($$select * from private.allowed_emails$$, 'anon cannot read the invite list');
+select t.fails($$select * from private.chosen_passwords$$, 'anon cannot read the chosen passwords list');
 select t.fails($$select private.before_user_created('{}')$$, 'anon cannot call the hook');
 select t.fails($$insert into public.feedback (body) values ('hi')$$, 'anon cannot send feedback');
 select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
