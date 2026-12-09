@@ -3,6 +3,7 @@ import 'dart:ui' show PictureRecorder;
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
@@ -166,6 +167,24 @@ void main() {
       expect(find.text('Sign out'), findsOneWidget);
     });
   }
+
+  Finder kindUnder(String title) =>
+      find.descendant(of: find.widgetWithText(RecipeRow, title), matching: find.text('Savoury'));
+
+  testWidgets('wide: under the Savoury heading, my recipes do not say savoury again', (tester) async {
+    await pumpNotebook(tester, location: '/mine');
+    expect(find.text('Savoury'), findsOneWidget); // the heading
+    expect(kindUnder('Ragù del giovedì'), findsNothing);
+  });
+
+  testWidgets('phone: All says each recipe\'s kind, one kind does not', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
+    expect(kindUnder('Ragù del giovedì'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Savoury'));
+    await tester.pumpAndSettle();
+    expect(kindUnder('Ragù del giovedì'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
     testWidgets('$name: People: whom I follow, then everyone else, each with a follow button', (tester) async {
