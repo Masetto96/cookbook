@@ -24,11 +24,12 @@ const double notebookWideBreakpoint = 900;
 
 /// The open notebook lying on the table, around every signed-in page.
 ///
-/// Wide: a two-page spread bound with twin wire rings in the middle, a few
+/// Wide: a two-page spread bound with flat indigo rings in the middle, a few
 /// pages showing underneath; coloured index tabs stick out of the right edge, the
-/// open one page-coloured and joined to the page. Phone: one page, the tabs
-/// as narrow strips down its right edge. The logo (home) and, inside the
-/// notebook, a back arrow sit in the left page's margin.
+/// open one page-coloured and joined to the page. Phone: one page, rings off
+/// its left edge, the tabs along its bottom with New recipe in the middle.
+/// The logo (home) and, inside the notebook, a back arrow sit in the left
+/// page's margin; on a phone What is this? and the day/night switch too.
 class NotebookShell extends StatefulWidget {
   const NotebookShell({super.key, required this.child});
 
@@ -237,7 +238,7 @@ class _NotebookShellState extends State<NotebookShell> {
 // ------------------------------------------------------------- the book
 
 /// The notebook's paper: the pages underneath peeking out at the edges, the
-/// open page(s), and on a spread the shadow of the spine. The child is
+/// open page(s), the shadow of the spine and the rings. The child is
 /// clipped to the paper.
 class _Book extends StatelessWidget {
   const _Book({required this.wide, required this.child});
@@ -357,8 +358,8 @@ class _SpinePainter extends CustomPainter {
   bool shouldRepaint(_SpinePainter old) => old.n != n || old.wide != wide;
 }
 
-/// In the left page's margin: the logo (closes the notebook) and, inside the
-/// notebook, a back arrow.
+/// In the left page's margin: the logo (closes the notebook), inside the
+/// notebook a back arrow, and on a phone What is this? and day/night.
 class _MarginMarks extends StatelessWidget {
   const _MarginMarks({required this.canPop, required this.wide, required this.onAbout});
 
