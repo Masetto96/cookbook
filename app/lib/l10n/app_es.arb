@@ -76,7 +76,6 @@
   "bannedWord": "«{word}» no se puede usar aquí. Intenta decirlo de otra manera.",
   "bannedWordGeneric": "Algunas palabras no se pueden usar aquí. Intenta decirlo de otra manera.",
   "utensils": "Utensilios",
-  "utensilsHelper": "Lo que vas a necesitar. Opcional.",
   "utensilOven": "Horno",
   "utensilStove": "Fogones",
   "utensilPot": "Olla",

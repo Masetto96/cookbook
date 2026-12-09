@@ -270,16 +270,32 @@ void main() {
     expect(anchorFocused(), isTrue);
   });
 
-  testWidgets('the editor: a few words come right under the title, the two ways to start side by side', (tester) async {
+  testWidgets('the editor: a few words wait quietly after the method, the two ways to start side by side', (tester) async {
+    bool aboutFieldShown() =>
+        find.byWidgetPredicate((w) => w is RuledField && w.hint == 'Where it comes from, when you make it…').evaluate().isNotEmpty;
+
     for (final size in [const Size(1440, 900), const Size(390, 844)]) {
       await pumpNotebook(tester, size: size, location: '/new');
-      expect(tester.takeException(), isNull);
+      final ex = tester.takeException();
+      if (ex != null) { debugPrint('PROBE $size ${(ex as FlutterError).toStringDeep()}'); }
+      expect(ex, isNull);
+
+      // Nothing between the title and the ingredients but the kind and
+      // the servings; no note under the utensils.
       final title = tester.getTopLeft(find.byWidgetPredicate((w) => w is RuledField && w.hint == 'Name of the dish'));
       final about = tester.getTopLeft(find.text('A few words about it'));
-      final kind = tester.getTopLeft(find.text('Savoury'));
-      expect(about.dy, greaterThan(title.dy), reason: '$size');
-      expect(about.dy, lessThan(kind.dy), reason: '$size: before savoury or sweet');
-      expect((about.dx - title.dx).abs(), lessThan(1), reason: '$size: on the same page');
+      final method = tester.getTopLeft(find.text('Method'));
+      expect(find.textContaining("What you'll need"), findsNothing);
+      if (size.width > 1000) expect(about.dx, greaterThan(title.dx + 200), reason: '$size: on the method page');
+      expect(about.dy, greaterThan(method.dy), reason: '$size: after the method');
+
+      // One pencil line until it is opened, then the field, ready to write in.
+      expect(aboutFieldShown(), isFalse, reason: '$size');
+      await tester.ensureVisible(find.text('A few words about it'));
+      await tester.tap(find.text('A few words about it'));
+      await tester.pumpAndSettle();
+      expect(aboutFieldShown(), isTrue, reason: '$size');
+      expect(tester.testTextInput.hasAnyClients, isTrue, reason: '$size: focused');
 
       // One note for both buttons, which sit side by side when there is
       // room; a button that drops to the next line still stands on a rule.
@@ -292,6 +308,14 @@ void main() {
         expect((link.dy - voice.dy) % Rules.pitch, 0, reason: '$size');
       }
     }
+  });
+
+  testWidgets('the editor: a recipe with a few words shows them, open', (tester) async {
+    await pumpNotebook(tester, location: '/recipe/r2');
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Make it my way'));
+    await tester.tap(find.widgetWithText(TextButton, 'Make it my way'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thick, with a ladle of the chickpea water.'), findsOneWidget);
   });
 
   group('recipe page', () {
