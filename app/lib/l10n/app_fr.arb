@@ -2,7 +2,7 @@
   "@@locale": "fr",
   "appTitle": "Carnet de recettes",
   "email": "E-mail",
-  "loginIntro": "Écris ton e-mail et on t'envoie un code à 6 chiffres. Pas de mot de passe.",
+  "loginIntro": "Écris ton e-mail et ton mot de passe. Pas de mot de passe ? On t'envoie un code par e-mail.",
   "loginSendCode": "M'envoyer un code",
   "loginCodeSent": "On a envoyé un code à {email}. Ça peut prendre une minute : regarde aussi dans les spams.",
   "loginNewCodeSent": "On a envoyé un nouveau code à {email}. Utilise le plus récent.",
@@ -227,5 +227,13 @@
   "reportThanks": "Merci, on va y jeter un œil.",
   "copyRecipe": "Copier la recette",
   "recipeCopied": "Recette copiée. Colle-la dans un message.",
-  "recipeByAuthor": "Recette de {author}"
+  "recipeByAuthor": "Recette de {author}",
+  "password": "Mot de passe",
+  "loginWithPassword": "Entrer",
+  "loginNoPasswordLink": "Mot de passe oublié, ou pas encore ? M'envoyer un code par e-mail",
+  "loginNoPassword": "Écris ton mot de passe, ou demande un code ci-dessous.",
+  "loginWrongPassword": "L'e-mail et le mot de passe ne correspondent pas. Réessaie, ou demande un code.",
+  "loginLinkExpired": "Ce lien a expiré ou a déjà servi. On peut t'en envoyer un nouveau.",
+  "loginSendNewLink": "M'en envoyer un nouveau",
+  "passwordShow": "Afficher le mot de passe"
 }

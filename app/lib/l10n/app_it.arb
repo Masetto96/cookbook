@@ -2,7 +2,7 @@
   "@@locale": "it",
   "appTitle": "Ricettario",
   "email": "Email",
-  "loginIntro": "Scrivi la tua email e ti mandiamo un codice di 6 cifre. Niente password.",
+  "loginIntro": "Scrivi la tua email e la password. Niente password? Ti mandiamo un codice per email.",
   "loginSendCode": "Mandami il codice",
   "loginCodeSent": "Abbiamo mandato un codice a {email}. Può volerci un minuto: guarda anche nello spam.",
   "loginNewCodeSent": "Abbiamo mandato un nuovo codice a {email}. Usa il più recente.",
@@ -227,5 +227,13 @@
   "reportThanks": "Grazie, daremo un'occhiata.",
   "copyRecipe": "Copia la ricetta",
   "recipeCopied": "Ricetta copiata. Incollala in un messaggio.",
-  "recipeByAuthor": "Ricetta di {author}"
+  "recipeByAuthor": "Ricetta di {author}",
+  "password": "Password",
+  "loginWithPassword": "Entra",
+  "loginNoPasswordLink": "Password dimenticata, o non ce l'hai? Mandami un codice per email",
+  "loginNoPassword": "Scrivi la password, o fatti mandare un codice qui sotto.",
+  "loginWrongPassword": "Email e password non corrispondono. Riprova, o fatti mandare un codice.",
+  "loginLinkExpired": "Questo link è scaduto o è già stato usato. Possiamo mandartene uno nuovo.",
+  "loginSendNewLink": "Mandamene uno nuovo",
+  "passwordShow": "Mostra la password"
 }

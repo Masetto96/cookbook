@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
+import 'email_link.dart';
 import 'theme.dart';
 import 'widgets/cover.dart';
 import 'widgets/paper.dart';
@@ -45,10 +46,12 @@ class SupabaseEmailSignIn implements EmailSignIn {
       _auth.signInWithPassword(email: email, password: password);
 }
 
-/// Sign-in with a code sent by email, written on the shut notebook's cover,
-/// seen close up: the label with the logo, and the sign-in beside it (under it
-/// on phones). Only addresses on the invite list can join (see migration
-/// 20261208000011_invite_list.sql); there are no passwords.
+/// Sign-in with an email and a password, or with a code sent by email, written
+/// on the shut notebook's cover, seen close up: the label with the logo, and
+/// the sign-in beside it (under it on phones). Only addresses on the invite
+/// list can join (see migration 20261208000011_invite_list.sql). A link from an
+/// email that no longer works opens the page with the address filled in and an
+/// offer of a new one.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.auth = const SupabaseEmailSignIn()});
 
@@ -60,7 +63,14 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
+  final _password = TextEditingController();
   final _code = TextEditingController();
+
+  bool _showPassword = false;
+
+  /// Opened from an email link that failed: offer a new one until the person
+  /// starts typing a password.
+  bool _linkExpired = false;
 
   /// The address the code went to; null while asking for the email.
   String? _sentTo;
@@ -69,8 +79,20 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    final expired = expiredLink.value;
+    if (expired != null) {
+      _email.text = expired;
+      _linkExpired = true;
+      expiredLink.value = null;
+    }
+  }
+
+  @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -110,6 +132,8 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _sentTo = email;
         _resent = again;
+        _linkExpired = false;
+        _password.clear();
         _code.clear();
       });
     }, (e) {
@@ -132,6 +156,27 @@ class _LoginScreenState extends State<LoginScreen> {
       _resent = false;
       _error = null;
       _code.clear();
+    });
+  }
+
+  Future<void> _logIn() async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final email = _typedEmail();
+    if (email == null) return;
+    final password = _password.text;
+    if (password.isEmpty) {
+      setState(() => _error = l.loginNoPassword);
+      return;
+    }
+    // The router redirects to home on sign-in.
+    await _run(() => widget.auth.signInWithPassword(email, password), (e) {
+      if (e.statusCode == '429') return l.loginTooManyTries;
+      if (e.code == 'invalid_credentials' || e.code == 'email_not_confirmed' || e.statusCode == '400') {
+        return l.loginWrongPassword;
+      }
+      debugPrint('signInWithPassword: ${e.statusCode} ${e.code} ${e.message}');
+      return l.genericError;
     });
   }
 
@@ -195,7 +240,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             children: [
                               Padding(padding: const EdgeInsets.only(top: Rules.pitch / 2), child: label),
                               const SizedBox(width: 56),
-                              Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form)),
+                              Flexible(
+                                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: form)),
                             ],
                           )
                         : Column(
@@ -221,7 +267,8 @@ class _LoginScreenState extends State<LoginScreen> {
             offset: const Offset(-8, 0),
             child: TextButton(
               onPressed: _busy ? null : onTap,
-              style: TextButton.styleFrom(foregroundColor: n.pencil, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style:
+                  TextButton.styleFrom(foregroundColor: n.pencil, padding: const EdgeInsets.symmetric(horizontal: 8)),
               child: Text(label, style: n.body.copyWith(color: n.pencil, height: 1.3)),
             ),
           ),
@@ -241,15 +288,46 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const Gap(),
               if (_sentTo == null) ...[
-                Lines(l.loginIntro, style: n.body),
-                RuledField(
-                  controller: _email,
-                  label: l.email,
-                  keyboardType: TextInputType.emailAddress,
-                  textCapitalization: TextCapitalization.none,
-                  autofillHints: const [AutofillHints.email],
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendCode(),
+                if (_linkExpired) Lines(l.loginLinkExpired, style: n.body) else Lines(l.loginIntro, style: n.body),
+                AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OnRules(
+                        child: RuledField(
+                          controller: _email,
+                          label: l.email,
+                          keyboardType: TextInputType.emailAddress,
+                          textCapitalization: TextCapitalization.none,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ),
+                      OnRules(
+                        child: RuledField(
+                          key: const ValueKey('password'),
+                          controller: _password,
+                          label: l.password,
+                          obscureText: !_showPassword,
+                          keyboardType: TextInputType.visiblePassword,
+                          textCapitalization: TextCapitalization.none,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) {
+                            if (_linkExpired) setState(() => _linkExpired = false);
+                          },
+                          onSubmitted: (_) => _linkExpired ? _sendCode() : _logIn(),
+                          suffix: IconButton(
+                            padding: EdgeInsets.zero,
+                            iconSize: 20,
+                            tooltip: l.passwordShow,
+                            icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                            onPressed: () => setState(() => _showPassword = !_showPassword),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ] else ...[
                 Lines(_resent ? l.loginNewCodeSent(_sentTo!) : l.loginCodeSent(_sentTo!), style: n.body),
@@ -269,14 +347,17 @@ class _LoginScreenState extends State<LoginScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: _sentTo == null
-                    ? FilledButton(onPressed: _busy ? null : _sendCode, child: Text(l.loginSendCode))
+                    ? _linkExpired
+                        ? FilledButton(onPressed: _busy ? null : _sendCode, child: Text(l.loginSendNewLink))
+                        : FilledButton(onPressed: _busy ? null : _logIn, child: Text(l.loginWithPassword))
                     : FilledButton(onPressed: _busy ? null : _verify, child: Text(l.loginSignIn)),
               ),
               // The other ways on, quieter, one to a line under the button.
               const Gap(),
-              if (_sentTo == null)
-                _link(l.loginHaveCode, _haveCode)
-              else ...[
+              if (_sentTo == null) ...[
+                _link(l.loginNoPasswordLink, _sendCode),
+                _link(l.loginHaveCode, _haveCode),
+              ] else ...[
                 _link(l.loginResend, () => _sendCode(again: true)),
                 _link(l.loginOtherEmail, _otherEmail),
               ],
