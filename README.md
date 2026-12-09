@@ -159,9 +159,11 @@ Android friends install the app from an APK, not the Play Store; iPhone friends 
 web app (Safari → Share → Add to Home Screen). The latest APK is always at
 `https://github.com/Masetto96/cookbook/releases/latest/download/cookbook.apk`.
 
-**A new APK is published by itself** on every push to `main` that changes `app/`, alongside
-the web deploy: `.github/workflows/android-release.yml` builds a signed APK and attaches it
-to a GitHub Release. Versions are numbered automatically, major.minor from
+**A new APK is published by itself** on every push to `main` that changes `app/` (a push
+that only touches docs or `supabase/` redeploys the web app but builds no APK):
+`.github/workflows/android-release.yml` builds a signed APK and attaches it to a GitHub
+Release. It refuses to publish an older build after a newer one, or to overwrite a release
+made from another commit. Versions are numbered automatically, major.minor from
 `app/pubspec.yaml` then the workflow's run number (`0.1.7`, `0.1.8`, …); bump the
 pubspec version for a new major.minor. To build one by hand, run **Android release** on
 `main` from the Actions tab. Installed APKs don't update themselves: people get a new

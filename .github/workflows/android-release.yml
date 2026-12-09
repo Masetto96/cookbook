@@ -1,6 +1,6 @@
 # Builds a signed Android APK and attaches it to a GitHub Release, for friends to install
-# directly (no Play Store). Runs on every push to main that changes the app, like the web
-# deploy, and can be run by hand from the Actions tab (on main only).
+# directly (no Play Store). Runs on pushes to main that change app/ or this workflow (the
+# web deploy runs on every push to main), and by hand from the Actions tab (main only).
 #
 # Versions are numbered automatically: major.minor from app/pubspec.yaml, then this
 # workflow's run number (0.1.7, 0.1.8, ...). The run number is also the Android build
@@ -108,12 +108,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A re-run of the same run has the same version: replace its APK.
           if gh release view "$TAG" >/dev/null 2>&1; then
+            # Only a re-run of this same run, built from the same commit, may replace the
+            # APK. Anything else (say the run counter restarted after a rename) would
+            # silently overwrite an old release.
+            TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+            [ "$TAG_SHA" = "$GITHUB_SHA" ] || {
+              echo "Release $TAG already exists for another commit ($TAG_SHA). The run counter has"
+              echo "probably restarted (was this workflow renamed?). Phones only accept a higher build"
+              echo "number, so add the last release's run number to GITHUB_RUN_NUMBER in this workflow."
+              exit 1
+            }
             gh release upload "$TAG" "$RUNNER_TEMP/cookbook.apk" --clobber
-          else
-            gh release create "$TAG" "$RUNNER_TEMP/cookbook.apk" \
-              --target "$GITHUB_SHA" \
-              --title "Cookbook $VERSION" \
-              --generate-notes
+            exit 0
           fi
+          # Never publish an older build after a newer one: it would become the "latest"
+          # download, and phones with the newer version would refuse it as a downgrade.
+          LATEST="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$TAG" | sort -V | tail -1)" != "$TAG" ]; then
+            echo "A newer release ($LATEST) is already out, so $TAG is not published."
+            exit 1
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP/cookbook.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Cookbook $VERSION" \
+            --generate-notes
