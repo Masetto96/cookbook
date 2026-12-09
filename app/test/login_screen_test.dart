@@ -286,6 +286,18 @@ void main() {
     expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
   });
 
+  testWidgets('another 400 is not taken for a wrong password', (tester) async {
+    final auth = FakeSignIn()
+      ..passwordError = const AuthApiException('x', statusCode: '400', code: 'validation_failed');
+    await _pump(tester, auth);
+    await tester.enterText(find.byType(TextField).first, 'maria@example.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("don't match"), findsNothing);
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+  });
+
   testWidgets('fits on a phone', (tester) async {
     final auth = FakeSignIn();
     await _pump(tester, auth, size: const Size(360, 740));

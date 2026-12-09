@@ -28,13 +28,22 @@ class EmailLink {
 /// network), [expiredLink] is set so the login page can offer a new one. If
 /// someone was already signed in beforehand, a failure changes nothing. A
 /// stalled network counts as failed after [timeout], so the app still starts.
+///
+/// A link for another address than the signed-in member's ([currentEmail]) is
+/// left alone: opening someone else's email on a shared device must not
+/// quietly switch accounts.
 Future<void> openEmailLink(
   EmailLink link,
   EmailSignIn auth, {
   required bool Function() signedIn,
+  String? Function()? currentEmail,
   Duration timeout = const Duration(seconds: 10),
 }) async {
   final wasSignedIn = signedIn();
+  if (wasSignedIn && link.email != null && link.email!.isNotEmpty) {
+    final mine = currentEmail?.call();
+    if (mine != null && mine.trim().toLowerCase() != link.email!.trim().toLowerCase()) return;
+  }
   try {
     await auth.verifyLink(link.tokenHash).timeout(timeout);
   } catch (_) {

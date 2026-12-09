@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,8 +11,13 @@ import 'widgets/paper.dart';
 
 /// What the password page and the one-time offer need from the account.
 abstract class PasswordAccount {
-  /// Whether the offer was already made (it is made only once).
-  bool get offered;
+  /// The member's email, for password managers to save the password under.
+  String? get email;
+
+  /// Whether the offer was already made (it is made only once). Asked of the
+  /// server, not the session kept on this device, which may predate an offer
+  /// made on another device.
+  Future<bool> isOffered();
   Future<void> markOffered();
   Future<bool> hasPassword();
   Future<void> setPassword(String password);
@@ -23,7 +29,13 @@ class SupabasePasswordAccount implements PasswordAccount {
   GoTrueClient get _auth => Supabase.instance.client.auth;
 
   @override
-  bool get offered => _auth.currentUser?.userMetadata?['password_offered'] == true;
+  String? get email => _auth.currentUser?.email;
+
+  @override
+  Future<bool> isOffered() async {
+    final user = (await _auth.getUser()).user;
+    return user?.userMetadata?['password_offered'] == true;
+  }
 
   @override
   Future<void> markOffered() async {
@@ -48,20 +60,25 @@ bool meetsPasswordRule(String p) =>
 /// Any error counts as "no": this must never get in the way of the app.
 Future<bool> shouldOfferPassword(PasswordAccount a) async {
   try {
-    return !a.offered && !await a.hasPassword();
+    return !await a.isOffered() && !await a.hasPassword();
   } catch (_) {
     return false;
   }
 }
 
 /// After signing in: if it is time, take note that the offer was made (first,
-/// so it is shown once even if the tab is closed), then show it.
+/// so it is shown once even if the tab is closed), then show it. If the member
+/// went to another page while the checks ran, they are left there and the
+/// offer waits for the next sign-in.
 Future<void> offerPasswordIfNeeded(GoRouter router, PasswordAccount a) async {
   if (_offering) return;
   _offering = true;
   try {
+    String location() => router.routeInformationProvider.value.uri.toString();
+    final start = location();
     if (!await shouldOfferPassword(a)) return;
-    final here = router.routeInformationProvider.value.uri.toString();
+    final here = location();
+    if (here != start) return;
     try {
       await a.markOffered();
     } catch (_) {
@@ -95,6 +112,7 @@ class PasswordScreen extends StatefulWidget {
 class _PasswordScreenState extends State<PasswordScreen> {
   final _password = TextEditingController();
   late final PasswordAccount _account = widget.account ?? const SupabasePasswordAccount();
+  late final _email = TextEditingController(text: _account.email ?? '');
   bool _show = false;
   bool _busy = false;
   bool _refused = false;
@@ -111,6 +129,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
   @override
   void dispose() {
     _password.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -130,6 +149,8 @@ class _PasswordScreenState extends State<PasswordScreen> {
     });
     try {
       await _account.setPassword(_password.text);
+      // Lets the browser offer to save it (leaving without saving cancels).
+      TextInput.finishAutofillContext();
       messenger?.showSnackBar(SnackBar(content: Text(l.passwordSaved)));
       if (!mounted) return;
       if (widget.first) {
@@ -169,27 +190,45 @@ class _PasswordScreenState extends State<PasswordScreen> {
             if (widget.first) Lines(l.passwordOfferText),
             Lines(l.passwordRule, style: _refused ? n.small.copyWith(color: n.error) : n.small),
             AutofillGroup(
-              child: OnRules(
-                child: RuledField(
-                  controller: _password,
-                  label: l.password,
-                  obscureText: !_show,
-                  keyboardType: TextInputType.visiblePassword,
-                  textCapitalization: TextCapitalization.none,
-                  autofillHints: const [AutofillHints.newPassword],
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) {
-                    if (_refused) setState(() => _refused = false);
-                  },
-                  onSubmitted: (_) => _busy ? null : _save(),
-                  suffix: IconButton(
-                    padding: EdgeInsets.zero,
-                    iconSize: 20,
-                    tooltip: l.passwordShow,
-                    icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                    onPressed: () => setState(() => _show = !_show),
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Whose password it is, for password managers; not editable.
+                  if (_email.text.isNotEmpty)
+                    OnRules(
+                      child: RuledField(
+                        key: const ValueKey('email'),
+                        controller: _email,
+                        label: l.email,
+                        enabled: false,
+                        autofillHints: const [AutofillHints.username],
+                      ),
+                    ),
+                  OnRules(
+                    child: RuledField(
+                      key: const ValueKey('password'),
+                      controller: _password,
+                      label: l.password,
+                      obscureText: !_show,
+                      keyboardType: TextInputType.visiblePassword,
+                      textCapitalization: TextCapitalization.none,
+                      autofillHints: const [AutofillHints.newPassword],
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) {
+                        if (_refused) setState(() => _refused = false);
+                      },
+                      onSubmitted: (_) => _busy ? null : _save(),
+                      suffix: IconButton(
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        tooltip: l.passwordShow,
+                        icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                        onPressed: () => setState(() => _show = !_show),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             const Gap(),

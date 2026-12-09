@@ -25,7 +25,8 @@ Future<void> main() async {
   final link = EmailLink.fromUri(Uri.base);
   if (link != null) {
     await openEmailLink(link, const SupabaseEmailSignIn(),
-        signedIn: () => Supabase.instance.client.auth.currentSession != null);
+        signedIn: () => Supabase.instance.client.auth.currentSession != null,
+        currentEmail: () => Supabase.instance.client.auth.currentUser?.email);
     clearAddressQuery();
   }
 

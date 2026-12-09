@@ -96,6 +96,35 @@ void main() {
     expect(expiredLink.value, 'lia@example.com');
   });
 
+  test('a link for another account while signed in is left alone', () async {
+    final auth = _FakeAuth();
+    await openEmailLink(link, auth,
+        signedIn: () => true, currentEmail: () => 'nina@example.com');
+    expect(auth.links, isEmpty);
+    expect(expiredLink.value, isNull);
+  });
+
+  test('a link for the signed-in account (any case) is used', () async {
+    final auth = _FakeAuth();
+    await openEmailLink(link, auth,
+        signedIn: () => true, currentEmail: () => 'Lia@Example.com');
+    expect(auth.links, ['abc']);
+  });
+
+  test('a link without an email is used even while signed in', () async {
+    final auth = _FakeAuth();
+    await openEmailLink(const EmailLink(tokenHash: 'abc'), auth,
+        signedIn: () => true, currentEmail: () => 'nina@example.com');
+    expect(auth.links, ['abc']);
+  });
+
+  test('another address while signed out is used', () async {
+    final auth = _FakeAuth();
+    await openEmailLink(link, auth,
+        signedIn: () => false, currentEmail: () => null);
+    expect(auth.links, ['abc']);
+  });
+
   group('addressWithoutQuery', () {
     String f(String u) => addressWithoutQuery(Uri.parse(u));
     test('drops the query, keeps the hash', () {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/password_screen.dart';
 import 'package:cookbook/ui/theme.dart';
@@ -7,12 +9,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FakePasswordAccount implements PasswordAccount {
-  FakePasswordAccount({this.offered = false, this.has = false});
+  FakePasswordAccount({this.offered = false, this.has = false, this.email});
   @override
+  String? email;
   bool offered;
+  bool offeredThrows = false;
   bool has;
   bool marked = false;
   bool hasThrows = false;
+
+  /// When set, hasPassword waits for it (to change things mid-check).
+  Completer<void>? hasGate;
+
+  @override
+  Future<bool> isOffered() async {
+    if (offeredThrows) throw Exception('offline');
+    return offered;
+  }
   final saved = <String>[];
   Object? setError;
 
@@ -25,6 +38,7 @@ class FakePasswordAccount implements PasswordAccount {
 
   @override
   Future<bool> hasPassword() async {
+    if (hasGate != null) await hasGate!.future;
     if (hasThrows) throw Exception('offline');
     return has;
   }
@@ -100,6 +114,27 @@ void main() {
         () async => expect(
             await shouldOfferPassword(FakePasswordAccount()..hasThrows = true),
             isFalse));
+    test(
+        'error asking whether it was offered',
+        () async => expect(
+            await shouldOfferPassword(
+                FakePasswordAccount()..offeredThrows = true),
+            isFalse));
+  });
+
+  testWidgets('a member who moved on during the checks is left there',
+      (tester) async {
+    final a = FakePasswordAccount()..hasGate = Completer<void>();
+    final router = await _pump(tester, a, startOnPage: false);
+    final offer = offerPasswordIfNeeded(router, a);
+    router.go('/recipe/abc');
+    await tester.pumpAndSettle();
+    a.hasGate!.complete();
+    await offer;
+    await tester.pumpAndSettle();
+    expect(a.marked, isFalse);
+    expect(router.routeInformationProvider.value.uri.toString(), '/recipe/abc');
+    expect(find.text('recipe'), findsOneWidget);
   });
 
   testWidgets('offerPasswordIfNeeded marks offered before going',
@@ -161,13 +196,13 @@ void main() {
       (tester) async {
     final a = FakePasswordAccount();
     await _pump(tester, a);
-    await tester.enterText(find.byType(TextField), 'ricetta');
+    await tester.enterText(find.byKey(const ValueKey('password')), 'ricetta');
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
     expect(a.saved, isEmpty);
     final err = tester.element(find.byType(PasswordScreen)).notebook.error;
     expect(tester.widget<Text>(find.text(_rule)).style?.color, err);
-    await tester.enterText(find.byType(TextField), 'r');
+    await tester.enterText(find.byKey(const ValueKey('password')), 'r');
     await tester.pump();
     expect(tester.widget<Text>(find.text(_rule)).style?.color, isNot(err));
   });
@@ -175,7 +210,7 @@ void main() {
   testWidgets('a good password is saved', (tester) async {
     final a = FakePasswordAccount();
     await _pump(tester, a, first: true);
-    await tester.enterText(find.byType(TextField), 'Ricetta12');
+    await tester.enterText(find.byKey(const ValueKey('password')), 'Ricetta12');
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
     expect(a.saved, ['Ricetta12']);
@@ -187,7 +222,7 @@ void main() {
     final a = FakePasswordAccount()
       ..setError = const AuthException('weak', code: 'weak_password');
     await _pump(tester, a);
-    await tester.enterText(find.byType(TextField), 'Ricetta12');
+    await tester.enterText(find.byKey(const ValueKey('password')), 'Ricetta12');
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
     expect(find.text(_rule), findsOneWidget);
@@ -204,5 +239,52 @@ void main() {
     await _pump(tester, FakePasswordAccount(has: true));
     expect(find.text('Change password'), findsWidgets);
     expect(find.text('Set a password'), findsNothing);
+  });
+
+  testWidgets('the email is there for password managers, not to edit',
+      (tester) async {
+    await _pump(tester, FakePasswordAccount(email: 'maria@example.com'));
+    expect(find.text('maria@example.com'), findsOneWidget);
+    final field = tester.widget<TextField>(find.descendant(
+        of: find.byKey(const ValueKey('email')),
+        matching: find.byType(TextField)));
+    expect(field.enabled, isFalse);
+    expect(field.autofillHints, [AutofillHints.username]);
+  });
+
+  bool finished(WidgetTester tester, bool save) =>
+      tester.testTextInput.log.any((c) =>
+          c.method == 'TextInput.finishAutofillContext' && c.arguments == save);
+
+  testWidgets('saving asks the browser to keep the password', (tester) async {
+    final a = FakePasswordAccount(email: 'maria@example.com');
+    await _pump(tester, a, first: true);
+    tester.testTextInput.log.clear();
+    await tester.enterText(find.byKey(const ValueKey('password')), 'Ricetta12');
+    await tester.tap(find.text('Save password'));
+    await tester.pumpAndSettle();
+    expect(finished(tester, true), isTrue);
+  });
+
+  testWidgets('a refused password is not offered for saving', (tester) async {
+    final a = FakePasswordAccount()
+      ..setError = const AuthException('weak', code: 'weak_password');
+    await _pump(tester, a);
+    tester.testTextInput.log.clear();
+    await tester.enterText(find.byKey(const ValueKey('password')), 'Ricetta12');
+    await tester.tap(find.text('Save password'));
+    await tester.pumpAndSettle();
+    expect(finished(tester, true), isFalse);
+  });
+
+  testWidgets('leaving without saving cancels autofill', (tester) async {
+    final a = FakePasswordAccount();
+    await _pump(tester, a, first: true);
+    tester.testTextInput.log.clear();
+    await tester.enterText(find.byKey(const ValueKey('password')), 'Ricetta12');
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(finished(tester, false), isTrue);
+    expect(finished(tester, true), isFalse);
   });
 }

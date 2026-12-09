@@ -177,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
       TextInput.finishAutofillContext();
     }, (e) {
       if (e.statusCode == '429') return l.loginTooManyTries;
-      if (e.code == 'invalid_credentials' || e.code == 'email_not_confirmed' || e.statusCode == '400') {
+      if (e.code == 'invalid_credentials' || e.code == 'email_not_confirmed') {
         return l.loginWrongPassword;
       }
       debugPrint('signInWithPassword: ${e.statusCode} ${e.code} ${e.message}');
