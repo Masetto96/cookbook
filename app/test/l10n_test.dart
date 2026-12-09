@@ -40,9 +40,9 @@ void main() {
 
   test('the French privacy notes say the voice is not kept, not "not recorded"', () {
     final fr = lookupAppLocalizations(const Locale('fr'));
-    for (final note in [fr.editorStartNote, fr.voicePrivacy]) {
-      expect(note, isNot(contains("n'est pas enregistrée")));
-      expect(note, contains('conservée'));
+    for (final note in [fr.newRecipeNotePrivacy, fr.voicePrivacy]) {
+      expect(note, isNot(contains('enregistr')));
+      expect(note, contains('conserv'));
     }
   });
 }

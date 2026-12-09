@@ -413,6 +413,7 @@ class _Header extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: Rules.pitch - Rules.rule),
               child: RecipeIcon(
                 card.iconKey,
+                colorKey: card.iconColor,
                 size: compact ? 76 : 96,
                 semanticLabel: recipeIconLabel(l, card.iconKey),
               ),

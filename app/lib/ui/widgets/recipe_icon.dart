@@ -23,13 +23,15 @@ String recipeIconLabel(AppLocalizations l, String key) => switch (key) {
       _ => key,
     };
 
-/// A recipe's drawing, in the notebook's ink (or [color]). Decoration unless
+/// A recipe's drawing, in its ink ([colorKey], one of [RecipeIconColors.all];
+/// the notebook's ink when null), or in [color] when given. Decoration unless
 /// given a [semanticLabel]: it usually sits next to the recipe's title.
 class RecipeIcon extends StatelessWidget {
-  const RecipeIcon(this.iconKey, {super.key, this.size = 28, this.color, this.semanticLabel});
+  const RecipeIcon(this.iconKey, {super.key, this.size = 28, this.colorKey, this.color, this.semanticLabel});
 
   final String iconKey;
   final double size;
+  final String? colorKey;
   final Color? color;
   final String? semanticLabel;
 
@@ -40,7 +42,7 @@ class RecipeIcon extends StatelessWidget {
       'assets/recipe_icons/$key.svg',
       width: size,
       height: size,
-      colorFilter: ColorFilter.mode(color ?? context.notebook.ink, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(color ?? avatarInk(context, colorKey ?? RecipeIconColors.ink), BlendMode.srcIn),
       semanticsLabel: semanticLabel,
       excludeFromSemantics: semanticLabel == null,
     );
@@ -50,18 +52,25 @@ class RecipeIcon extends StatelessWidget {
 /// The recipe's drawing, big, with a pencil mark: tapping it opens a menu of
 /// the twelve to pick from ([RecipeIconPicker]); picking one closes it.
 /// Faint while it is the automatic one ([selected] null, showing [fallback]).
+/// Drawn in [color] (a key of [RecipeIconColors.all]; null for ink); with
+/// [onColorChanged] the menu also offers the inks ([RecipeInkPicker]), and
+/// picking one leaves it open.
 class RecipeIconMenu extends StatefulWidget {
   const RecipeIconMenu({
     super.key,
     required this.selected,
     required this.fallback,
     required this.onChanged,
+    this.color,
+    this.onColorChanged,
     this.size = 72,
   });
 
   final String? selected;
   final String fallback;
   final ValueChanged<String?> onChanged;
+  final String? color;
+  final ValueChanged<String?>? onColorChanged;
   final double size;
 
   @override
@@ -85,6 +94,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final shown = widget.selected ?? widget.fallback;
+    final ink = avatarInk(context, widget.color ?? RecipeIconColors.ink);
     final name = widget.selected == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
 
     return MenuAnchor(
@@ -106,6 +116,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                 RecipeIconPicker(
                   selected: widget.selected,
                   fallback: widget.fallback,
+                  color: widget.color,
                   // Into the menu, so the keyboard can pick and Escape closes it.
                   autofocus: true,
                   onChanged: (key) {
@@ -113,6 +124,12 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                     _menu.close();
                   },
                 ),
+                if (widget.onColorChanged case final onColorChanged?) ...[
+                  const SizedBox(height: 12),
+                  Text(l.avatarInk, style: n.small.copyWith(color: n.pencil, height: 1.3)),
+                  const SizedBox(height: 4),
+                  RecipeInkPicker(selected: widget.color, onChanged: onColorChanged),
+                ],
               ],
             ),
           ),
@@ -148,7 +165,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                     RecipeIcon(
                       shown,
                       size: widget.size,
-                      color: widget.selected == null ? n.ink.withValues(alpha: 0.35) : n.ink,
+                      color: widget.selected == null ? ink.withValues(alpha: 0.35) : ink,
                     ),
                     const SizedBox(width: 2),
                     Icon(Icons.edit_outlined, size: 18, color: n.pencil),
@@ -166,19 +183,22 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
 /// Pick the recipe's drawing from the twelve. The chosen one is circled in
 /// ink; tapping it again goes back to automatic ([selected] null), where the
 /// kind's default ([fallback]) is circled faintly. With [autofocus], the
-/// circled one takes the focus when it appears.
+/// circled one takes the focus when it appears. The drawings are in [color]
+/// (a key of [RecipeIconColors.all]; null for ink).
 class RecipeIconPicker extends StatelessWidget {
   const RecipeIconPicker({
     super.key,
     required this.selected,
     required this.fallback,
     required this.onChanged,
+    this.color,
     this.autofocus = false,
   });
 
   final String? selected;
   final String fallback;
   final ValueChanged<String?> onChanged;
+  final String? color;
   final bool autofocus;
 
   @override
@@ -194,6 +214,7 @@ class RecipeIconPicker extends StatelessWidget {
                 ? l.recipeIconAutomatic(recipeIconLabel(l, key))
                 : recipeIconLabel(l, key),
             iconKey: key,
+            ink: avatarInk(context, color ?? RecipeIconColors.ink),
             seed: i,
             selected: key == selected,
             automatic: selected == null && key == fallback,
@@ -209,6 +230,7 @@ class _IconChoice extends StatefulWidget {
   const _IconChoice({
     required this.label,
     required this.iconKey,
+    required this.ink,
     required this.seed,
     required this.selected,
     required this.automatic,
@@ -218,6 +240,7 @@ class _IconChoice extends StatefulWidget {
 
   final String label;
   final String iconKey;
+  final Color ink;
   final int seed;
   final bool selected;
   final bool automatic;
@@ -265,7 +288,112 @@ class _IconChoiceState extends State<_IconChoice> {
                     child: RecipeIcon(
                       widget.iconKey,
                       size: 28,
-                      color: widget.selected || widget.automatic ? n.ink : n.ink.withValues(alpha: 0.72),
+                      color: widget.selected || widget.automatic ? widget.ink : widget.ink.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The name of an ink (a key of [RecipeIconColors.all]), in the app's language.
+String inkLabel(AppLocalizations l, String key) => switch (key) {
+      'tomato' => l.inkTomato,
+      'basil' => l.inkBasil,
+      'saffron' => l.inkSaffron,
+      'plum' => l.inkPlum,
+      'olive' => l.inkOlive,
+      _ => l.inkInk,
+    };
+
+/// Pick the ink of the recipe's drawing: six dots of ink, the chosen one
+/// circled by hand. Ink is the default: it shows chosen when [selected] is
+/// null, and picking it gives null.
+class RecipeInkPicker extends StatelessWidget {
+  const RecipeInkPicker({super.key, required this.selected, required this.onChanged});
+
+  final String? selected;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final current = selected ?? RecipeIconColors.ink;
+    return Wrap(
+      spacing: 2,
+      runSpacing: 4,
+      children: [
+        for (final (i, key) in RecipeIconColors.all.indexed)
+          _InkChoice(
+            label: inkLabel(l, key),
+            ink: avatarInk(context, key),
+            seed: i + 7,
+            selected: key == current,
+            onTap: () => onChanged(key == RecipeIconColors.ink ? null : key),
+          ),
+      ],
+    );
+  }
+}
+
+class _InkChoice extends StatefulWidget {
+  const _InkChoice({
+    required this.label,
+    required this.ink,
+    required this.seed,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color ink;
+  final int seed;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_InkChoice> createState() => _InkChoiceState();
+}
+
+class _InkChoiceState extends State<_InkChoice> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: widget.selected,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: widget.onTap,
+          onFocusChange: (f) => setState(() => _focused = f),
+          customBorder: const CircleBorder(),
+          child: ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
+              ),
+              child: SizedBox.square(
+                dimension: 46,
+                child: CustomPaint(
+                  painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CustomPaint(
+                        painter: HandRing(color: widget.ink, seed: widget.label.length, fill: widget.ink),
+                      ),
                     ),
                   ),
                 ),

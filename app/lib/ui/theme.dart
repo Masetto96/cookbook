@@ -5,34 +5,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The raw swatches. Widgets never use these directly: they read the
 /// [Notebook] of the current theme, which picks the day or night version.
 abstract final class Palette {
-  static const eggshell = Color(0xFFF4F1DE);
-  static const indigo = Color(0xFF3D405B); // Twilight Indigo
-  static const peach = Color(0xFFE07A5F); // Burnt Peach
-  static const teal = Color(0xFF81B29A); // Muted Teal
-  static const apricot = Color(0xFFF2CC8F); // Apricot Cream
+  // The five colours of the app icon (knife, pencil, spoon).
+  static const crimsonViolet = Color(0xFF550527); // the pencil's lead
+  static const forestMoss = Color(0xFF688E26); // the knife
+  static const orange = Color(0xFFFAA613); // the pencil
+  static const moltenOrange = Color(0xFFF44708); // the spoon
+  static const oxblood = Color(0xFFA10702); // the eraser, the spoon's bowl
+
+  /// The paper, cream like the app icon's.
+  static const cream = Color(0xFFF7EFDF);
 
   /// The table the notebook lies on.
-  static const table = Color(0xFFE8E2C6);
+  static const table = Color(0xFFECE1C8);
 
   /// The ruled lines, beige like the app icon's: [beige] is the icon's,
   /// [ruleBeige] a shade deeper so a 1 px line still shows on the paper.
   static const beige = Color(0xFFE4D6B8);
   static const ruleBeige = Color(0xFFD9C8A2);
 
-  /// The margin line, pink like the app icon's.
-  static const pink = Color(0xFFF0A58F);
-
-  // Night notebook.
-  static const nightPaper = Color(0xFF2B2D3E);
-  static const nightTable = Color(0xFF1D1E28);
-  static const nightInk = Color(0xFFECE6D2);
+  // Night notebook: plum-black paper, cream ink.
+  static const nightPaper = Color(0xFF2E1F26);
+  static const nightTable = Color(0xFF1E1418);
+  static const nightInk = Color(0xFFF0E6D2);
 }
 
 /// Everything the notebook is drawn with, for one theme (day or night).
 ///
 /// Text colours and their WCAG contrast on [paper]:
-/// day: ink 8.9, pencil 5.3, error 6.1; night: ink 10.9, pencil 6.3, error 6.2.
+/// day: ink 12.8, pencil 5.8, error 7.2; night: ink 12.7, pencil 7.4, error 7.6.
 /// [margin], [rule] and the tab colours are decoration, never small text.
+/// The writing on the tabs is large (20 px bold), so 3:1 is enough; the
+/// lowest is on the day moss and molten tabs (3.8 and 4.0).
 @immutable
 class Notebook extends ThemeExtension<Notebook> {
   const Notebook({
@@ -111,41 +114,41 @@ class Notebook extends ThemeExtension<Notebook> {
   bool get isNight => brightness == Brightness.dark;
 
   static const _dayTabs = [
-    Palette.apricot, Palette.teal, Palette.pink, Palette.apricot, //
-    Palette.indigo, Palette.pink,
+    Palette.orange, Palette.forestMoss, Palette.moltenOrange, Palette.orange, //
+    Palette.crimsonViolet, Palette.oxblood,
   ];
   static const _dayOnTabs = [
-    Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), Color(0xFF2B2D40), //
-    Palette.eggshell, Color(0xFF2B2D40),
+    Palette.crimsonViolet, Palette.crimsonViolet, Palette.crimsonViolet, Palette.crimsonViolet, //
+    Palette.cream, Palette.cream,
   ];
   static const _nightTabs = [
-    Color(0xFFC8A974), Color(0xFF6A9481), Color(0xFFC78977), Color(0xFFC8A974), //
-    Color(0xFF4A4E6E), Color(0xFFC78977),
+    Color(0xFFC98A1E), Color(0xFF6C8A3A), Color(0xFFD0582A), Color(0xFFC98A1E), //
+    Color(0xFF6E2E45), Color(0xFF9A3328),
   ];
   static const _nightOnTabs = [
-    Palette.nightTable, Palette.nightTable, Color(0xFF16171F), Palette.nightTable, //
-    Palette.nightInk, Color(0xFF16171F),
+    Palette.nightTable, Palette.nightTable, Palette.nightTable, Palette.nightTable, //
+    Palette.nightInk, Palette.nightInk,
   ];
 
   static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(
         brightness: Brightness.light,
         table: Palette.table,
-        paper: Palette.eggshell,
-        sheets: const [Color(0xFFE3DCBE), Color(0xFFEBE5CB), Color(0xFFF0ECD5)],
-        ink: Palette.indigo,
-        pencil: const Color(0xFF5F6178),
-        error: const Color(0xFF9A3B26),
+        paper: Palette.cream,
+        sheets: const [Color(0xFFE7DCC1), Color(0xFFEEE4CD), Color(0xFFF3EAD7)],
+        ink: Palette.crimsonViolet,
+        pencil: const Color(0xFF864B5E),
+        error: Palette.oxblood,
         rule: Palette.ruleBeige,
-        margin: Palette.pink,
-        shadow: Palette.indigo,
-        highlight: Palette.apricot,
+        margin: const Color(0xFFF58A5E), // molten orange, faded
+        shadow: Palette.crimsonViolet,
+        highlight: const Color(0xFFF8CA79), // orange, faded
         tabs: _dayTabs,
         onTabs: _dayOnTabs,
-        toggleTab: const Color(0xFFD8D0AF),
-        cover: Palette.indigo,
-        spine: const Color(0xFF2E3046),
-        onCover: Palette.eggshell,
-        band: Palette.pink,
+        toggleTab: const Color(0xFFE5D8BE),
+        cover: Palette.crimsonViolet,
+        spine: const Color(0xFF3C0219),
+        onCover: Palette.cream,
+        band: Palette.moltenOrange,
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -154,21 +157,21 @@ class Notebook extends ThemeExtension<Notebook> {
         brightness: Brightness.dark,
         table: Palette.nightTable,
         paper: Palette.nightPaper,
-        sheets: const [Color(0xFF202130), Color(0xFF23242F), Color(0xFF272836)],
+        sheets: const [Color(0xFF22171B), Color(0xFF261A20), Color(0xFF2A1C23)],
         ink: Palette.nightInk,
-        pencil: const Color(0xFFB5B0A0),
-        error: const Color(0xFFF19A83),
+        pencil: const Color(0xFFBFAFA5),
+        error: const Color(0xFFFF9A7A),
         rule: Palette.beige.withValues(alpha: 0.22),
-        margin: Palette.pink.withValues(alpha: 0.6),
+        margin: Palette.moltenOrange.withValues(alpha: 0.55),
         shadow: const Color(0xFF000000),
-        highlight: const Color(0xFF7A6540),
+        highlight: const Color(0xFF6E4410),
         tabs: _nightTabs,
         onTabs: _nightOnTabs,
-        toggleTab: const Color(0xFF3A3C50),
-        cover: const Color(0xFF3C3F5C),
-        spine: const Color(0xFF2A2C42),
+        toggleTab: const Color(0xFF43303A),
+        cover: const Color(0xFF4A1A2E),
+        spine: const Color(0xFF33101F),
         onCover: Palette.nightInk,
-        band: const Color(0xFFC08472),
+        band: const Color(0xFFC0532A),
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,
       );
@@ -188,8 +191,8 @@ class Notebook extends ThemeExtension<Notebook> {
         rule: n.onCover.withValues(alpha: 0.4),
         margin: n.margin,
         shadow: n.shadow,
-        // Peach, not the band's pink: light writing must still read on it.
-        highlight: n.isNight ? const Color(0xFFB4634F) : Palette.peach,
+        // Oxblood, not the band's molten orange: light writing must still read on it.
+        highlight: n.isNight ? const Color(0xFF8E2A22) : Palette.oxblood,
         tabs: n.tabs,
         onTabs: n.onTabs,
         toggleTab: n.toggleTab,

@@ -8,8 +8,6 @@ import '../l10n/app_localizations.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
-import 'link/link_recipe_sheet.dart';
-import 'voice/voice_recipe_sheet.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 import 'widgets/recipe_icon.dart';
@@ -26,21 +24,36 @@ List<String> splitIngredientLines(String text) =>
 List<String> splitSteps(String text) =>
     text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
 
-/// Records a recipe by voice and returns it as a draft. Replaced in tests.
-Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
+/// A recipe read from a link, text, screenshots, a PDF or a recording, to
+/// start a new recipe from. Nothing is saved until the person saves.
+class ImportedDraft {
+  const ImportedDraft(this.draft, {this.byVoice = false});
+
+  final RecipeDraft draft;
+
+  /// Recorded by voice, not read from somewhere: says so when it fills the page.
+  final bool byVoice;
+}
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
 /// and written straight on the page's lines: drawing, title and ingredients
 /// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
+  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.popWithId = false});
 
   final String? recipeId;
 
   /// "Make it my way": the recipe to start from. Its content fills the page;
   /// nothing is saved until I save, and then as a new recipe linked to it.
   final String? forkOf;
+
+  /// A new recipe that starts filled in with what was read or recorded.
+  final ImportedDraft? imported;
+
+  /// Opened from the New recipe page: saving goes back to it with the new
+  /// recipe's id, and that page opens the recipe in its own place.
+  final bool popWithId;
 
   @override
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
@@ -61,6 +74,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   String? _kind; // nothing preselected for a new recipe
   String? _icon; // null = the kind's default drawing
+  String? _iconColor; // null = the notebook's ink
   int _servings = 4;
   bool _isFork = false;
 
@@ -86,6 +100,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     final sourceId = widget.recipeId ?? widget.forkOf;
     if (sourceId == null) {
       setState(() => _loading = false);
+      final imported = widget.imported;
+      if (imported != null) {
+        // After the first frame: the kind field must exist to be filled.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final l = AppLocalizations.of(context);
+          _fillFromDraft(
+            imported.draft,
+            imported.byVoice
+                ? l.editorVoiceFilled
+                : imported.draft.sourceUrl != null
+                    ? l.editorLinkFilled
+                    : l.editorImportFilled,
+          );
+        });
+      }
       return;
     }
 
@@ -99,6 +129,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _forkNote.text = widget.recipeId == null ? '' : c.forkNote ?? '';
       _kind = c.kind;
       _icon = c.icon;
+      _iconColor = c.iconColor;
       _servings = c.servings;
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
@@ -117,24 +148,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       c.dispose();
     }
     super.dispose();
-  }
-
-  /// Records the recipe by voice, then fills the page with what was heard.
-  /// Nothing is saved: the person checks it and saves as usual.
-  Future<void> _recordByVoice() async {
-    final draft = await recordVoiceRecipe(context);
-    if (draft == null || !mounted) return;
-    _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
-  }
-
-  /// Reads a recipe from a link, text, screenshots or a PDF, then fills the
-  /// page and credits the source, if any. Nothing is saved until the person
-  /// saves.
-  Future<void> _importFromLink() async {
-    final draft = await showLinkRecipeSheet(context);
-    if (draft == null || !mounted) return;
-    final l = AppLocalizations.of(context);
-    _fillFromDraft(draft, draft.sourceUrl != null ? l.editorLinkFilled : l.editorImportFilled);
   }
 
   /// Replaces the page with [draft], including its source: a recording
@@ -173,6 +186,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         kind: _kind!,
         servings: _servings,
         icon: _icon,
+        iconColor: _iconColor,
         parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
         forkNote: _isFork ? optional(_forkNote) : null,
         ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
@@ -186,7 +200,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       notifyRecipesChanged();
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
-      if (widget.recipeId == null || !context.canPop()) {
+      if (widget.popWithId && widget.recipeId == null && context.canPop()) {
+        context.pop<String>(id);
+      } else if (widget.recipeId == null || !context.canPop()) {
         context.pushReplacement('/recipe/$id');
       } else {
         context.pop(id);
@@ -241,6 +257,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 selected: _icon,
                 fallback: fallback,
                 onChanged: (key) => setState(() => _icon = key),
+                color: _iconColor,
+                onColorChanged: (c) => setState(() => _iconColor = c),
               ),
             ),
           ),
@@ -299,59 +317,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
     ];
 
-    // Only for a blank page: a recording or an import would replace what is
-    // already there.
-    final voice = widget.recipeId == null && widget.forkOf == null ? _startActions(l) : null;
-
     return Form(
       key: _form,
       child: NotebookPages(
         left: PageScroll(children: [if (heading != null) heading, ...top, ...ingredients]),
         right: PageScroll(children: [
-          if (voice != null) ...[voice, const Gap(2)] else const Gap(3),
+          const Gap(3),
           ...method
         ]),
         phone: PageScroll(children: [
           if (heading != null) heading,
-          if (voice != null) ...[voice, const Gap()],
           ...top,
           ...ingredients,
           const Gap(),
           ...method,
         ]),
       ),
-    );
-  }
-
-  /// "Record by voice" and "From a link" side by side, under one plain
-  /// note. Each button sits on the rules by itself, so on a narrow page the
-  /// second one drops to the next line and still stands on a rule.
-  Widget _startActions(AppLocalizations l) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PencilNote(l.editorStartNote),
-        const Gap(),
-        Wrap(
-          spacing: 12,
-          children: [
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _recordByVoice,
-                icon: const Icon(Icons.mic_none, size: 20),
-                label: Text(l.editorVoiceButton),
-              ),
-            ),
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _importFromLink,
-                icon: const Icon(Icons.link, size: 20),
-                label: Text(l.editorLinkButton),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 

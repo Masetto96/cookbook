@@ -18,6 +18,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
 - UI in Italian, English, Spanish and French; recipes can be written in it/en/es/de/fr/el
+- "+ New recipe" asks how: link, screenshots, text, PDF, voice, or writing it yourself.
+  Each way ends in the editor, filled in; nothing is saved until Save.
 - New recipes by voice, or from a link, pasted text or screenshots (a blog, a recipe
   site, an Instagram caption): ingredients are kept, the method is rewritten, and the
   recipe shows "Adapted from …" with a link. Variations keep that credit for good.
@@ -80,9 +82,29 @@ them until they change it):
 insert into private.allowed_emails (email, name) values ('maria@example.com', 'Zia Maria');
 ```
 
-They open the app, type that email, and get a 6-digit code; the first time, that makes
-their account. Taking someone off the list only stops them joining: to remove a member,
-delete them in Authentication → Users.
+Adding the address also sends them a welcome email. Add people a few at a time: Auth's
+email limits can drop some emails from a big batch, and anyone who didn't get one just
+uses the login page (type the email, get a 6-digit code; the first time, that makes
+their account). Deleting a row (or correcting its address) also removes the account made
+for the old address, if that person never signed in; a corrected address gets the
+welcome email. Someone who has signed in keeps their account:
+to remove a member, delete them in Authentication → Users.
+
+The welcome email needs two secrets, made once in the SQL editor (they are kept in Vault).
+Without them nothing is sent, and adding an address still works:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+select vault.create_secret('<publishable or anon key>', 'anon_key');
+```
+
+Production dashboard checklist (the owner does this once; the local stack reads `supabase/config.jsonc`):
+
+1. Authentication → Sign In / Providers → Email: Password Requirements → "Lowercase, uppercase letters and digits"; Email OTP Expiration → 86400.
+2. Authentication → URL Configuration: Site URL `https://masetto96.github.io/cookbook`; add the same to Redirect URLs.
+3. Authentication → Emails: paste `supabase/templates/welcome.html` into "Confirm sign up" (subject "Benvenut* nel Ricettario / Welcome to the Ricettario") and `supabase/templates/sign_in_code.html` into "Magic Link" (subject "Entra nel Ricettario / Log in to the Ricettario").
+4. Vault: `project_url` and `anon_key`, as above.
+5. Afterwards, `supabase config diff` should show only the SMTP lines.
 
 ## 2. Flutter app
 
@@ -100,7 +122,7 @@ flutter run -d chrome --dart-define-from-file=env.json
 Change `--org com.example` to your own reverse domain before publishing anywhere.
 
 For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist`
-and Android needs `RECORD_AUDIO` (both already set). Screenshots for "From a link" need
+and Android needs `RECORD_AUDIO` (both already set). Screenshots ("Add screenshots") need
 `NSPhotoLibraryUsageDescription` on iOS (set).
 
 Voice and link imports run in two Edge Functions, `voice-recipe` and `link-recipe`
@@ -157,10 +179,16 @@ Android friends install the app from an APK, not the Play Store; iPhone friends 
 web app (Safari → Share → Add to Home Screen). The latest APK is always at
 `https://github.com/Masetto96/cookbook/releases/latest/download/cookbook.apk`.
 
-**To publish one**, after merging into `main`: in the Actions tab, run **Android release**
-on `main` with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push
-origin v0.2.0`). `.github/workflows/android-release.yml` builds a signed APK and attaches
-it to a GitHub Release. Installing a newer APK over the old one keeps the person signed in.
+**A new APK is published by itself** on every push to `main` that changes `app/` (a push
+that only touches docs or `supabase/` redeploys the web app but builds no APK):
+`.github/workflows/android-release.yml` builds a signed APK and attaches it to a GitHub
+Release. It refuses to publish an older build after a newer one, or to overwrite a release
+made from another commit. Versions are numbered automatically, major.minor from
+`app/pubspec.yaml` then the workflow's run number (`0.1.7`, `0.1.8`, …); bump the
+pubspec version for a new major.minor. To build one by hand, run **Android release** on
+`main` from the Actions tab. Installed APKs don't update themselves: people get a new
+version when they download it again, which installs over the old one and keeps them
+signed in.
 
 **The signing key** is a PKCS12 keystore kept off the repo (alias `cookbook`, one password
 for store and key). The workflow reads it from three repository secrets:
@@ -215,6 +243,16 @@ The script uses Chrome, or Brave/Edge when Chrome isn't installed.
   a key, and run `supabase functions serve` in a second terminal.
 - Run `supabase db reset` after adding a migration, or whenever you want clean data.
   `supabase stop` shuts everything down.
+
+## Logo and app icons
+
+The knife, pencil and spoon are drawn in `scripts/make_icons.py`, and every logo and icon
+file is made from it: the in-app logos (`app/assets/logo*.svg`), the iOS, Android and web
+icons, and the favicon. To change them, edit the script and run:
+
+```bash
+scripts/make_icons.sh   # installs rsvg-convert and Pillow the first time
+```
 
 ## Tests
 

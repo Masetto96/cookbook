@@ -3,6 +3,7 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
 import 'package:cookbook/ui/home_screen.dart';
+import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
@@ -149,10 +150,10 @@ void main() {
     expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
     expect(isSelected(tester, tab('Stefano')), isTrue);
 
-    // New recipe opens the editor on top of the page.
+    // New recipe opens, on top of the page, the ways to add one.
     await tester.tap(tab('+ New recipe'));
     await tester.pumpAndSettle();
-    expect(find.byType(RecipeEditorScreen), findsOneWidget);
+    expect(find.byType(NewRecipeScreen), findsOneWidget);
 
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
@@ -160,6 +161,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/');
     expect(cover, findsOneWidget);
+  });
+
+  testWidgets('on a new recipe the New recipe tab is open, and pressing it again does nothing', (tester) async {
+    final router = await pumpNotebook(tester, location: '/mine');
+    for (final path in ['/new', '/new/write']) {
+      router.push(path);
+      await tester.pumpAndSettle();
+      expect(isSelected(tester, tab('+ New recipe')), isTrue, reason: path);
+      expect(isSelected(tester, tab('Stefano')), isFalse, reason: path);
+    }
+    await tester.tap(tab('+ New recipe'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/new/write');
+    expect(find.byType(RecipeEditorScreen), findsOneWidget, reason: 'nothing pushed on top');
+
+    router.pop();
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/mine');
+    expect(isSelected(tester, tab('Stefano')), isTrue, reason: 'back on my recipes');
   });
 
   testWidgets('phone: What is this? and day/night are in the margin', (tester) async {
@@ -273,9 +295,9 @@ void main() {
     expect(ys.first, closeTo(800 - ys.last, 0.01));
   });
 
-  test('rings are the cover colour by day, lighter indigo at night', () {
+  test('rings are the cover colour by day, lighter plum at night', () {
     expect(ringColour(Notebook.day()), Notebook.day().cover);
-    expect(ringColour(Notebook.night()), const Color(0xFF6F7399));
+    expect(ringColour(Notebook.night()), const Color(0xFF8A5F70));
   });
 
   for (final size in [const Size(1440, 900), const Size(390, 844)]) {

@@ -30,6 +30,7 @@ void main() {
     expect(NotebookShell.tabFor('/search', 'me'), NotebookTab.search);
     expect(NotebookShell.tabFor('/favorites', 'me'), NotebookTab.favorites);
     expect(NotebookShell.tabFor('/new', 'me'), NotebookTab.newRecipe);
+    expect(NotebookShell.tabFor('/new/write', 'me'), NotebookTab.newRecipe);
     // My own page is opened from My recipes.
     expect(NotebookShell.tabFor('/me', 'me'), NotebookTab.mine);
     expect(NotebookShell.tabFor('/user/me', 'me'), NotebookTab.mine);

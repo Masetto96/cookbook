@@ -827,6 +827,7 @@ class RuledField extends StatelessWidget {
     this.autofocus = false,
     this.enabled = true,
     this.prefix,
+    this.suffix,
   });
 
   final TextEditingController controller;
@@ -852,6 +853,9 @@ class RuledField extends StatelessWidget {
 
   /// A small drawing before the text (e.g. a magnifying glass).
   final Widget? prefix;
+
+  /// A small control after the text (e.g. an eye that shows a password).
+  final Widget? suffix;
 
   @override
   Widget build(BuildContext context) {
@@ -884,6 +888,8 @@ class RuledField extends StatelessWidget {
         semanticCounterText: '',
         prefixIcon: prefix,
         prefixIconConstraints: prefix == null ? null : const BoxConstraints(minWidth: 30, minHeight: 20, maxHeight: 24),
+        suffixIcon: suffix,
+        suffixIconConstraints: suffix == null ? null : const BoxConstraints(minWidth: 40, minHeight: 40),
       ),
     );
     return Column(

@@ -2,7 +2,7 @@
   "@@locale": "en",
   "appTitle": "Cookbook",
   "email": "Email",
-  "loginIntro": "Type your email and we'll send you a 6-digit code. No password needed.",
+  "loginIntro": "Type your email and password. No password? We'll email you a code.",
   "loginSendCode": "Send me a code",
   "loginCodeSent": "We sent a code to {email}. It can take a minute: look in spam too.",
   "@loginCodeSent": {
@@ -35,6 +35,17 @@
   "tabMine": "My recipes",
   "myPage": "Your page and settings",
   "newRecipe": "New recipe",
+  "newRecipeHow": "How do you want to add it?",
+  "wayLinkHint": "A blog, a recipe site, Instagram",
+  "wayScreenshotsHint": "Up to 3, e.g. a caption",
+  "wayTextHint": "Copied from anywhere",
+  "wayPdfHint": "One someone typed up",
+  "wayVoiceHint": "Tell it out loud, up to 3 minutes",
+  "wayWrite": "Write it myself",
+  "wayWriteHint": "Start with a blank page",
+  "newRecipeNoteCheck": "Whichever you pick, the recipe lands on the page for you to check. Nothing is saved until you press Save.",
+  "newRecipeNoteWeb": "Recipes from the web keep their ingredients, get the method in our own words, and link back to where they came from.",
+  "newRecipeNotePrivacy": "Your voice, screenshots and files are never kept: they're read, then thrown away.",
   "editRecipe": "Edit recipe",
   "searchHint": "Search people, recipes or ingredients",
   "noRecipes": "No recipes here yet.",
@@ -133,7 +144,7 @@
   "filterSweet": "Sweet",
   "tabSearch": "Search",
   "tabAbout": "What is this?",
-  "aboutBody": "This is a shared notebook of recipes from friends and family. Write down the dishes you cook at home, look through the ones the others have added, and keep your favorites close at hand.\n\nEvery page here was written by someone you know.",
+  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\n\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
   "bannedWord": "«{word}» isn't allowed here. Please rephrase.",
   "@bannedWord": {
     "placeholders": {
@@ -155,7 +166,6 @@
   "utensilRollingPin": "Rolling pin",
   "utensilScale": "Scale",
   "editorVoiceButton": "Record by voice",
-  "editorStartNote": "Tell the recipe out loud, or paste the link, the text or a screenshot of one you found online. Your voice is not saved.",
   "editorVoiceFilled": "Written down from your recording. Check everything, then save.",
   "editProfile": "Edit profile",
   "language": "Language",
@@ -243,6 +253,9 @@
   "feedbackHint": "What works, what doesn't, what you'd like…",
   "feedbackSend": "Send",
   "feedbackThanks": "Thanks, sent.",
+  "aboutSupport": "The cookbook is free and always will be (if it ever costs money, it means I've been kidnapped). If you'd like to support the idea, you can leave a tip. That money, if any ever comes in, goes only toward the costs of running the app, like the server and publishing it in the app stores.",
+  "aboutGithub": "Code on GitHub",
+  "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",
   "findPeople": "Find people",
   "follow": "Follow",
@@ -279,6 +292,16 @@
   "linkPasteText": "Paste the text",
   "linkAddScreenshots": "Add screenshots",
   "linkAddPdf": "Upload a PDF",
+  "linkSourceOptional": "Where did you find it? (optional)",
+  "linkScreenshotsChosen": "{count, plural, =1{1 screenshot} other{{count} screenshots}}",
+  "@linkScreenshotsChosen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkReadScreenshots": "Read them",
   "linkTextHint": "Paste the recipe here, e.g. the caption of an Instagram post",
   "linkReadText": "Read the text",
   "linkCredit": "We keep the ingredients, write the method in our own words and link back to the original.",
@@ -325,5 +348,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "password": "Password",
+  "loginWithPassword": "Log in",
+  "loginNoPasswordLink": "Forgot your password, or don't have one? Send me a code by email",
+  "loginNoPassword": "Type your password, or get a code by email below.",
+  "loginWrongPassword": "That email and password don't match. Try again, or get a code by email.",
+  "loginLinkExpired": "This link has expired or was already used. We can send you a new one.",
+  "loginSendNewLink": "Send me a new one",
+  "passwordShow": "Show password",
+  "passwordOfferTitle": "Choose a password for next time",
+  "passwordOfferText": "Next time you can log in with your email and this password, without waiting for an email.",
+  "passwordRule": "At least 8 characters, with a lowercase letter, a capital letter and a number.",
+  "passwordSave": "Save password",
+  "passwordNotNow": "Not now",
+  "passwordSaved": "Password saved.",
+  "passwordSet": "Set a password",
+  "passwordChange": "Change password"
 }

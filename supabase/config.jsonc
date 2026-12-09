@@ -214,7 +214,7 @@
     "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-    "password_requirements": "lower_upper_letters_digits_symbols",
+    "password_requirements": "lower_upper_letters_digits",
 
     // Configure passkey sign-ins.
     // "passkey": {
@@ -270,8 +270,8 @@
       "max_frequency": "1m0s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // Number of seconds before the email OTP expires (24 hours here; the default is 1 hour).
+      "otp_expiry": 86400,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -284,16 +284,18 @@
       //   "sender_name": "Admin"
       // },
 
-      // Sign-in codes. A new member gets "confirmation" (signing in creates their
-      // account), everyone else "magic_link": both carry the code, not a link.
+      // Sign-in emails. Each has a button (a link with token_hash and email that the
+      // app verifies) and, below it, the same 6-digit code. A new member gets
+      // "confirmation" (a welcome; adding their address to the invite list sends it),
+      // everyone else "magic_link". Both last 24 hours (otp_expiry).
       // The hosted project needs custom SMTP for these (see README).
       "template": {
         "confirmation": {
-          "subject": "Il tuo codice Ricettario / Your Ricettario code",
-          "content_path": "./supabase/templates/sign_in_code.html"
+          "subject": "Benvenut* nel Ricettario / Welcome to the Ricettario",
+          "content_path": "./supabase/templates/welcome.html"
         },
         "magic_link": {
-          "subject": "Il tuo codice Ricettario / Your Ricettario code",
+          "subject": "Entra nel Ricettario / Log in to the Ricettario",
           "content_path": "./supabase/templates/sign_in_code.html"
         }
       },
