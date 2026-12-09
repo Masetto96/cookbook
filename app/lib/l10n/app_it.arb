@@ -26,6 +26,8 @@
   "noRecipes": "Ancora nessuna ricetta qui.",
   "noRecipesYet": "Ancora nessuna ricetta. Scrivi la prima con Nuova ricetta.",
   "noSearchResults": "Nessun risultato. Prova un'altra parola, o parte di un nome.",
+  "filterHint": "Cerca per nome",
+  "noFilterResults": "Nessuna ricetta qui con questo nome. Cerca guarda anche negli ingredienti.",
   "noOwnRecipes": "Non hai ancora scritto ricette. Inizia con Nuova ricetta.",
   "noFavorites": "Segna una ricetta come preferita per ritrovarla qui.",
   "favorite": "Preferita",

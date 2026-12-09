@@ -40,6 +40,8 @@
   "noRecipes": "No recipes here yet.",
   "noRecipesYet": "No recipes yet. Write the first one with New recipe.",
   "noSearchResults": "Nothing found. Try another word, or part of a name.",
+  "filterHint": "Find by name",
+  "noFilterResults": "No recipe here by that name. Search also looks in the ingredients.",
   "noOwnRecipes": "You haven't written any recipes yet. Start one with New recipe.",
   "noFavorites": "Mark a recipe as a favorite to find it here.",
   "favorite": "Favorite",
