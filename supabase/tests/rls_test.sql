@@ -373,6 +373,32 @@ select t.ok((select count(distinct icon) = 12 from public.recipes where title li
 delete from public.recipes where title like 'Icon test %';
 select t.ok((select icon = 'pizza' from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon');
+
+-- Icon colours ---------------------------------------------------------------------------
+select t.ok((select icon_color is null from public.recipes
+              where id = '10000000-0000-0000-0000-000000000001'), 'icon_color defaults to null (ink)');
+update public.recipes set icon_color = 'basil' where id = '10000000-0000-0000-0000-000000000004';
+select t.ok((select icon_color = 'basil' from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'), 'valid icon_color saved');
+select t.ok((select icon_color = 'basil' from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon_color');
+insert into public.recipes (id, title, kind, icon_color) values
+  ('10000000-0000-0000-0000-00000000000a', 'Crostata', 'sweet', 'plum');
+select t.ok((select icon_color = 'plum' from public.recipes
+              where id = '10000000-0000-0000-0000-00000000000a'), 'icon_color set on insert');
+update public.recipes set icon_color = null where id = '10000000-0000-0000-0000-00000000000a';
+select t.ok((select icon_color is null from public.recipes
+              where id = '10000000-0000-0000-0000-00000000000a'), 'icon_color can be set back to null');
+delete from public.recipes where id = '10000000-0000-0000-0000-00000000000a';
+select t.fails($$insert into public.recipes (title, icon_color) values ('x', 'blue')$$, 'unknown icon_color rejected');
+select t.fails($$insert into public.recipes (title, icon_color) values ('x', 'Tomato')$$, 'icon_color keys are case-sensitive');
+select t.fails($$insert into public.recipes (title, icon_color) values ('x', '')$$, 'empty icon_color rejected');
+insert into public.recipes (title, icon_color)
+select 'Ink test ' || k, k
+  from unnest(array['ink','tomato','basil','saffron','plum','olive']) k;
+select t.ok((select count(distinct icon_color) = 6 from public.recipes where title like 'Ink test %'),
+            'all 6 inks accepted');
+delete from public.recipes where title like 'Ink test %';
 select t.ok((select icon = 'pizza' from public.search_recipes('pizza')), 'search_recipes returns icon');
 select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
               and table_name in ('recipes', 'recipe_cards') and column_name = 'cover_photo_path'),
