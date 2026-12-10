@@ -161,7 +161,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _Header(recipe: recipe, compact: !wide),
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      if (card.description?.isNotEmpty == true || card.sourceUrl != null) const Gap(),
+      // No empty line before the actions: the row of drawings is centred in
+      // the two lines it takes, which leaves air enough above it.
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
