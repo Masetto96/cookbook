@@ -175,6 +175,7 @@
   "aboutKofi": "Offre-moi un café",
   "tabFriends": "Proches",
   "findPeople": "Trouver des gens",
+  "friendsSeeAll": "Voir les {count} personnes",
   "follow": "Suivre",
   "following": "Suivi·e",
   "unfollow": "Ne plus suivre",

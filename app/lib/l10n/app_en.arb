@@ -258,6 +258,14 @@
   "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",
   "findPeople": "Find people",
+  "friendsSeeAll": "See all {count} people",
+  "@friendsSeeAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",
