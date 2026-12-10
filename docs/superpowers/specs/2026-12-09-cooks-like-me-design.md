@@ -1,216 +1,179 @@
-# Cooks like me: suggesting people to follow
+# Tags: on recipes, in search, on profiles, and for suggesting cooks
 
-Date: 2026-12-09 · Status: draft, for Stefano's review (builder-checked, then simplified)
+Date: 2026-12-11 · Status: draft, for Stefano's review
 Branch: `feature/taste-tags` (worktree `../cookbook-taste-tags`)
 Builds on: "Find people" on the Friends title line (develop, 1e772dc), which
 opens `/people`.
+Replaces the 2026-12-09 draft of this file, which used AI embeddings.
 
 ## Why
 
-The cookbook should open to the public later. A newcomer will then meet
-strangers, follow nobody, and see an empty Friends tab. "Find people" today is
-an alphabetical list of everyone: fine among family, useless among strangers.
+Three wishes share one mechanism:
 
-Stefano wants it to **discover people who cook like you, to get ideas:
-similar, but not the same.** That makes it a small recommender. It suggests
-cooks whose food is close to yours, and favours those who also cook things you
-don't.
+- **Search by category.** "Show me something vegetarian."
+- **A richer profile.** Say what kind of cook you are.
+- **Find people who cook like you.** The cookbook should open to the public
+  later; a newcomer will follow nobody and face strangers. "Find people"
+  today is an alphabetical list.
+
+One fixed list of tags serves all three. A veggie lover sees the people with
+the most vegetarian recipes.
 
 ## Goals
 
-1. `/people` opens on **"Cooks you might like"**: up to 10 people I don't
-   follow yet, each with a follow button and one line saying **why**:
-   - "you both cook: *X* · new to you: *Y*" (from our recipes), or
-   - "you both: *spicy, veggie-heavy*" (from our tags)
-2. **Taste comes from two sources.**
-   1. **My real cooking**: my recipes plus my saved recipes.
-   2. **Taste tags** on my page: a fixed list of 8, translated into the 4 UI
-      languages, picked in my page's editor, shown on my page to everyone.
-      This is what a newcomer with no recipes has to go on.
-   - With neither, the list is the most active cooks.
-3. Similarity works **across languages** (it/en/es/fr/de/el recipes): a
-   shakshuka and uova in purgatorio are near.
-4. Everyone else stays one look away, on the same screen: the alphabetical
-   list with follow buttons, as today.
+1. **Recipes have tags** from a fixed list, ticked by the author in the
+   editor and shown on the recipe page.
+2. **Search filters by tag.** On the Search tab, tapping a tag shows only the
+   recipes that carry it. It combines with the words typed and with
+   All / Savoury / Sweet.
+3. **Profiles have tags** from the same list, worded as tastes, plus a few
+   profile-only ones. They're picked in my page's editor and shown on my page
+   to everyone.
+4. **`/people` opens on "Cooks you might like"**: up to 10 people I don't
+   follow, ranked by how many of their recipes carry my tags, each with the
+   reason ("5 vegetarian, 2 spicy recipes"). Everyone else stays on the same
+   screen, alphabetical, as today.
 
 ## Non-goals
 
-- Recommending **recipes** (only people) in this round.
-- Suggestions anywhere but `/people` (no feed cards, no notifications).
-- Ingredient-level reasons ("you both use chickpeas"). Possible later.
-- Tuning by click feedback, A/B tests, "not interested" buttons.
-- A "tap what you'd cook" picker for newcomers (considered, dropped to keep
-  this small; tags cover the cold start).
-- A novelty term in the score, or special handling of "Make it my way"
-  copies (considered, dropped: "similar but not the same" lives in the reason
-  line instead).
+- AI of any kind: no embeddings, no AI tagging of imported recipes. (The
+  import functions could tick tags in the draft later.)
+- Free-text tags. (Recipes had them until the "simplify" migration; a fixed
+  list avoids the mess.)
+- Tagging existing recipes for their authors. They start untagged until
+  edited, so filters and suggestions are thin at first. Accepted.
+- Recommending recipes; suggestions anywhere but `/people`.
 
 ## Anti-goals
 
-- **Leaking private data.** Whom I follow and what I saved are private (see
-  the follows migration). A candidate is described **only by their
-  recipes and their public tags**, never their favorites or follows. My
-  favorites shape only **my own** suggestions.
-- **Suggestions that break when the AI is down.** Without fingerprints the
-  screen still works (tags, then the most active cooks).
-- Sending anything but recipe text to the AI provider (no names, no emails).
+- **Leaking private data.** Whom I follow and what I saved stay private. The
+  ranking uses only my own tags and follows, and other people's recipes and
+  profile tags, which every member can see anyway.
+- A tag list so long that ticking becomes a chore.
 
-## Approaches (Stefano picked A)
+## Approaches
 
-- **A. Meaning-based fingerprints (embeddings) — chosen.** Each
-  recipe's title, description and ingredient lines go through a multilingual
-  embedding model (DeepInfra, already used by the import features; the
-  `DEEPINFRA_API_KEY` secret is set in production). The vectors are stored in
-  Postgres with pgvector, and the ranking is SQL. Works across languages; the
-  reasons fall out of recipe-to-recipe distances.
-- B. AI-normalised ingredient names + weighted overlap. Very explainable, but
-  misses dish-level similarity and drifts ("parmesan" vs "parmigiano").
-  Dropped for now; could add reasons later.
-- C. Plain text/trigram matching, no AI. Can't match across languages. Dropped.
+- **One list, two wordings, some tags profile-only (chosen by Stefano).**
+  Each connected tag has a recipe label and a profile label over the same
+  key, so a profile matches recipes with no mapping table.
+- Two unrelated lists (recipe categories, profile personality): matching
+  would need a hand-kept mapping, or only compare profile with profile.
+  Dropped.
+- AI embeddings of recipe text (the earlier draft): matches dishes by meaning
+  across languages, but adds an edge function, a vector extension and a
+  backfill for a cookbook with a handful of members. Dropped as overkill.
+  It can replace the sorting inside `suggest_cooks` later without changing
+  the screen.
+- Matching on dish drawings: Stefano didn't like it. Dropped.
 
 ## Decisions
 
-There are no drafts: since `20261208000006_no_drafts.sql`, every saved recipe
-is visible to all members. Below, "a recipe" means any recipe, and "recent"
-uses `recipes.created_at`.
+### The list (proposal: Stefano to check)
 
-### Fingerprints
+Keys are stored; labels are translated in the app (it/en/es/fr).
 
-- **Model:** `BAAI/bge-m3` on DeepInfra's OpenAI-compatible
-  `POST /v1/openai/embeddings`: multilingual, 1024 dimensions, about $0.01
-  per 1M tokens. Cosine similarity.
-- **Only DeepInfra.** Groq has no embeddings. Without `DEEPINFRA_API_KEY`
-  the function answers `503 not_configured` and the app shows the fallbacks.
-- **What gets embedded** (every recipe): `title`, then `description`, then the ingredient
-  lines, one per line, in position order. Built by **one SQL function**
-  (`private.recipe_embedding_text(recipe_id)`) so the text and its hash can't
-  disagree. Steps are left out: they're long and add little about *what* is
-  cooked.
-- **Storage:** `private.recipe_embeddings (recipe_id pk → recipes on delete
-  cascade, embedding extensions.vector(1024), source_hash text, embedded_at
-  timestamptz)`. This is in the private schema, so it's not
-  exposed to the API, and only SQL functions read it.
-- **Staleness:** a recipe needs (re)embedding when it has no row, or its
-  `source_hash` ≠ `md5(recipe_embedding_text(id))`. A function
-  `private.recipes_to_embed(limit)` lists them. (Changing the model later
-  means emptying the table and running the backfill.)
-- **Who embeds (self-healing, no DB webhook):** a new edge function
-  **`embed-recipes`**.
-  - It checks the caller is signed in (`requireUser`), takes up to 20 recipes
-    from `private.recipes_to_embed`, makes one batched embeddings call, and
-    upserts the results with the service role.
-  - It returns `{embedded: n, remaining: bool}`.
-  - The app calls it fire-and-forget **after every recipe save** and **when
-    `/people` opens**.
-  - So existing recipes get backfilled as people use the app, and a failed
-    call is retried on the next one. A one-off backfill is just calling it
-    until `remaining` is false.
-  - Running that backfill once is a **deploy step** (README, next to the
-    migrations). Until it has run, the list leans on tags and activity.
-  - The function never takes recipe text from the caller: it reads it from the
-    database, so a member can't put arbitrary text into another recipe's
-    fingerprint.
+| Key | On a recipe | On a profile |
+|---|---|---|
+| `vegetarian` | Vegetarian | Veggie lover |
+| `vegan` | Vegan | Plant-based |
+| `gluten_free` | Gluten-free | Gluten-free cook |
+| `fish` | Fish & seafood | Fish & seafood fan |
+| `meat` | Meat | Meat lover |
+| `spicy` | Spicy | Likes it hot |
+| `quick` | Quick | Weeknight cook |
+| `slow` | Slow-cooked | Sunday cook |
+| `baking` | Baking | Baker |
+| `sweet_tooth` | – | Sweet tooth |
+| `crowd` | – | Feeds a crowd |
+| `learning` | – | Still learning |
 
-### Taste tags
+Nine connected, three profile-only.
 
+### Database (one migration)
+
+- `recipes.tags text[] not null default '{}'`, checked to be a subset of the
+  nine connected keys; GIN index.
 - `profiles.taste_tags text[] not null default '{}'`, checked to be a subset
-  of the fixed keys:
-  `veggie, cheese, spicy, sweet_tooth, quick, slow, fish, baking`
-  (EN labels: Veggie-heavy, Cheese lover, Spicy, Sweet tooth, Quick
-  weeknights, Slow cooking, Fish & seafood, Baking).
-  - These are **keys**, translated in the app. The database never stores a
-    label.
-- They're edited in my page's editor as toggles, and shown on anyone's page
-  under the bio, as small words. Nothing shows when there are none.
+  of all twelve.
+- Both are deduplicated on write, like utensils.
+- `search_recipes` gains `tag text default null`: when given, only recipes
+  whose `tags` contain it. The recipe page reads `tags` with the recipe; the
+  `recipe_cards` view doesn't need them.
+- Existing RLS already covers both columns (authors write their recipes,
+  members write their own profile).
 
 ### Ranking: `public.suggest_cooks()` RPC
 
-`security definer`, `search_path = ''`, for the calling user only
-(`auth.uid()`), execute granted to `authenticated` only. It returns up to 10
-rows: `id, username, display_name, avatar_key, avatar_color, recipe_count,
-shared_tags text[], close_title text, new_title text`.
+`security invoker` (everything it reads is already visible to members),
+`search_path = ''`, no arguments. It returns up to 10 rows: `id, username,
+display_name, avatar_key, avatar_color, recipe_count, matches jsonb,
+shared_tags text[]`.
 
-**One sorted list, no tiers.**
-
-- **My taste m:** the average fingerprint of my recipes plus the recipes I
-  saved. Null when I have none with a fingerprint.
 - **Candidates:** everyone but me and the people I follow who has at least
   one recipe.
 - For each candidate:
-  - `sim` = cosine similarity between m and the average fingerprint of their
-    recipes (null when either side has none)
-  - `shared_tags` = their tags that are also mine
+  - `matches` = for each of **my connected tags**, how many of their recipes
+    carry it, most first, zeros left out: `[{"tag":"vegetarian","n":5}, …]`
+  - `match_total` = the sum of those counts
+  - `shared_tags` = their profile tags that are also mine
   - `recent` = their recipes in the last 90 days
-- **Order by** `sim` desc (nulls last), then number of shared tags desc, then
+- **Order by** `match_total` desc, then number of shared tags desc, then
   `recent` desc, then total recipes desc. Limit 10.
-- **Reasons** (only when `sim` is not null):
-  - `close_title` = their recipe nearest to m
-  - `new_title` = their recipe furthest from m; null when they have only one
-    fingerprinted recipe
 
-So someone with recipes gets cooks like them first. A newcomer with only tags
-gets people who share them. Someone with nothing gets the most active cooks.
-When fingerprints are missing (backfill not run, DeepInfra down), the same
-query still returns a useful list.
+So a veggie lover sees the people with the most vegetarian recipes. While
+recipes are still untagged, shared profile tags decide. With no tags of my
+own, the list is the most active cooks.
 
-### Screen: `/people`
+### Screens
 
-- **Spread:** left page "Cooks you might like", right
-  page "Everyone": the existing alphabetical list with follow buttons. People
-  I follow are in it too, with the hug drawn. That replaces today's
-  "Friends / Other cooks" split, since the Friends tab already lists whom I
-  follow.
-- **Phone:** suggestions, then Everyone, in one scroll.
-- **Each suggestion:** the usual `PersonRow` (drawing, name, dotted leader,
-  count, follow button), then one pencil line with the reason, plain text:
-  - `close_title` present: "you both cook: X · new to you: Y" (without the
-    second half when `new_title` is null)
-  - else shared tags present: "you both: spicy, veggie-heavy"
-  - else no reason line
-  - Tapping the row opens their page, as everywhere.
-- Following someone from the suggestions keeps them visible, with the hug,
-  until the screen reloads (it doesn't jump away under my finger).
-- Empty (nobody else has recipes): the pencil note "Nobody to suggest yet.",
-  with Everyone below as usual.
-
-### Privacy and security
-
-- `suggest_cooks` is `security definer` because the fingerprints are
-  private. It reads only:
-  - my own favorites, my own follows and my own tags (via `auth.uid()`)
-  - other people's recipes (all visible to members anyway) and public tags
-- No function takes a user id as an argument.
-- `embed-recipes` uses the service role server-side only. The client never
-  sees fingerprints.
+- **Recipe editor:** a row of the nine recipe tags as toggles, near
+  savoury/sweet and utensils.
+- **Recipe page:** its tags as small pencil words. Nothing when there are
+  none.
+- **Search tab:** under All / Savoury / Sweet, the nine tags as a row of
+  words. One at a time; tapping the chosen one clears it. It works with an
+  empty search too ("latest vegetarian from everyone").
+- **My page's editor:** the twelve profile tags as toggles.
+- **Anyone's page:** their tags under the bio, as small words.
+- **`/people`:**
+  - Spread: left page "Cooks you might like", right page "Everyone" (the
+    existing alphabetical list with follow buttons; people I follow are in it
+    with the hug drawn). That replaces today's "Friends / Other cooks" split,
+    since the Friends tab already lists whom I follow.
+  - Phone: suggestions, then Everyone, in one scroll.
+  - Each suggestion: the usual `PersonRow`, then one pencil line with the
+    reason:
+    - `matches` not empty: the top two, in recipe wording: "5 vegetarian,
+      2 spicy recipes"
+    - else `shared_tags` not empty: in profile wording: "like you: Baker,
+      Sunday cook"
+    - else nothing
+  - When I have no tags: a pencil note above the list, "Pick your tastes on
+    your page for suggestions that fit you", which opens `/me`.
+  - Following someone from the suggestions keeps the row, with the hug, until
+    the screen reloads.
 
 ## Testing
 
-- **SQL (`supabase/tests/rls_test.sql`)**, on a plain local Postgres:
-  - `authenticated` can't read `private.recipe_embeddings`
+- **SQL (`supabase/tests/rls_test.sql`)**, on a plain local Postgres (no new
+  extensions):
+  - unknown tags are refused on recipes and on profiles; a profile-only key
+    is refused on a recipe
+  - `search_recipes` with a tag, alone and combined with words and kind
   - `suggest_cooks` never returns me or people I follow
-  - it uses another member's recipes but never their favorites
-  - the order: similar cooks first, then shared tags, then activity; 10 at
-    most; the right reason columns for each
-  - taste tags outside the fixed keys are refused
-  - Tests insert hand-made vectors (e.g. 3 meaningful dimensions, zero-padded
-    to 1024) so the rankings are predictable.
-  - The local runner needs pgvector: `brew install pgvector`, noted in the
-    script's header. CI, if any, likewise.
-- **Edge function (Deno tests next to the existing ones):** building the
-  batch, mapping provider failures to `Fail`, `not_configured` without
-  DeepInfra, never embedding text taken from the request.
+  - the order: recipe matches first, then shared profile tags, then activity;
+    10 at most; `matches` holds the right counts
 - **Flutter widget tests (`FakeRepository`):**
-  - suggestions show the right reason line (recipes, tags, none)
-  - following from a suggestion keeps the row
-  - tags in the profile editor and on the page
+  - tags in the recipe editor are saved, and show on the recipe page
+  - the Search tag filter narrows the list and clears
+  - profile tags in the editor and on the page
+  - each kind of reason line on `/people`, and the note without tags
   - the 4 languages have every new string (the existing `l10n_test`)
 
 ## Left to the builder
 
-- Exact SQL shape of the ranking, as long as it returns the columns above. With at most a few thousand recipes, no ANN index is needed:
-  a sequential scan is fine.
-- Wording of the new strings in it/es/fr (EN given above), following the
-  existing tone.
-- How the reason line truncates on a phone: one line, ellipsis.
-- The tag toggles' look in the editor, reusing the notebook's existing
-  word/chip styles.
+- Wording in it/es/fr, following the existing tone and the inclusive-language
+  rule (it `*`, es `-e`, fr `·`).
+- The look of the toggles and tag words, reusing the notebook's existing
+  word-choice styles; how long rows wrap or scroll on a phone.
+- The exact SQL of the ranking, as long as it returns the columns above.
