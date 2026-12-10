@@ -97,8 +97,8 @@ Nine connected, three profile-only.
   of all twelve.
 - Both are deduplicated on write, like utensils.
 - `search_recipes` gains `tag text default null`: when given, only recipes
-  whose `tags` contain it. The recipe page reads `tags` with the recipe; the
-  `recipe_cards` view doesn't need them.
+  whose `tags` contain it. `tags` is appended to the `recipe_cards` view, so
+  every list and the recipe page get them with the card.
 - Existing RLS already covers both columns (authors write their recipes,
   members write their own profile).
 
