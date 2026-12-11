@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions used by .github/workflows up to date.
+# The workflows name each action by its commit (with the version in a comment), so a
+# new release only runs here after its pull request is merged. Dependabot opens that
+# pull request, against develop, and updates the commit and the comment together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

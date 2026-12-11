@@ -1,7 +1,9 @@
 // HTTP plumbing shared by the recipe functions: errors with stable codes,
 // CORS, the logged-in check, and calls to the AI provider.
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+// An exact version: a deploy bundles whatever this names, and "@2" would take any new
+// release unseen. Nothing updates it automatically; change it by hand, then run the tests.
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { draftSchema, type ModelOutput, normalizeDraft } from "./draft.ts";
 import type { Provider } from "./provider.ts";
 
