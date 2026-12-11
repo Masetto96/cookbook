@@ -19,7 +19,7 @@ import 'helpers/fake_repository.dart';
 import 'shell_test.dart' show pumpNotebook, tab;
 
 const _url = 'https://www.giallozafferano.it/ricetta/pasta-e-ceci';
-const _ways = ['From a link', 'Add screenshots', 'Paste the text', 'Upload a PDF', 'Record by voice', 'Write it myself'];
+const _ways = ['Write it myself', 'Record by voice', 'From a link', 'Add screenshots', 'Paste the text', 'Upload a PDF'];
 
 Map<String, dynamic> _answer({String source = _url}) => {
       'title': 'Pasta e ceci',
@@ -65,7 +65,7 @@ void main() {
   }
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-    testWidgets('$name: the six ways, in order, Write it myself apart', (tester) async {
+    testWidgets('$name: the six ways, Write it myself first and apart', (tester) async {
       await pumpNotebook(tester, size: size, location: '/new');
       expect(tester.takeException(), isNull);
       expect(find.byType(NewRecipeScreen), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
       final tops = [for (final w in _ways) tester.getTopLeft(find.text(w)).dy];
       final gaps = [for (var i = 1; i < tops.length; i++) tops[i] - tops[i - 1]];
       expect(gaps.every((g) => g > 0), isTrue, reason: 'top to bottom: $tops');
-      expect(gaps.last, greaterThan(gaps.first), reason: 'Write it myself set apart');
+      expect(gaps.first, greaterThan(gaps.last), reason: 'Write it myself set apart');
       for (final g in gaps) {
         expect(g % Rules.pitch, 0, reason: 'every row on the rules');
       }

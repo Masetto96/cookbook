@@ -13,9 +13,11 @@ import 'widgets/paper.dart';
 /// Records a recipe by voice and returns it as a draft. Replaced in tests.
 Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
 
-/// "+ New recipe": asks how to add it. Each way goes straight to what it
-/// does (a sheet, a picker, the recorder) and ends in the editor, filled in
-/// and not saved; "Write it myself" opens the editor blank.
+/// "+ New recipe": asks how to add it. It's a notebook, so writing by hand
+/// comes first, set apart, then by voice and the ways in from elsewhere
+/// (a link, screenshots, text, a PDF). Each goes straight to what it does
+/// and ends in the editor, filled in and not saved; "Write it myself" opens
+/// the editor blank.
 class NewRecipeScreen extends StatefulWidget {
   const NewRecipeScreen({super.key});
 
@@ -98,6 +100,9 @@ class _NewRecipeScreenState extends State<NewRecipeScreen> {
       PageTitle(l.newRecipe),
       PencilNote(l.newRecipeHow),
       const Gap(),
+      _Way(icon: Icons.edit_outlined, name: l.wayWrite, hint: l.wayWriteHint, onTap: () => _run(_write)),
+      const Gap(),
+      _Way(icon: Icons.mic_none, name: l.editorVoiceButton, hint: l.wayVoiceHint, onTap: () => _run(_voice)),
       _Way(icon: Icons.link, name: l.editorLinkButton, hint: l.wayLinkHint, onTap: () => _run(_link)),
       _Way(
         icon: Icons.add_photo_alternate_outlined,
@@ -107,15 +112,6 @@ class _NewRecipeScreenState extends State<NewRecipeScreen> {
       ),
       _Way(icon: Icons.notes, name: l.linkPasteText, hint: l.wayTextHint, onTap: () => _run(_text)),
       _Way(icon: Icons.picture_as_pdf_outlined, name: l.linkAddPdf, hint: l.wayPdfHint, onTap: () => _run(_pdf)),
-      _Way(icon: Icons.mic_none, name: l.editorVoiceButton, hint: l.wayVoiceHint, onTap: () => _run(_voice)),
-      const Gap(),
-      _Way(
-        icon: Icons.edit_outlined,
-        name: l.wayWrite,
-        hint: l.wayWriteHint,
-        quiet: true,
-        onTap: () => _run(_write),
-      ),
     ];
 
     return NotebookPages(
@@ -134,15 +130,14 @@ class _NewRecipeScreenState extends State<NewRecipeScreen> {
 }
 
 /// One way to add a recipe: an icon in a circle, its name on one rule and
-/// a pencil hint under it. [quiet]: a lighter circle, for writing by hand.
+/// a pencil hint under it.
 class _Way extends StatelessWidget {
-  const _Way({required this.icon, required this.name, required this.hint, required this.onTap, this.quiet = false});
+  const _Way({required this.icon, required this.name, required this.hint, required this.onTap});
 
   final IconData icon;
   final String name;
   final String hint;
   final VoidCallback onTap;
-  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -167,9 +162,9 @@ class _Way extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: n.paper,
-                border: Border.all(color: quiet ? n.pencil : n.ink, width: 1.5),
+                border: Border.all(color: n.ink, width: 1.5),
               ),
-              child: Icon(icon, size: 18, color: quiet ? n.pencil : n.ink),
+              child: Icon(icon, size: 18, color: n.ink),
             ),
             Expanded(
               child: Column(
