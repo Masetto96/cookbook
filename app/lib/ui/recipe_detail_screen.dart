@@ -598,12 +598,15 @@ class _StepLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
-        Expanded(child: Lines(text, style: n.recipeText)),
-      ],
+    // One stop for screen readers: "2. Add the pasta."
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
+          Expanded(child: Lines(text, style: n.recipeText)),
+        ],
+      ),
     );
   }
 }

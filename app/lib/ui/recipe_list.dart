@@ -95,11 +95,17 @@ class LoadingLine extends StatelessWidget {
   const LoadingLine({super.key});
 
   @override
-  Widget build(BuildContext context) => const OnRules(
+  Widget build(BuildContext context) => OnRules(
         centre: true,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: SizedBox.square(dimension: 18, child: CircularProgressIndicator()),
+          child: SizedBox.square(
+            dimension: 18,
+            // Said by screen readers (and safe where there are no translations).
+            child: CircularProgressIndicator(
+              semanticsLabel: Localizations.of<AppLocalizations>(context, AppLocalizations)?.loading,
+            ),
+          ),
         ),
       );
 }

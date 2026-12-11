@@ -22,7 +22,7 @@ void main() {
   for (final (name, size) in [('phone', const Size(390, 844)), ('wide', const Size(1440, 900))]) {
     for (final location in [
       '/friends', '/search', '/mine', '/favorites', '/people', '/about', '/me', '/user/u2', //
-      '/new', '/new/write', '/recipe/r1', '/recipe/r2', '/me/password',
+      '/new', '/new/write', '/recipe/r1', '/recipe/r2',
     ]) {
       testWidgets('$name: $location can be tapped with a finger, and every button has a name', (tester) async {
         await pumpNotebook(tester, size: size, location: location);

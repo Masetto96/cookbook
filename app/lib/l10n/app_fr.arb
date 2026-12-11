@@ -17,6 +17,7 @@
   "loginTooManyTries": "Trop d'essais. Attends quelques minutes, puis réessaie.",
   "loginSignIn": "Se connecter",
   "genericError": "Un problème est survenu. Réessaie.",
+  "loading": "Chargement…",
   "tabSaved": "Favorites",
   "tabMine": "Mes recettes",
   "myPage": "Ta page et réglages",

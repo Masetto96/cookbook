@@ -926,7 +926,8 @@ class RuledField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (label != null) Lines(label!, style: n.small),
+        // Read once, as the field's name.
+        if (label != null) ExcludeSemantics(child: Lines(label!, style: n.small)),
         OnRules(child: Semantics(label: label ?? hint, child: field)),
         if (note != null) Lines(note!, style: n.small),
       ],

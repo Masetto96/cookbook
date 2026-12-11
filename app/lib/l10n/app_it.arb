@@ -17,6 +17,7 @@
   "loginTooManyTries": "Troppi tentativi. Aspetta qualche minuto e riprova.",
   "loginSignIn": "Accedi",
   "genericError": "Qualcosa è andato storto. Riprova.",
+  "loading": "Caricamento…",
   "tabSaved": "Preferite",
   "tabMine": "Le mie ricette",
   "myPage": "La tua pagina e impostazioni",

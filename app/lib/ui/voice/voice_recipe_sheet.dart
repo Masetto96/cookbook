@@ -372,7 +372,7 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.voiceTitle, style: theme.textTheme.titleLarge),
+          Semantics(header: true, child: Text(l.voiceTitle, style: theme.textTheme.titleLarge)),
           const SizedBox(height: 12),
           ...body,
           const SizedBox(height: 24),
