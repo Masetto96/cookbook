@@ -362,8 +362,10 @@ class NotebookPages extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: RuledPaper(child: left)),
-        Expanded(child: RuledPaper(child: right)),
+        // The keyboard goes through the left page, then the right, not
+        // across both by height.
+        Expanded(child: FocusTraversalGroup(child: RuledPaper(child: left))),
+        Expanded(child: FocusTraversalGroup(child: RuledPaper(child: right))),
       ],
     );
   }

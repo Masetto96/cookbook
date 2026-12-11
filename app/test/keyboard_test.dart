@@ -54,4 +54,21 @@ void main() {
     }
     expect(ringed, containsAll(expected), reason: 'each reached with Tab');
   });
+
+  testWidgets('wide, keyboard: the left page first, then the right, then the tabs', (tester) async {
+    await pumpNotebook(tester, size: const Size(1440, 900), location: '/friends');
+    final middle = tester.getSize(find.byType(MaterialApp)).width / 2;
+    final sides = <String>[];
+    for (var i = 0; i < 14; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final context = FocusManager.instance.primaryFocus!.context!;
+      final x = tester.getRect(find.byElementPredicate((e) => e == context)).center.dx;
+      // Past the pages: the logo in the margin, then the index tabs.
+      if (x < 60 || x > middle + 300) break;
+      final side = x < middle ? 'left' : 'right';
+      if (sides.isEmpty || sides.last != side) sides.add(side);
+    }
+    expect(sides, ['left', 'right'], reason: 'not back and forth between the pages');
+  });
 }
