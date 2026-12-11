@@ -14,7 +14,7 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 - Every recipe is visible to everyone in the cookbook as soon as it is saved
 - "Recently added" list and search by title, description, ingredient or tag
 - Serving scaler on the recipe page
-- Favorites and personal collections
+- Favorites
 - Comments (authors can remove comments on their own recipes)
 - Forks: "Make it my way" starts a new recipe from someone else's, linked to the original,
   with a "what I changed" note; the original lists its variations
