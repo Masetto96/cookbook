@@ -34,6 +34,9 @@ class _Prolific extends FakeRepository {
       ];
 }
 
+PersonResult _p(String name, [String username = 'x']) =>
+    PersonResult(id: name, username: username, displayName: name, recipeCount: 0);
+
 RecipeCard _c(String title, [String? description]) =>
     FakeRepository.extraCard('x', title, 'u1', RecipeKind.savoury, description: description);
 
@@ -90,6 +93,35 @@ void main() {
     test('French ligatures fold to two letters', () {
       expect(matchesFilter(_c('Bœuf bourguignon'), 'boeuf'), isTrue);
       expect(matchesFilter(_c('Ex æquo'), 'AEQUO'), isTrue);
+    });
+  });
+
+  group('filterPeople', () {
+    List<String> names(List<PersonResult> people) => [for (final p in people) p.displayName];
+
+    test('a blank query keeps everyone, in order', () {
+      final people = [_p('Giulia Rossi'), _p('Anna')];
+      expect(names(filterPeople(people, '')), ['Giulia Rossi', 'Anna']);
+      expect(names(filterPeople(people, '   ')), ['Giulia Rossi', 'Anna']);
+    });
+
+    test('ignores case and accents, both ways', () {
+      expect(filterPeople([_p('Lúcia')], 'lucia'), hasLength(1));
+      expect(filterPeople([_p('Lucia')], 'LÚ'), hasLength(1));
+    });
+
+    test('finds the username too', () {
+      expect(filterPeople([_p('Nonna Lia', 'nonnalia')], 'nonnalia'), hasLength(1));
+    });
+
+    test('every word, in any order', () {
+      expect(filterPeople([_p('Giulia Rossi')], 'rossi giulia'), hasLength(1));
+      expect(filterPeople([_p('Giulia Rossi')], 'giulia marco'), isEmpty);
+    });
+
+    test('anywhere in the name', () {
+      expect(names(filterPeople([_p('Giulia Rossi'), _p('Nonna Lia'), _p('Anna')], 'lia')),
+          ['Giulia Rossi', 'Nonna Lia']);
     });
   });
 

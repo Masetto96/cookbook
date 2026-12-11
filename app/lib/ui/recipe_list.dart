@@ -260,18 +260,31 @@ List<RecipeCard> filterRecipes(Iterable<RecipeCard> recipes, String query) {
   return [for (final r in recipes) if (_hasAll(r, words)) r];
 }
 
+/// The [people] whose name or username holds every word of [query],
+/// ignoring case and accents, in their order. A blank query keeps everyone.
+List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
+  final words = _filterWords(query);
+  return [
+    for (final p in people)
+      if (words.every(foldForFilter('${p.displayName} ${p.username}').contains)) p,
+  ];
+}
+
 /// The "Find by name" line over a long list: narrows it as you type.
 class ListFilter extends StatelessWidget {
-  const ListFilter({super.key, required this.controller, required this.onChanged});
+  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+
+  /// What the empty line says; "Find by name" when not given.
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     return RuledField(
       controller: controller,
-      hint: AppLocalizations.of(context).filterHint,
+      hint: hint ?? AppLocalizations.of(context).filterHint,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       textCapitalization: TextCapitalization.none,
