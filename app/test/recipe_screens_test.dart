@@ -310,6 +310,8 @@ void main() {
     await tester.ensureVisible(drawing);
     await tester.tap(drawing);
     await tester.pumpAndSettle();
+    // Every drawing and ink in the menu is big enough to tap.
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await tester.tap(_choice('Plum'));
     await tester.pumpAndSettle();
 

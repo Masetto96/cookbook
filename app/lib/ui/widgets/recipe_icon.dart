@@ -281,7 +281,7 @@ class _IconChoiceState extends State<_IconChoice> {
                 shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
               ),
               child: SizedBox.square(
-                dimension: 46,
+                dimension: 48,
                 child: CustomPaint(
                   painter: ring,
                   child: Center(
@@ -385,7 +385,7 @@ class _InkChoiceState extends State<_InkChoice> {
                 shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
               ),
               child: SizedBox.square(
-                dimension: 46,
+                dimension: 48,
                 child: CustomPaint(
                   painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
                   child: Center(
