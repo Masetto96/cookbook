@@ -36,24 +36,26 @@ class RecipeRow extends StatelessWidget {
     final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
     final meta = showAuthor ? recipe.authorDisplayName : (showKind ? kind : null);
 
-    final title = Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
+    // Larger text (the person's setting) may take two lines for a long title.
+    final bigText = MediaQuery.textScalerOf(context).scale(10) > 10.5;
+    final title =
+        Text(recipe.title, maxLines: bigText ? 2 : 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
 
-    Widget line(Widget child) => SizedBox(
-          height: Rules.pitch,
-          child: Baseline(baseline: Rules.baseline, baselineType: TextBaseline.alphabetic, child: child),
-        );
+    // Each on its own line, standing on a rule; with larger text, on as many
+    // whole lines as it needs.
+    Widget line(Widget child) => OnRules(child: child);
 
     return PaperTap(
       onTap: () async {
         await context.push('/recipe/${recipe.id}');
         onReturn?.call();
       },
-      child: SizedBox(
-        height: Rules.lines(2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The drawing spans both lines, standing on the second rule.
+            // The drawing spans the first two lines, standing on the second rule.
             Padding(
               padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
               child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: 32),
@@ -65,7 +67,9 @@ class RecipeRow extends StatelessWidget {
                 // A title alone goes on the second line, beside the drawing.
                 children: [
                   line(meta == null ? const Text('') : title),
-                  line(meta == null ? title : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small)),
+                  line(meta == null
+                      ? title
+                      : Text(meta, maxLines: bigText ? 2 : 1, overflow: TextOverflow.ellipsis, style: n.small)),
                 ],
               ),
             ),

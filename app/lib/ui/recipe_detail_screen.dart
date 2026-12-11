@@ -516,7 +516,8 @@ class _ServingsLine extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Flexible(child: Text(text, style: style)),
+            // Read out when − or + changes it.
+            Flexible(child: Semantics(liveRegion: true, child: Text(text, style: style))),
             const SizedBox(width: 6),
             IconButton(
               tooltip: l.fewerPeople,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -505,10 +507,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     children: [
                       UtensilIcon(u, size: 20, color: _utensils.contains(u) ? n.ink : n.pencil),
                       const SizedBox(width: 6),
-                      Text(
-                        utensilLabel(l, u),
-                        style: (_utensils.contains(u) ? n.bodyStrong : n.body.copyWith(color: n.pencil))
-                            .copyWith(height: 1.3),
+                      // A long name wraps (large text) rather than running off the page.
+                      Flexible(
+                        child: Text(
+                          utensilLabel(l, u),
+                          style: (_utensils.contains(u) ? n.bodyStrong : n.body.copyWith(color: n.pencil))
+                              .copyWith(height: 1.3),
+                        ),
                       ),
                     ],
                   ),
@@ -522,7 +527,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Widget _servingsRow(AppLocalizations l) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3))),
+      // Read out when − or + changes it.
+      Flexible(
+        child: Semantics(
+          liveRegion: true,
+          child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3)),
+        ),
+      ),
       const SizedBox(width: 4),
       IconButton(
         tooltip: l.fewerPeople,
@@ -542,8 +553,17 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   Widget _timeRow(AppLocalizations l) {
     final n = context.notebook;
     final s = n.body.copyWith(height: 1.3);
+    // Room for "168" (a week of hours) and the cursor, at any text size.
+    final widest = TextPainter(
+      text: TextSpan(text: '${maxTotalMinutes ~/ 60}', style: s),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final boxWidth = math.max(36.0, widest.width + 6);
+    widest.dispose();
     Widget box(TextEditingController c, String label, int max) => SizedBox(
-          width: 36,
+          width: boxWidth,
           child: Semantics(
             label: label,
             child: TextField(
@@ -561,17 +581,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             ),
           ),
         );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text(l.time, style: s),
-      const SizedBox(width: 10),
-      box(_hours, l.timeHours, maxTotalMinutes ~/ 60),
-      const SizedBox(width: 4),
-      Text(l.hoursShort, style: s),
-      const SizedBox(width: 10),
-      box(_minutes, l.timeMinutes, 59),
-      const SizedBox(width: 4),
-      Text(l.minutesShort, style: s),
-    ]);
+    // Each blank stays with its unit; with large text, they may go on the
+    // next line rather than off the page.
+    Widget unit(Widget blank, String name) => Row(mainAxisSize: MainAxisSize.min, children: [
+          blank,
+          const SizedBox(width: 4),
+          Text(name, style: s),
+        ]);
+    return Wrap(
+      spacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(l.time, style: s),
+        unit(box(_hours, l.timeHours, maxTotalMinutes ~/ 60), l.hoursShort),
+        unit(box(_minutes, l.timeMinutes, 59), l.minutesShort),
+      ],
+    );
   }
 
   /// Savoury or sweet (required, with nothing chosen for a new recipe), the
