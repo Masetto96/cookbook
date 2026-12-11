@@ -361,18 +361,22 @@ class _FoldState extends State<_Fold> {
           child: PaperTap(
             onTap: () => setState(() => _open = !_open),
             child: OnRules(
-              child: Row(
-                children: [
-                  Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
-                  const SizedBox(width: 6),
-                  AnimatedRotation(
-                    turns: _open ? 0.25 : 0,
-                    duration: still ? Duration.zero : const Duration(milliseconds: 160),
-                    child: Icon(Icons.chevron_right, size: 22, color: n.pencil),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(_open ? l.showLess : l.showMore, style: n.small.copyWith(height: 1.3)),
-                ],
+              child: Padding(
+                // 48 px tall, to tap with a finger.
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      turns: _open ? 0.25 : 0,
+                      duration: still ? Duration.zero : const Duration(milliseconds: 160),
+                      child: Icon(Icons.chevron_right, size: 22, color: n.pencil),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(_open ? l.showLess : l.showMore, style: n.small.copyWith(height: 1.3)),
+                  ],
+                ),
               ),
             ),
           ),

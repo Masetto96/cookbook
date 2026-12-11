@@ -454,6 +454,19 @@ void main() {
       expect(tester.getSize(tap).height, greaterThanOrEqualTo(48), reason: name);
     }
   });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the comments heading is large enough to tap, closed and open', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipe/r1');
+      Finder heading() => find.ancestor(of: find.text('2 comments'), matching: find.byType(PaperTap)).first;
+      await tester.ensureVisible(heading());
+      await tester.pumpAndSettle();
+      expect(tester.getSize(heading()).height, greaterThanOrEqualTo(48), reason: 'closed');
+
+      await _tapComment(tester, find.text('2 comments'));
+      expect(tester.getSize(heading()).height, greaterThanOrEqualTo(48), reason: 'open');
+    });
+  }
 }
 
 /// The recipe r1 with its two comments unfolded.
