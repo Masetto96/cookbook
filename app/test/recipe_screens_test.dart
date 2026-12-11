@@ -33,6 +33,13 @@ Widget _app(Widget child) => MaterialApp(
 Finder _choice(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
 
+/// Scrolls to [f], taps it, and waits for the page to settle.
+Future<void> tapText(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakeRepository repo;
   setUp(() {
@@ -378,12 +385,6 @@ void main() {
     List<String> fields(WidgetTester tester) =>
         [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
 
-    Future<void> tapText(WidgetTester tester, Finder f) async {
-      await tester.ensureVisible(f);
-      await tester.tap(f);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> importLink(WidgetTester tester) async {
       await pumpNotebook(tester, location: '/new');
       await tapText(tester, find.text('From a link'));
@@ -474,6 +475,65 @@ void main() {
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.saved.single.sourceUrl, 'https://www.giallozafferano.it/ricetta/crostata');
     });
+  });
+
+  group('tags', () {
+    bool? toggled(WidgetTester tester, String label) => tester
+        .widget<Semantics>(find
+            .ancestor(
+              of: find.widgetWithText(TextButton, label),
+              matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.toggled != null),
+            )
+            .first)
+        .properties
+        .toggled;
+
+    testWidgets('the editor: tick what kind of dish it is; saved in the list\'s order', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r5/edit');
+      expect(find.text('Tags'), findsOneWidget);
+      expect(toggled(tester, 'Vegetarian'), isFalse);
+      // Profile-only tastes are not offered for a recipe.
+      expect(find.text('Feeds a crowd'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(TextButton, 'Slow-cooked'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Meat'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Spicy'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Spicy')); // and off again
+      expect(toggled(tester, 'Meat'), isTrue);
+      expect(toggled(tester, 'Spicy'), isFalse);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.tags, ['meat', 'slow']);
+    });
+
+    testWidgets('my version starts with the original\'s tags', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r9');
+      await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
+      expect(toggled(tester, 'Vegetarian'), isTrue);
+      expect(toggled(tester, 'Baking'), isTrue);
+      expect(toggled(tester, 'Meat'), isFalse);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.tags, ['vegetarian', 'baking']);
+    });
+
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: the editor\'s tags fit and are big enough to tap', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/recipe/r5/edit');
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      });
+
+      testWidgets('$name: the recipe page says its tags, and nothing without any', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/recipe/r9');
+        expect(tester.takeException(), isNull);
+        expect(find.text('Vegetarian · Baking'), findsOneWidget);
+
+        await pumpNotebook(tester, size: size, location: '/recipe/r1');
+        expect(find.textContaining('Vegetarian'), findsNothing);
+        expect(find.text('Tags'), findsNothing);
+      });
+    }
   });
 
   testWidgets('feedback: send is off until something is written, then thanks in place', (tester) async {

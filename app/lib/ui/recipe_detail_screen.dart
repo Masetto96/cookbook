@@ -14,7 +14,9 @@ import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
+import 'tag_names.dart';
 import 'widgets/recipe_icon.dart';
+import 'widgets/tag_words.dart';
 import 'widgets/utensil_icon.dart';
 
 /// Opens a recipe's source in the browser. Replaced in tests.
@@ -142,8 +144,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      if (card.description?.isNotEmpty == true || card.sourceUrl != null) const Gap(),
+      if (card.description?.isNotEmpty == true || card.tags.isNotEmpty || card.sourceUrl != null) const Gap(),
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
