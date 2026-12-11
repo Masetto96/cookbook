@@ -263,7 +263,7 @@ class Repository {
         .select(
             'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: true);
     return _rows(data).map(Comment.fromMap).toList();
   }
 

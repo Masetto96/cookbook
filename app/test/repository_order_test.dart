@@ -81,8 +81,8 @@ void main() {
     expect(r.steps.map((s) => s.body), ['Accendi il forno.', 'Mescola.', 'Inforna.']);
   });
 
-  test('comments come back newest first', () async {
+  test('comments come back oldest first', () async {
     final c = await (await _repository()).comments(_recipe);
-    expect(c.map((c) => c.body), ['Third', 'Second', 'First']);
+    expect(c.map((c) => c.body), ['First', 'Second', 'Third']);
   });
 }
