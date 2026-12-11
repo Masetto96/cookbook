@@ -229,7 +229,7 @@ select t.ok((select count(*) = 0 from pg_tables where schemaname = 'public'
               and tablename in ('collections', 'collection_items')), 'collections dropped');
 select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
               and table_name = 'recipe_cards'
-              and column_name in ('tags','language','prep_minutes','cook_minutes','total_minutes')),
+              and column_name in ('language','prep_minutes','cook_minutes','total_minutes')),
             'recipe_cards has no dropped columns');
 select t.ok((select count(*) = 0 from storage.objects), 'members cannot read photos');
 select t.affects_none($$delete from storage.objects$$, 'cannot delete others photos');
@@ -791,6 +791,84 @@ select t.fails($$insert into private.allowed_emails (email) values ('eve@example
                'members cannot add to the invite list');
 select t.fails($$select private.before_user_created('{}')$$, 'members cannot call the hook');
 
+-- Tags ---------------------------------------------------------------------------
+-- Dora (d) cooks two vegetarian recipes, Elio (e) one, Fede (f) one untagged
+-- recipe; Gina is the one looking; Hugo has no recipes.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000d0', 'dora@example.com', '{"display_name":"Dora"}'),
+  ('00000000-0000-0000-0000-0000000000e0', 'elio@example.com', '{"display_name":"Elio"}'),
+  ('00000000-0000-0000-0000-0000000000f0', 'fede@example.com', '{"display_name":"Fede"}'),
+  ('00000000-0000-0000-0000-0000000000d3', 'gina@example.com', '{"display_name":"Gina"}'),
+  ('00000000-0000-0000-0000-0000000000d4', 'hugo@example.com', '{"display_name":"Hugo"}');
+set role authenticated;
+
+select t.login('00000000-0000-0000-0000-0000000000d0');
+insert into public.recipes (id, title, tags) values
+  ('20000000-0000-0000-0000-0000000000d1', 'Dal', array['spicy','vegetarian','spicy']),
+  ('20000000-0000-0000-0000-0000000000d2', 'Parmigiana', array['vegetarian']);
+select t.ok((select tags = array['vegetarian','spicy'] from public.recipes
+              where id = '20000000-0000-0000-0000-0000000000d1'),
+            'recipe tags: no duplicates, in the list''s order');
+select t.ok((select tags = array['vegetarian','spicy'] from public.recipe_cards
+              where id = '20000000-0000-0000-0000-0000000000d1'), 'recipe_cards carries the tags');
+select t.fails($$insert into public.recipes (title, tags) values ('odd', array['nope'])$$,
+               'unknown recipe tag refused');
+select t.fails($$insert into public.recipes (title, tags) values ('odd', array['crowd'])$$,
+               'a profile-only tag is refused on a recipe');
+select t.ok((select tags = '{}' from public.recipes where id = '10000000-0000-0000-0000-000000000001'),
+            'recipes start without tags');
+
+select t.login('00000000-0000-0000-0000-0000000000e0');
+insert into public.recipes (id, title, kind, tags) values
+  ('20000000-0000-0000-0000-0000000000e1', 'Torta di carote', 'sweet', array['vegetarian','baking']);
+
+select t.login('00000000-0000-0000-0000-0000000000f0');
+insert into public.recipes (id, title) values ('20000000-0000-0000-0000-0000000000f1', 'Bollito');
+update public.profiles set taste_tags = array['crowd','meat','crowd']
+ where id = '00000000-0000-0000-0000-0000000000f0';
+select t.ok((select taste_tags = array['meat','crowd'] from public.profiles
+              where id = '00000000-0000-0000-0000-0000000000f0'),
+            'profile tags: no duplicates, in the list''s order');
+select t.fails($$update public.profiles set taste_tags = array['nope']
+                  where id = '00000000-0000-0000-0000-0000000000f0'$$, 'unknown profile tag refused');
+
+-- Search by tag
+select t.ok((select count(*) = 3 from public.search_recipes(null, null, 20, 0, 'vegetarian')),
+            'search by tag');
+select t.ok((select count(*) = 1 and bool_and(title = 'Torta di carote')
+               from public.search_recipes(null, 'sweet', 20, 0, 'vegetarian')), 'search by tag and kind');
+select t.ok((select count(*) = 1 and bool_and(title = 'Dal')
+               from public.search_recipes('da', null, 20, 0, 'vegetarian')), 'search by tag and words');
+select t.ok((select count(*) = 0 from public.search_recipes(null, null, 20, 0, 'fish')),
+            'search by a tag nobody used');
+select t.ok((select count(*) >= 4 from public.search_recipes(null, null, 20, 0)),
+            'search without a tag still returns everything');
+
+-- Suggested cooks, for Gina
+select t.login('00000000-0000-0000-0000-0000000000d3');
+select t.ok((select count(*) > 0 and bool_and(matches = '[]'::jsonb and shared_tags = '{}')
+               from public.suggest_cooks()), 'suggest_cooks without tastes: no reasons');
+select t.ok((select recipe_count = (select max(recipe_count) from public.list_people())
+               from public.suggest_cooks() limit 1), 'suggest_cooks without tastes: the most active first');
+update public.profiles set taste_tags = array['vegetarian','crowd']
+ where id = '00000000-0000-0000-0000-0000000000d3';
+select t.ok((select array_agg(display_name order by n) = array['Dora','Elio','Fede']
+               from (select display_name, row_number() over () as n from public.suggest_cooks() limit 3) s),
+            'suggest_cooks: most recipes with my tags, then shared tastes');
+select t.ok((select matches = '[{"tag":"vegetarian","n":2}]'::jsonb and recipe_count = 2
+               from public.suggest_cooks() where display_name = 'Dora'), 'suggest_cooks: counts per tag');
+select t.ok((select matches = '[]'::jsonb and shared_tags = array['crowd']
+               from public.suggest_cooks() where display_name = 'Fede'), 'suggest_cooks: shared tastes');
+select t.ok((select count(*) <= 10
+                and bool_and(id not in ('00000000-0000-0000-0000-0000000000d3',
+                                        '00000000-0000-0000-0000-0000000000d4'))
+               from public.suggest_cooks()), 'suggest_cooks: not me, nobody without recipes, 10 at most');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-0000000000d0');
+select t.ok((select count(*) = 0 from public.suggest_cooks() where display_name = 'Dora')
+             and (select display_name = 'Elio' from public.suggest_cooks() limit 1),
+            'suggest_cooks: not the people I follow');
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -813,6 +891,7 @@ select t.fails($$insert into public.recipe_reports (recipe_id) values ('10000000
 select t.fails($$select * from public.follows$$, 'anon cannot read follows');
 select t.fails($$select public.following_recipes()$$, 'anon cannot call following_recipes');
 select t.fails($$select public.list_people()$$, 'anon cannot call list_people');
+select t.fails($$select public.suggest_cooks()$$, 'anon cannot call suggest_cooks');
 
 reset role;
 \echo ALL RLS TESTS PASSED
