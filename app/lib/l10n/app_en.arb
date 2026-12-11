@@ -1,4 +1,35 @@
 {
+  "tags": "Tags",
+  "tagsHelper": "What kind of dish it is. Optional.",
+  "tastes": "In the kitchen",
+  "tastesHelper": "What you like to cook and eat. Optional.",
+  "cooksYouMightLike": "Cooks you might like",
+  "everyone": "Everyone",
+  "suggestNoTastes": "Pick your tastes on your page for suggestions that fit you.",
+  "suggestNobody": "Nobody to suggest yet.",
+  "suggestMatches": "recipes: {list}",
+  "suggestShared": "like you: {list}",
+  "tagVegetarian": "Vegetarian",
+  "tagVegan": "Vegan",
+  "tagGlutenFree": "Gluten-free",
+  "tagFish": "Fish & seafood",
+  "tagMeat": "Meat",
+  "tagSpicy": "Spicy",
+  "tagQuick": "Quick",
+  "tagSlow": "Slow-cooked",
+  "tagBaking": "Baking",
+  "tasteVegetarian": "Veggie lover",
+  "tasteVegan": "Plant-based",
+  "tasteGlutenFree": "Gluten-free cook",
+  "tasteFish": "Fish & seafood fan",
+  "tasteMeat": "Meat lover",
+  "tasteSpicy": "Likes it hot",
+  "tasteQuick": "Weeknight cook",
+  "tasteSlow": "Sunday cook",
+  "tasteBaking": "Baker",
+  "tasteSweetTooth": "Sweet tooth",
+  "tasteCrowd": "Feeds a crowd",
+  "tasteLearning": "Still learning",
   "@@locale": "en",
   "appTitle": "Cookbook",
   "email": "Email",
@@ -311,6 +342,20 @@
   "@adaptedFrom": {
     "placeholders": {
       "site": {
+        "type": "String"
+      }
+    }
+  },
+  "@suggestMatches": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "@suggestShared": {
+    "placeholders": {
+      "list": {
         "type": "String"
       }
     }

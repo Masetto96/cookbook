@@ -41,6 +41,7 @@ class Repository {
     String? avatarKey,
     String? avatarColor,
     String? preferredLocale,
+    List<String>? tasteTags,
   }) async {
     await _db.from('profiles').update({
       if (displayName != null) 'display_name': displayName,
@@ -48,6 +49,7 @@ class Repository {
       if (avatarKey != null) 'avatar_key': avatarKey,
       if (avatarColor != null) 'avatar_color': avatarColor,
       if (preferredLocale != null) 'preferred_locale': preferredLocale,
+      if (tasteTags != null) 'taste_tags': tasteTags,
     }).eq('id', myId);
   }
 
@@ -55,11 +57,13 @@ class Repository {
 
   /// Recently added, or a search (title, description, ingredient) when
   /// [query] is given. [kind] ('savoury'/'sweet') filters; null = both.
+  /// [tag] (a key from [RecipeTag.all]) keeps only the recipes that carry it.
   Future<List<RecipeCard>> recipes(
-      {String? query, String? kind, int page = 0}) async {
+      {String? query, String? kind, String? tag, int page = 0}) async {
     final data = await _db.rpc('search_recipes', params: {
       'q': (query == null || query.trim().isEmpty) ? null : query.trim(),
       'kind': kind,
+      if (tag != null) 'tag': tag,
       'page_size': 20,
       'page': page,
     });
@@ -87,6 +91,13 @@ class Repository {
   }
 
   /// Everyone in the cookbook but me, by name, with whether I follow them.
+  /// People I don't follow yet whom I might like (at most 10): those with
+  /// the most recipes carrying my tags first, then those who share my tastes.
+  Future<List<CookSuggestion>> suggestCooks() async {
+    final data = await _db.rpc('suggest_cooks');
+    return _rows(data).map(CookSuggestion.fromMap).toList();
+  }
+
   Future<List<PersonResult>> listPeople() async {
     final data = await _db.rpc('list_people');
     return _rows(data).map(PersonResult.fromMap).toList();
@@ -165,7 +176,8 @@ class Repository {
   /// and steps in one transaction. Returns the recipe id. A new recipe made
   /// with "Make it my way" names its original in [parentRecipeId].
   /// [sourceUrl] credits where an imported recipe came from; on variations
-  /// the database keeps the original's, whatever is sent.
+  /// the database keeps the original's, whatever is sent. [tags] (keys from
+  /// [RecipeTag.all]) are left as they are when null.
   Future<String> saveRecipe({
     String? id,
     required String title,
@@ -178,6 +190,7 @@ class Repository {
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
+    List<String>? tags,
     String? sourceUrl,
   }) async {
     final fields = {
@@ -186,6 +199,7 @@ class Repository {
       'kind': kind,
       'servings': servings,
       'utensils': utensils,
+      if (tags != null) 'tags': tags,
       'icon': icon,
       'fork_note': forkNote,
       'source_url': sourceUrl,
