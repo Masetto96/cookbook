@@ -171,7 +171,8 @@ class _NotebookShellState extends State<NotebookShell> {
           final spread = wide
               ? Rect.fromLTRB(24, 20, box.maxWidth - 24 - _IndexTab.out, box.maxHeight - 26)
               : Rect.fromLTRB(
-                  8, 6, box.maxWidth - 8, math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + 4 : 10)));
+                  8, 6, box.maxWidth - 8,
+                  math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + _BottomTab.grow(context) + 4 : 10)));
           // Shut, on a wide screen, the notebook is one page wide, in the middle.
           final shutWidth = math.min(spread.width / 2, spread.height * 0.78);
           final book = open || !wide
@@ -236,7 +237,7 @@ class _NotebookShellState extends State<NotebookShell> {
                   left: book.left,
                   right: box.maxWidth - book.right,
                   top: book.bottom - _IndexTab.under,
-                  height: _BottomTab.bigOut + _IndexTab.under,
+                  height: _BottomTab.bigOut + _BottomTab.grow(context) + _IndexTab.under,
                   child: tabs,
                 ),
             ],
@@ -615,7 +616,8 @@ class _BottomTabs extends StatelessWidget {
         text: text ?? label,
         icon: icon,
         big: big,
-        color: n.tabs[i],
+        // Lighter where the tab is too dark for small writing.
+        color: n.phoneTabs[i],
         onColor: n.onTabs[i],
         active: active == t,
         onTap: () => onOpen(t),
@@ -636,7 +638,8 @@ class _BottomTabs extends StatelessWidget {
     );
 
     const gap = 4.0;
-    Widget small(Widget t) => Expanded(child: SizedBox(height: _BottomTab.out + _IndexTab.under, child: t));
+    final grow = _BottomTab.grow(context);
+    Widget small(Widget t) => Expanded(child: SizedBox(height: _BottomTab.out + grow + _IndexTab.under, child: t));
     return FocusTraversalGroup(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -647,7 +650,7 @@ class _BottomTabs extends StatelessWidget {
           const SizedBox(width: gap),
           SizedBox(
             width: _BottomTab.bigWidth,
-            height: _BottomTab.bigOut + _IndexTab.under,
+            height: _BottomTab.bigOut + grow + _IndexTab.under,
             child: tab(NotebookTab.newRecipe, '+ ${l.newRecipe}', const Icon(Icons.add, size: 28),
                 text: l.newRecipe, big: true),
           ),
@@ -815,6 +818,17 @@ class _BottomTab extends StatefulWidget {
   static const double bigOut = 60;
   static const double bigWidth = 84;
 
+  /// The writing's size before the person's text size is applied.
+  static const double labelSize = 13;
+
+  /// The person's text size, for the writing: it grows with it, up to 1.6
+  /// times, beyond which the words would no longer fit across the tabs.
+  static TextScaler labelScaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6);
+
+  /// How much taller the tabs are for larger writing.
+  static double grow(BuildContext context) => (labelScaler(context).scale(labelSize) - labelSize) * 1.2;
+
   /// What screen readers say; [text] is what is written on it.
   final String label;
   final String text;
@@ -839,7 +853,7 @@ class _BottomTabState extends State<_BottomTab> {
     final fg = active ? n.ink : widget.onColor;
     const radius = BorderRadius.vertical(bottom: Radius.circular(7));
     final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    final style = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.2);
+    final style = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: _BottomTab.labelSize, height: 1.2);
 
     return Semantics(
       button: true,
@@ -879,7 +893,13 @@ class _BottomTabState extends State<_BottomTab> {
                             fit: BoxFit.scaleDown,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
-                              child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                              child: Text(
+                                widget.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                                textScaler: _BottomTab.labelScaler(context),
+                              ),
                             ),
                           ),
                         ),

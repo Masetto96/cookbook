@@ -283,7 +283,7 @@ class _FollowButtonState extends State<FollowButton> {
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.fromLTRB(6, 2, 14, 2),
                   foregroundColor: n.ink,
-                  side: BorderSide(color: _following ? n.ink.withValues(alpha: 0.25) : n.ink, width: 1.5),
+                  side: BorderSide(color: _following ? n.ink.withValues(alpha: 0.6) : n.ink, width: 1.5),
                   shape: const StadiumBorder(),
                 ),
                 icon: icon,

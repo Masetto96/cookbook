@@ -318,7 +318,7 @@ void main() {
     expect(tester.widget<Semantics>(_choice('Plum')).properties.selected, isTrue);
     expect(inkOf('Fish'), ColorFilter.mode(plum.withValues(alpha: 0.72), BlendMode.srcIn));
     expect(inkOf('Pot (automatic)'), ColorFilter.mode(plum, BlendMode.srcIn));
-    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.35), BlendMode.srcIn));
+    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.6), BlendMode.srcIn));
 
     // A drawing still closes it, and stands on the page in plum.
     await tester.tap(_choice('Fish'));

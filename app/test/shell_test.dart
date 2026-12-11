@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
@@ -240,12 +242,35 @@ void main() {
     });
   }
 
-  testWidgets('phone: large text still fits on the tabs', (tester) async {
+  testWidgets('phone: large text still fits on the tabs, and makes their writing bigger', (tester) async {
+    double searchHeight() =>
+        tester.getSize(find.descendant(of: tab('Search'), matching: find.text('Search'))).height;
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    final normal = searchHeight();
+
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     expect(tester.takeException(), isNull);
+    expect(searchHeight(), greaterThan(normal * 1.4), reason: 'grows with the text size (up to 1.6 times)');
   });
+
+  // The phone's tabs have small writing (13 px): it needs 4.5:1 on every
+  // tab, closed or open, day and night. (The wide tabs' writing is large.)
+  for (final (name, n) in [('day', Notebook.day()), ('night', Notebook.night())]) {
+    test('$name: the writing on every phone tab has 4.5:1 contrast', () {
+      double contrast(Color a, Color b) {
+        final (x, y) = (a.computeLuminance(), b.computeLuminance());
+        return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+      }
+
+      // Search, mine, friends, favorites, new; What is this? is in the margin.
+      for (var i = 0; i < 5; i++) {
+        expect(contrast(n.onTabs[i], n.phoneTabs[i]), greaterThanOrEqualTo(4.5), reason: 'tab $i');
+      }
+      expect(contrast(n.ink, n.paper), greaterThanOrEqualTo(4.5), reason: 'the open tab');
+    });
+  }
 
   testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
     final handle = tester.ensureSemantics();

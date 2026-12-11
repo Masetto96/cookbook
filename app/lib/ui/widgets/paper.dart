@@ -762,11 +762,12 @@ class RuledInputBorder extends InputBorder {
       helperText: helperText,
       isDense: true,
       contentPadding: EdgeInsets.zero,
-      border: border(n.pencil.withValues(alpha: 0.45)),
-      enabledBorder: border(n.pencil.withValues(alpha: 0.45)),
-      disabledBorder: border(n.rule),
+      // 3:1 on the paper, day and night: a field must be seen to be a field.
+      border: border(n.pencil.withValues(alpha: 0.75)),
+      enabledBorder: border(n.pencil.withValues(alpha: 0.75)),
+      disabledBorder: border(n.pencil.withValues(alpha: 0.35)),
       focusedBorder: border(n.ink, 1.5),
-      errorBorder: border(n.error.withValues(alpha: 0.6)),
+      errorBorder: border(n.error),
       focusedErrorBorder: border(n.error, 1.5),
     );
   }
