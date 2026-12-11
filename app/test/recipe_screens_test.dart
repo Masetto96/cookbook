@@ -156,7 +156,7 @@ void main() {
     expect(changes, ['tart', 'jar', null]);
     expect(_choice('Cake (automatic)'), findsOneWidget);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
@@ -301,7 +301,7 @@ void main() {
     expect(changes, ['basil', null]);
     expect(isSelected('Blue-black'), isTrue);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
@@ -318,6 +318,8 @@ void main() {
     await tester.ensureVisible(drawing);
     await tester.tap(drawing);
     await tester.pumpAndSettle();
+    // Every drawing and ink in the menu is big enough to tap.
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await tester.tap(_choice('Plum'));
     await tester.pumpAndSettle();
 
@@ -326,7 +328,7 @@ void main() {
     expect(tester.widget<Semantics>(_choice('Plum')).properties.selected, isTrue);
     expect(inkOf('Fish'), ColorFilter.mode(plum.withValues(alpha: 0.72), BlendMode.srcIn));
     expect(inkOf('Pot (automatic)'), ColorFilter.mode(plum, BlendMode.srcIn));
-    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.35), BlendMode.srcIn));
+    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.6), BlendMode.srcIn));
 
     // A drawing still closes it, and stands on the page in plum.
     await tester.tap(_choice('Fish'));
@@ -846,6 +848,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(fields(tester), contains('Pasta e ceci'));
       expect(find.text('Written down from your recording. Check everything, then save.'), findsOneWidget);
+    });
+
+    testWidgets('phone: saving with something missing scrolls up to the first problem, said aloud', (tester) async {
+      final handle = tester.ensureSemantics();
+      final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
+      router.push('/new/write');
+      await tester.pumpAndSettle();
+      await save(tester); // at the bottom of the page: the name is far above
+      expect(repo.saved, isEmpty);
+      final problem = find.text('Required').first;
+      expect(problem, findsOneWidget);
+      final y = tester.getRect(problem).center.dy;
+      expect(y, inExclusiveRange(0, 844), reason: 'scrolled into sight');
+      // "Choose savoury or sweet." is read out when it appears.
+      final kind = find.bySemanticsLabel('Choose savoury or sweet.');
+      await tester.ensureVisible(kind);
+      expect(tester.getSemantics(kind), isSemantics(isLiveRegion: true));
+      handle.dispose();
     });
 
     testWidgets('saving pops with the new id', (tester) async {

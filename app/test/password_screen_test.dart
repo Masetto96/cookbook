@@ -275,9 +275,27 @@ void main() {
     expect(a.saved, isEmpty);
     final err = tester.element(find.byType(PasswordScreen)).notebook.error;
     expect(tester.widget<Text>(find.text(_rule)).style?.color, err);
+    // Not only a colour: bold, and read out.
+    expect(tester.widget<Text>(find.text(_rule)).style?.fontWeight, FontWeight.w800);
+    expect(tester.takeAnnouncements().map((a) => a.message), contains(_rule));
     await tester.enterText(find.byKey(const ValueKey('password')), 'r');
     await tester.pump();
     expect(tester.widget<Text>(find.text(_rule)).style?.color, isNot(err));
+  });
+
+  testWidgets('the eye says Show password, on or off; its tooltip says what a tap does', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, FakePasswordAccount());
+    final eye = find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.button == true && w.properties.label == 'Show password');
+    expect(eye, findsOneWidget);
+    expect(tester.widget<Semantics>(eye).properties.toggled, isFalse);
+    expect(find.byTooltip('Show password'), findsOneWidget);
+    tester.semantics.tap(find.semantics.byLabel('Show password'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(eye).properties.toggled, isTrue);
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('a good password is saved', (tester) async {

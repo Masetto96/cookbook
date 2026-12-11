@@ -71,7 +71,7 @@ void main() {
     expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
     expect(find.text('Marco Bianchi'), findsNothing);
     expect(find.textContaining('See all'), findsNothing);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // "Find people" is on the title line, above my friends.
     expect(_findPeople, findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
             0.5));
     expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
     expect(_button('See all 4 people'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Branzino al forno'), findsOneWidget);
     expect(find.text('Crostata di albicocche'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // A friend opens their page.
     await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
@@ -241,16 +241,16 @@ void main() {
         expect(find.text('Other cooks'), findsNothing);
         expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
         expect(find.byType(PersonRow), findsNWidgets(6)); // 2 suggested + 4
-        final giulia = _button('Stop following: Giulia Rossi');
+        final giulia = _button('Follow: Giulia Rossi');
         expect(giulia, findsOneWidget);
         expect(_toggled(tester, giulia), isTrue);
-        expect(_button('Stop following: Nonna Lia'), findsOneWidget);
+        expect(_button('Follow: Nonna Lia'), findsOneWidget);
         expect(_button('Follow: Anna'), findsNWidgets(2));
         if (name == 'phone') {
           expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(all).dy));
           expect(tester.getTopLeft(giulia).dy, greaterThan(tester.getTopLeft(all).dy));
         }
-        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
         // Following from the suggestions keeps the row, hugging, and the
@@ -261,7 +261,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(repo.follows, contains('u4'));
         expect(suggested('u4'), findsOneWidget);
-        final marco = _button('Stop following: Marco Bianchi');
+        final marco = _button('Follow: Marco Bianchi');
         expect(marco, findsNWidgets(2));
         expect(_toggled(tester, marco.first), isTrue);
         expect(_toggled(tester, marco.last), isTrue);
@@ -271,7 +271,9 @@ void main() {
         await tester.tap(marco.last);
         await tester.pumpAndSettle();
         expect(repo.follows, isNot(contains('u4')));
-        expect(_button('Follow: Marco Bianchi'), findsNWidgets(2));
+        expect(marco, findsNWidgets(2));
+        expect(_toggled(tester, marco.first), isFalse);
+        expect(_toggled(tester, marco.last), isFalse);
 
         // The note opens my page.
         await tester.ensureVisible(note);
@@ -322,7 +324,7 @@ void main() {
     expect(find.text('Following'), findsOneWidget);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isTrue);
 
-    await tester.tap(_button('Stop following: Marco Bianchi'));
+    await tester.tap(_button('Follow: Marco Bianchi'));
     await tester.pumpAndSettle();
     expect(repo.follows, isNot(contains('u4')));
     expect(find.text('Follow'), findsOneWidget);
@@ -343,6 +345,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_toggled(tester, _button('Follow: Anna')), isFalse);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isFalse);
+  });
+
+  testWidgets('a screen reader can follow and stop following', (tester) async {
+    final handle = tester.ensureSemantics();
+    var following = false;
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => FollowButton(
+        following: following,
+        name: 'Anna',
+        onChanged: (f) async => setState(() => following = f),
+      ),
+    )));
+    // One name whatever the state; the state is the toggle.
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isTrue);
+    expect(_toggled(tester, _button('Follow: Anna')), isTrue);
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isFalse);
+    handle.dispose();
   });
 
   testWidgets('the hug plays out over time, and at once without animations', (tester) async {

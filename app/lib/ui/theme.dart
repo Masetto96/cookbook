@@ -22,19 +22,22 @@ abstract final class Palette {
   /// The ruled lines: muted teal, faded, like the app icon's.
   static const paleTeal = Color(0xFFB5CEB9);
 
-  // Night notebook: indigo-black paper, eggshell ink.
+  // Night notebook: indigo-black paper, eggshell ink, a little dimmed: bright
+  // enough to read (8.9:1), without the glare of a brighter white.
   static const nightPaper = Color(0xFF2A2C40);
   static const nightTable = Color(0xFF1B1C29);
-  static const nightInk = Color(0xFFEFECD9);
+  static const nightInk = Color(0xFFD3D1C4);
 }
 
 /// Everything the notebook is drawn with, for one theme (day or night).
 ///
 /// Text colours and their WCAG contrast on [paper]:
-/// day: ink 8.9, pencil 5.3, error 5.2; night: ink 11.5, pencil 6.8, error 7.0.
-/// [margin], [rule] and the tab colours are decoration, never small text.
-/// The writing on the tabs is large (20 px bold), so 3:1 is enough; the
-/// lowest is on the day peach and teal tabs (3.4 and 4.2).
+/// day: ink 8.9, pencil 5.3, error 5.2; night: ink 8.9, pencil 6.8, error 7.0.
+/// [margin] and [rule] are decoration, never text.
+/// The writing on the wide tabs is large (20 px bold), so 3:1 is enough; the
+/// lowest is on the day peach and teal tabs (3.4 and 4.2). The phone's tabs
+/// ([phoneTabs]) have small writing and need 4.5:1: their peach and teal are
+/// lighter by day (4.6 and 4.7) and the peach by night (4.8).
 @immutable
 class Notebook extends ThemeExtension<Notebook> {
   const Notebook({
@@ -51,6 +54,7 @@ class Notebook extends ThemeExtension<Notebook> {
     required this.highlight,
     required this.tabs,
     required this.onTabs,
+    required this.phoneTabs,
     required this.toggleTab,
     required this.cover,
     required this.spine,
@@ -96,6 +100,10 @@ class Notebook extends ThemeExtension<Notebook> {
   /// The writing on each of [tabs].
   final List<Color> onTabs;
 
+  /// The same tabs on a phone, where their writing is small: lighter where
+  /// [tabs] are too dark for it.
+  final List<Color> phoneTabs;
+
   /// The little tab with the day/night switch.
   final Color toggleTab;
 
@@ -124,6 +132,14 @@ class Notebook extends ThemeExtension<Notebook> {
     Color(0xFFC9A56C), Color(0xFF6E9A84), Color(0xFFC56A52), Color(0xFFC9A56C), //
     Color(0xFF50547A), Color(0xFFA04F3A),
   ];
+  static const _dayPhoneTabs = [
+    Palette.apricotCream, Color(0xFF92BBA4), Color(0xFFE69E85), Palette.apricotCream, //
+    Palette.twilightIndigo, Palette.deepPeach,
+  ];
+  static const _nightPhoneTabs = [
+    Color(0xFFC9A56C), Color(0xFF6E9A84), Color(0xFFC8715B), Color(0xFFC9A56C), //
+    Color(0xFF50547A), Color(0xFFA04F3A),
+  ];
   static const _nightOnTabs = [
     Palette.nightTable, Palette.nightTable, Palette.nightTable, Palette.nightTable, //
     Palette.nightInk, Palette.nightInk,
@@ -143,6 +159,7 @@ class Notebook extends ThemeExtension<Notebook> {
         highlight: Palette.apricotCream,
         tabs: _dayTabs,
         onTabs: _dayOnTabs,
+        phoneTabs: _dayPhoneTabs,
         toggleTab: const Color(0xFFE2DCC2),
         cover: Palette.twilightIndigo,
         spine: const Color(0xFF2B2D42),
@@ -166,6 +183,7 @@ class Notebook extends ThemeExtension<Notebook> {
         highlight: const Color(0xFF5E4B2A),
         tabs: _nightTabs,
         onTabs: _nightOnTabs,
+        phoneTabs: _nightPhoneTabs,
         toggleTab: const Color(0xFF3A3D57),
         cover: Palette.twilightIndigo,
         spine: const Color(0xFF2B2D42),
@@ -194,6 +212,7 @@ class Notebook extends ThemeExtension<Notebook> {
         highlight: n.isNight ? const Color(0xFF8E3B27) : Palette.deepPeach,
         tabs: n.tabs,
         onTabs: n.onTabs,
+        phoneTabs: n.phoneTabs,
         toggleTab: n.toggleTab,
         cover: n.cover,
         spine: n.spine,
@@ -374,11 +393,14 @@ ThemeData _buildTheme(Brightness brightness, bool onCloth) {
   final buttonText = text.labelLarge!;
   final underlinedButtonText = buttonText.copyWith(decoration: TextDecoration.underline, decorationThickness: 2);
 
+  // Switched off: faded, but still there to see (about 2.5:1 on the paper).
+  final disabled = n.pencil.withValues(alpha: 0.6);
+
   // Keyboard focus must be easy to see: an ink outline (or, for ink-filled
   // buttons, an underlined label), on top of a light overlay.
   WidgetStateProperty<BorderSide?> focusSide({BorderSide? normal}) => WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.focused)) return BorderSide(color: n.ink, width: 2);
-        if (normal != null && states.contains(WidgetState.disabled)) return normal.copyWith(color: n.rule);
+        if (normal != null && states.contains(WidgetState.disabled)) return normal.copyWith(color: disabled);
         return normal;
       });
 
@@ -451,7 +473,7 @@ ThemeData _buildTheme(Brightness brightness, bool onCloth) {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? n.rule : n.ink),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? disabled : n.ink),
         overlayColor: overlay(n.ink),
         side: focusSide(),
         shape: const WidgetStatePropertyAll(_shape),

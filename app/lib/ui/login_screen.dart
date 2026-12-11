@@ -321,13 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (_linkExpired) setState(() => _linkExpired = false);
                           },
                           onSubmitted: (_) => _linkExpired ? _sendCode() : _logIn(),
-                          suffix: IconButton(
-                            padding: EdgeInsets.zero,
-                            iconSize: 20,
-                            tooltip: l.passwordShow,
-                            icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                            onPressed: () => setState(() => _showPassword = !_showPassword),
-                          ),
+                          suffix: PasswordEye(shown: _showPassword, onChanged: (v) => setState(() => _showPassword = v)),
                         ),
                       ),
                     ],
@@ -346,7 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   onSubmitted: (_) => _verify(),
                 ),
               ],
-              if (_error != null) Lines(_error!, style: n.body.copyWith(color: n.error)),
+              if (_error != null) ErrorLines(_error!),
               const Gap(),
               Align(
                 alignment: Alignment.centerLeft,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +78,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   /// The time, preparation and cooking together; both empty = not given.
   final _hours = TextEditingController();
   final _minutes = TextEditingController();
+  final _hoursFocus = FocusNode();
+  final _minutesFocus = FocusNode();
 
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
@@ -189,6 +193,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     for (final c in [_title, _ingredients, _method, _description, _forkNote, _hours, _minutes]) {
       c.dispose();
     }
+    _hoursFocus.dispose();
+    _minutesFocus.dispose();
     super.dispose();
   }
 
@@ -228,8 +234,29 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(filledMessage)));
   }
 
+  /// Scrolls to the highest field that needs fixing: on a phone it is often
+  /// above, out of sight, and only its own message says what is wrong.
+  void _showFirstProblem(Set<FormFieldState<Object?>> invalid) {
+    double top(FormFieldState<Object?> f) {
+      final box = f.context.findRenderObject();
+      return box is RenderBox && box.attached ? box.localToGlobal(Offset.zero).dy : double.infinity;
+    }
+
+    final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+    Scrollable.ensureVisible(
+      first.context,
+      alignment: 0.2,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      _showFirstProblem(invalid);
+      return;
+    }
     setState(() => _saving = true);
 
     String? optional(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
@@ -466,7 +493,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           if (!_isFork)
             IconButton(
               tooltip: l.editorSourceRemove,
-              visualDensity: VisualDensity.compact,
               iconSize: 16,
               onPressed: () => setState(() => _sourceUrl = null),
               icon: Icon(Icons.close, color: n.pencil),
@@ -501,10 +527,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     children: [
                       UtensilIcon(u, size: 20, color: _utensils.contains(u) ? n.ink : n.pencil),
                       const SizedBox(width: 6),
-                      Text(
-                        utensilLabel(l, u),
-                        style: (_utensils.contains(u) ? n.bodyStrong : n.body.copyWith(color: n.pencil))
-                            .copyWith(height: 1.3),
+                      // A long name wraps (large text) rather than running off the page.
+                      Flexible(
+                        child: Text(
+                          utensilLabel(l, u),
+                          style: (_utensils.contains(u) ? n.bodyStrong : n.body.copyWith(color: n.pencil))
+                              .copyWith(height: 1.3),
+                        ),
                       ),
                     ],
                   ),
@@ -518,7 +547,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Widget _servingsRow(AppLocalizations l) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3))),
+      // Read out when − or + changes it.
+      Flexible(
+        child: Semantics(
+          liveRegion: true,
+          child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3)),
+        ),
+      ),
       const SizedBox(width: 4),
       IconButton(
         tooltip: l.fewerPeople,
@@ -538,36 +573,64 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   Widget _timeRow(AppLocalizations l) {
     final n = context.notebook;
     final s = n.body.copyWith(height: 1.3);
-    Widget box(TextEditingController c, String label, int max) => SizedBox(
-          width: 36,
-          child: Semantics(
-            label: label,
-            child: TextField(
-              controller: c,
-              style: s,
-              strutStyle: strutFor(s),
-              textAlign: TextAlign.center,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                TextInputFormatter.withFunction(
-                    (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
-              ],
-              decoration: RuledInputBorder.decoration(style: s, notebook: n),
+    // Room for "168" (a week of hours) and the cursor, at any text size.
+    final widest = TextPainter(
+      text: TextSpan(text: '${maxTotalMinutes ~/ 60}', style: s),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final boxWidth = math.max(36.0, widest.width + 6);
+    widest.dispose();
+    // The blank is one line of writing; the place to tap it is 48 px tall,
+    // for a finger and for screen readers alike.
+    Widget box(TextEditingController c, FocusNode focus, String label, int max) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: focus.requestFocus,
+          // Screen readers tap the field itself, merged into the 48 px box.
+          excludeFromSemantics: true,
+          child: MergeSemantics(
+            child: SizedBox(
+              width: boxWidth,
+              height: 48,
+              child: Center(
+                child: Semantics(
+                  label: label,
+                  child: TextField(
+                    focusNode: focus,
+                    controller: c,
+                    style: s,
+                    strutStyle: strutFor(s),
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      TextInputFormatter.withFunction(
+                          (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
+                    ],
+                    decoration: RuledInputBorder.decoration(style: s, notebook: n),
+                  ),
+                ),
+              ),
             ),
           ),
         );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text(l.time, style: s),
-      const SizedBox(width: 10),
-      box(_hours, l.timeHours, maxTotalMinutes ~/ 60),
-      const SizedBox(width: 4),
-      Text(l.hoursShort, style: s),
-      const SizedBox(width: 10),
-      box(_minutes, l.timeMinutes, 59),
-      const SizedBox(width: 4),
-      Text(l.minutesShort, style: s),
-    ]);
+    // Each blank stays with its unit; with large text, they may go on the
+    // next line rather than off the page.
+    Widget unit(Widget blank, String name) => Row(mainAxisSize: MainAxisSize.min, children: [
+          blank,
+          const SizedBox(width: 4),
+          Text(name, style: s),
+        ]);
+    return Wrap(
+      spacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(l.time, style: s),
+        unit(box(_hours, _hoursFocus, l.timeHours, maxTotalMinutes ~/ 60), l.hoursShort),
+        unit(box(_minutes, _minutesFocus, l.timeMinutes, 59), l.minutesShort),
+      ],
+    );
   }
 
   /// Savoury or sweet (required, with nothing chosen for a new recipe), the
@@ -599,7 +662,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
               OnRules(child: _timeRow(l)),
             ],
           ),
-          if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
+          if (field.hasError) ErrorLines(field.errorText!, style: n.small),
         ],
       ),
     );

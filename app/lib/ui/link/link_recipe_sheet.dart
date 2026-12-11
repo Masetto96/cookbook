@@ -311,15 +311,19 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    final linkField = TextField(
-      controller: _link,
-      // Link mode opens on it; elsewhere it's an optional extra.
-      autofocus: widget.mode == LinkMode.link,
-      keyboardType: TextInputType.url,
-      autocorrect: false,
-      textInputAction: widget.mode == LinkMode.link ? TextInputAction.go : TextInputAction.done,
-      onSubmitted: widget.mode == LinkMode.link ? (_) => _readLink() : null,
-      decoration: InputDecoration(hintText: l.linkHint, border: const OutlineInputBorder()),
+    // Each field keeps a name for screen readers once filled in (the hint goes).
+    final linkField = Semantics(
+      label: widget.mode == LinkMode.link ? l.linkTitle : l.linkSourceOptional,
+      child: TextField(
+        controller: _link,
+        // Link mode opens on it; elsewhere it's an optional extra.
+        autofocus: widget.mode == LinkMode.link,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        textInputAction: widget.mode == LinkMode.link ? TextInputAction.go : TextInputAction.done,
+        onSubmitted: widget.mode == LinkMode.link ? (_) => _readLink() : null,
+        decoration: InputDecoration(hintText: l.linkHint, border: const OutlineInputBorder()),
+      ),
     );
     // Pasted text and screenshots may say where they come from, to credit it.
     final optionalSource = <Widget>[
@@ -328,12 +332,15 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
       const SizedBox(height: 4),
       linkField,
     ];
-    final textBox = TextField(
-      controller: _text,
-      autofocus: widget.mode == LinkMode.text,
-      minLines: 4,
-      maxLines: 10,
-      decoration: InputDecoration(hintText: l.linkTextHint, border: const OutlineInputBorder()),
+    final textBox = Semantics(
+      label: l.linkPasteText,
+      child: TextField(
+        controller: _text,
+        autofocus: widget.mode == LinkMode.text,
+        minLines: 4,
+        maxLines: 10,
+        decoration: InputDecoration(hintText: l.linkTextHint, border: const OutlineInputBorder()),
+      ),
     );
     Widget action(String label, VoidCallback onPressed) => Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -406,7 +413,7 @@ class _LinkRecipeSheetState extends State<LinkRecipeSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: theme.textTheme.titleLarge),
+          Semantics(header: true, child: Text(title, style: theme.textTheme.titleLarge)),
           const SizedBox(height: 12),
           if (_sending) ...[
             const SizedBox(height: 8),

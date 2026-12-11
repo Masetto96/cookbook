@@ -165,7 +165,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                     RecipeIcon(
                       shown,
                       size: widget.size,
-                      color: widget.selected == null ? ink.withValues(alpha: 0.35) : ink,
+                      color: widget.selected == null ? ink.withValues(alpha: 0.6) : ink,
                     ),
                     const SizedBox(width: 2),
                     Icon(Icons.edit_outlined, size: 18, color: n.pencil),
@@ -260,7 +260,7 @@ class _IconChoiceState extends State<_IconChoice> {
     final ring = widget.selected
         ? HandRing(color: n.ink, seed: widget.seed, inset: 1)
         : widget.automatic
-            ? HandRing(color: n.pencil.withValues(alpha: 0.5), seed: widget.seed, inset: 1)
+            ? HandRing(color: n.pencil.withValues(alpha: 0.75), seed: widget.seed, inset: 1)
             : null;
     return Semantics(
       container: true,
@@ -281,7 +281,7 @@ class _IconChoiceState extends State<_IconChoice> {
                 shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
               ),
               child: SizedBox.square(
-                dimension: 46,
+                dimension: 48,
                 child: CustomPaint(
                   painter: ring,
                   child: Center(
@@ -385,7 +385,7 @@ class _InkChoiceState extends State<_InkChoice> {
                 shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
               ),
               child: SizedBox.square(
-                dimension: 46,
+                dimension: 48,
                 child: CustomPaint(
                   painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
                   child: Center(

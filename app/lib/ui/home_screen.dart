@@ -171,12 +171,12 @@ class _MyPageLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    return SizedBox(
-      height: Rules.lines(2),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
       child: ValueListenableBuilder(
         valueListenable: myProfile,
         builder: (context, me, _) {
-          if (me == null) return const SizedBox();
+          if (me == null) return const SizedBox(height: Rules.pitch * 2);
           return PaperTap(
             onTap: () => context.push('/me'),
             child: Row(
@@ -189,12 +189,9 @@ class _MyPageLine extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Container(
-                    height: Rules.lines(2),
+                  child: Padding(
                     padding: const EdgeInsets.only(top: Rules.pitch),
-                    child: Baseline(
-                      baseline: Rules.baseline,
-                      baselineType: TextBaseline.alphabetic,
+                    child: OnRules(
                       child: Text(
                         '${l.myPage} ›',
                         semanticsLabel: l.myPage,
@@ -379,15 +376,13 @@ class _SeeAllFriends extends StatelessWidget {
     return PaperTap(
       onTap: () => context.push('/people'),
       semanticLabel: words,
-      child: SizedBox(
-        height: Rules.lines(2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 46),
           child: Align(
             alignment: AlignmentDirectional.topStart,
-            child: Baseline(
-              baseline: Rules.baseline,
-              baselineType: TextBaseline.alphabetic,
+            child: OnRules(
               child: ExcludeSemantics(
                 child: Text('$words ›', maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small),
               ),
@@ -786,8 +781,8 @@ class PersonRow extends StatelessWidget {
     final p = person;
     return PaperTap(
       onTap: () => context.push('/user/${p.id}'),
-      child: SizedBox(
-        height: Rules.lines(2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -796,22 +791,25 @@ class PersonRow extends StatelessWidget {
               child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 36),
             ),
             const SizedBox(width: 10),
+            // The name on the second line; with larger text, on as many whole
+            // lines as it needs.
             Expanded(
-              child: Baseline(
-                baseline: Rules.pitch + Rules.baseline,
-                baselineType: TextBaseline.alphabetic,
-                child: DottedLeaderRow(
-                  leading: Text(
-                    p.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: n.bodyStrong,
-                  ),
-                  trailing: Text(
-                    l.recipeCount(p.recipeCount),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: n.small,
+              child: Padding(
+                padding: const EdgeInsets.only(top: Rules.pitch),
+                child: OnRules(
+                  child: DottedLeaderRow(
+                    leading: Text(
+                      p.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: n.bodyStrong,
+                    ),
+                    trailing: Text(
+                      l.recipeCount(p.recipeCount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: n.small,
+                    ),
                   ),
                 ),
               ),

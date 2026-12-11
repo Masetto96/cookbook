@@ -21,7 +21,7 @@ const avatarColors = <String, Color>{
 };
 
 /// The same inks on the night notebook: lighter, so they read on the dark
-/// paper (contrast on it: ink 11.5, tomato 6.2, basil 7.3, saffron 9.0,
+/// paper (contrast on it: ink 8.9, tomato 6.2, basil 7.3, saffron 9.0,
 /// plum 6.5, olive 7.9).
 const avatarColorsNight = <String, Color>{
   'ink': Palette.nightInk,
