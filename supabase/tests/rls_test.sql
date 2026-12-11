@@ -229,7 +229,7 @@ select t.ok((select count(*) = 0 from pg_tables where schemaname = 'public'
               and tablename in ('collections', 'collection_items')), 'collections dropped');
 select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
               and table_name = 'recipe_cards'
-              and column_name in ('tags','language','prep_minutes','cook_minutes','total_minutes')),
+              and column_name in ('tags','language','prep_minutes','cook_minutes')),
             'recipe_cards has no dropped columns');
 select t.ok((select count(*) = 0 from storage.objects), 'members cannot read photos');
 select t.affects_none($$delete from storage.objects$$, 'cannot delete others photos');
@@ -400,6 +400,21 @@ select t.ok((select count(distinct icon_color) = 6 from public.recipes where tit
             'all 6 inks accepted');
 delete from public.recipes where title like 'Ink test %';
 select t.ok((select icon = 'pizza' from public.search_recipes('pizza')), 'search_recipes returns icon');
+
+-- Total time ---------------------------------------------------------------------------
+select t.ok((select total_minutes is null from public.recipes
+              where id = '10000000-0000-0000-0000-000000000001'), 'total_minutes defaults to null');
+update public.recipes set total_minutes = 90 where id = '10000000-0000-0000-0000-000000000004';
+select t.ok((select total_minutes = 90 from public.recipe_cards
+              where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes total_minutes');
+select t.ok((select total_minutes = 90 from public.search_recipes('pizza')), 'search_recipes returns total_minutes');
+update public.recipes set total_minutes = 10080 where id = '10000000-0000-0000-0000-000000000004';
+select t.ok((select total_minutes = 10080 from public.recipes
+              where id = '10000000-0000-0000-0000-000000000004'), 'a week is accepted');
+update public.recipes set total_minutes = null where id = '10000000-0000-0000-0000-000000000004';
+select t.fails($$insert into public.recipes (title, total_minutes) values ('x', 0)$$, 'zero minutes rejected');
+select t.fails($$insert into public.recipes (title, total_minutes) values ('x', -5)$$, 'negative minutes rejected');
+select t.fails($$insert into public.recipes (title, total_minutes) values ('x', 10081)$$, 'more than a week rejected');
 select t.ok((select count(*) = 0 from information_schema.columns where table_schema = 'public'
               and table_name in ('recipes', 'recipe_cards') and column_name = 'cover_photo_path'),
             'cover_photo_path dropped from recipes and recipe_cards');

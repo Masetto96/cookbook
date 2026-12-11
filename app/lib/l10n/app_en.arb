@@ -122,6 +122,26 @@
   },
   "fewerPeople": "Fewer people",
   "morePeople": "More people",
+  "time": "Time",
+  "@time": {
+    "description": "Label of the total time (preparation and cooking together) in the recipe editor."
+  },
+  "timeHours": "Hours",
+  "@timeHours": {
+    "description": "Screen-reader name of the hours box of the recipe time."
+  },
+  "timeMinutes": "Minutes",
+  "@timeMinutes": {
+    "description": "Screen-reader name of the minutes box of the recipe time."
+  },
+  "hoursShort": "h",
+  "@hoursShort": {
+    "description": "Short unit after a number of hours, as in '1 h 30 min'."
+  },
+  "minutesShort": "min",
+  "@minutesShort": {
+    "description": "Short unit after a number of minutes, as in '1 h 30 min'."
+  },
   "ingredientsHint": "200 g flour\n2 eggs\nsalt to taste",
   "ingredientsHelper": "One ingredient per line.",
   "ingredientsRequired": "Write at least one ingredient.",

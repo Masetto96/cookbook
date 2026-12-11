@@ -15,6 +15,7 @@ Deno.test("normalizeDraft trims, drops blanks and keeps order", () => {
     title: "  Torta di mele \n",
     kind: "sweet",
     servings: 8,
+    total_minutes: 75,
     description: "  ",
     ingredients: ["200 g farina ", "", "   ", " sale q.b."],
     steps: ["Accendi il forno.", "\n", " Mescola tutto. "],
@@ -25,6 +26,7 @@ Deno.test("normalizeDraft trims, drops blanks and keeps order", () => {
     title: "Torta di mele",
     kind: "sweet",
     servings: 8,
+    total_minutes: 75,
     description: "",
     ingredients: ["200 g farina", "sale q.b."],
     steps: ["Accendi il forno.", "Mescola tutto."],
@@ -40,6 +42,19 @@ Deno.test("normalizeDraft clamps servings and defaults to 4", () => {
   assertEquals(normalizeDraft({ servings: "6" }).servings, 6);
   assertEquals(normalizeDraft({ servings: "tante" }).servings, 4);
   assertEquals(normalizeDraft({}).servings, 4);
+});
+
+Deno.test("normalizeDraft keeps a time of 1 minute to a week, else none", () => {
+  assertEquals(normalizeDraft({ total_minutes: 45 }).total_minutes, 45);
+  assertEquals(normalizeDraft({ total_minutes: 1 }).total_minutes, 1);
+  assertEquals(normalizeDraft({ total_minutes: 10080 }).total_minutes, 10080);
+  assertEquals(normalizeDraft({ total_minutes: 29.6 }).total_minutes, 30);
+  assertEquals(normalizeDraft({ total_minutes: "90" }).total_minutes, 90);
+  assertEquals(normalizeDraft({ total_minutes: 0 }).total_minutes, null); // "not stated"
+  assertEquals(normalizeDraft({ total_minutes: -10 }).total_minutes, null);
+  assertEquals(normalizeDraft({ total_minutes: 10081 }).total_minutes, null);
+  assertEquals(normalizeDraft({ total_minutes: "un'ora" }).total_minutes, null);
+  assertEquals(normalizeDraft({}).total_minutes, null);
 });
 
 Deno.test("normalizeDraft truncates lines to the database limits", () => {

@@ -9,8 +9,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
   password for next time (a code by email still works without one)
 - Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
   the person's recipes
-- Recipes with structured ingredients (quantity, unit, name, note), steps, optional
-  section headings ("For the sauce"), a drawn dish icon, servings, times, tags, language
+- Recipes: ingredients one per line, steps, savoury or sweet, a drawn dish icon in a
+  chosen ink, servings, utensils and an optional total time (preparation and cooking)
 - Every recipe is visible to everyone in the cookbook as soon as it is saved
 - "Recently added" list and search by title, description, ingredient or tag
 - Serving scaler on the recipe page

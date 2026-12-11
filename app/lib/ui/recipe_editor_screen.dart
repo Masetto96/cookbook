@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +71,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   final _description = TextEditingController();
   final _forkNote = TextEditingController();
 
+  /// The time, preparation and cooking together; both empty = not given.
+  final _hours = TextEditingController();
+  final _minutes = TextEditingController();
+
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
 
@@ -119,6 +124,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         _icon,
         _iconColor,
         _servings,
+        _totalMinutes,
         (_utensils.toList()..sort()).join(','),
         _sourceUrl,
       ].join('\u0000');
@@ -159,6 +165,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _icon = c.icon;
       _iconColor = c.iconColor;
       _servings = c.servings;
+      _setTime(c.totalMinutes);
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
       _utensils.addAll(c.utensils);
@@ -174,10 +181,23 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   @override
   void dispose() {
     UnsavedWork.unwatch(this);
-    for (final c in [_title, _ingredients, _method, _description, _forkNote]) {
+    for (final c in [_title, _ingredients, _method, _description, _forkNote, _hours, _minutes]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Shows [minutes] in the hours and minutes boxes (45 → "", "45").
+  void _setTime(int? minutes) {
+    final h = minutes == null ? 0 : minutes ~/ 60, m = minutes == null ? 0 : minutes % 60;
+    _hours.text = h > 0 ? '$h' : '';
+    _minutes.text = m > 0 ? '$m' : '';
+  }
+
+  /// The boxes in minutes, or null when they are empty (or both 0).
+  int? get _totalMinutes {
+    final total = (int.tryParse(_hours.text) ?? 0) * 60 + (int.tryParse(_minutes.text) ?? 0);
+    return total == 0 ? null : total.clamp(1, maxTotalMinutes);
   }
 
   /// Replaces the page with [draft], including its source: a recording
@@ -194,6 +214,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       if (draft.steps.isNotEmpty) _method.text = draft.steps.join('\n\n');
       _kind = draft.kind;
       _servings = draft.servings;
+      if (draft.totalMinutes != null) _setTime(draft.totalMinutes);
       _utensils
         ..clear()
         ..addAll(draft.utensils.where(Utensil.all.contains));
@@ -215,6 +236,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         description: optional(_description),
         kind: _kind!,
         servings: _servings,
+        totalMinutes: _totalMinutes,
         icon: _icon,
         iconColor: _iconColor,
         parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
@@ -494,9 +516,46 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ]);
   }
 
-  /// Savoury or sweet (required, with nothing chosen for a new recipe) and
-  /// the servings on one line. Each sits on the rules by itself, so on a
-  /// narrow page the servings drop to the next line and still stand on a rule.
+  /// "Time [1] h [30] min": two small blanks on the line, digits only. The
+  /// hours stop at a week, the minutes at 59.
+  Widget _timeRow(AppLocalizations l) {
+    final n = context.notebook;
+    final s = n.body.copyWith(height: 1.3);
+    Widget box(TextEditingController c, String label, int max) => SizedBox(
+          width: 36,
+          child: Semantics(
+            label: label,
+            child: TextField(
+              controller: c,
+              style: s,
+              strutStyle: strutFor(s),
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                TextInputFormatter.withFunction(
+                    (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
+              ],
+              decoration: RuledInputBorder.decoration(style: s, notebook: n),
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(l.time, style: s),
+      const SizedBox(width: 10),
+      box(_hours, l.timeHours, maxTotalMinutes ~/ 60),
+      const SizedBox(width: 4),
+      Text(l.hoursShort, style: s),
+      const SizedBox(width: 10),
+      box(_minutes, l.timeMinutes, 59),
+      const SizedBox(width: 4),
+      Text(l.minutesShort, style: s),
+    ]);
+  }
+
+  /// Savoury or sweet (required, with nothing chosen for a new recipe), the
+  /// servings and the time on one line. Each sits on the rules by itself, so
+  /// on a narrow page they drop to the next line and still stand on a rule.
   Widget _kindAndServings(AppLocalizations l) {
     final n = context.notebook;
     return FormField<String>(
@@ -520,6 +579,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 ),
               ),
               OnRules(child: _servingsRow(l)),
+              OnRules(child: _timeRow(l)),
             ],
           ),
           if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),

@@ -1,3 +1,5 @@
+import 'models.dart' show validTotalMinutes;
+
 /// A recipe heard from a voice recording or read from a link, ready to fill
 /// the editor.
 ///
@@ -15,6 +17,7 @@ class RecipeDraft {
     required this.title,
     required this.kind,
     required this.servings,
+    this.totalMinutes,
     required this.description,
     required this.ingredients,
     required this.steps,
@@ -30,6 +33,9 @@ class RecipeDraft {
 
   /// 1..100.
   final int servings;
+
+  /// Preparation and cooking together, if the source said; else null.
+  final int? totalMinutes;
 
   /// May be empty.
   final String description;
@@ -67,6 +73,7 @@ class RecipeDraft {
       title: text(json['title']),
       kind: _kinds.contains(kind) ? kind : 'savoury',
       servings: servings is num ? servings.round().clamp(1, 100) : 4,
+      totalMinutes: validTotalMinutes(json['total_minutes']),
       description: text(json['description']),
       ingredients: lines(json['ingredients']),
       steps: lines(json['steps']),

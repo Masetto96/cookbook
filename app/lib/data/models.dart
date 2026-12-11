@@ -36,6 +36,17 @@ class Profile {
       );
 }
 
+/// The longest a recipe can take, in minutes: a week (recipes.total_minutes).
+const maxTotalMinutes = 7 * 24 * 60;
+
+/// [value] rounded to whole minutes if it is a recipe time (1 minute to a
+/// week), else null.
+int? validTotalMinutes(Object? value) {
+  if (value is! num || !value.isFinite) return null;
+  final m = value.round();
+  return m >= 1 && m <= maxTotalMinutes ? m : null;
+}
+
 /// Values of recipes.kind.
 abstract final class RecipeKind {
   static const savoury = 'savoury';
@@ -93,6 +104,10 @@ class RecipeCard {
   final String kind;
   final int servings;
 
+  /// How long it takes, preparation and cooking together, in minutes
+  /// (1 to [maxTotalMinutes]); null when the author didn't say.
+  final int? totalMinutes;
+
   /// A key from [RecipeIcons.all], or null to use the kind's default.
   final String? icon;
 
@@ -132,6 +147,7 @@ class RecipeCard {
     this.description,
     required this.kind,
     required this.servings,
+    this.totalMinutes,
     this.icon,
     this.iconColor,
     this.utensils = const [],
@@ -155,6 +171,7 @@ class RecipeCard {
         description: m['description'] as String?,
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
+        totalMinutes: validTotalMinutes(m['total_minutes']),
         icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
         iconColor: RecipeIconColors.all.contains(m['icon_color']) && m['icon_color'] != RecipeIconColors.ink
             ? m['icon_color'] as String
