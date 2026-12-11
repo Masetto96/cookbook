@@ -71,7 +71,7 @@ void main() {
     expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
     expect(find.text('Marco Bianchi'), findsNothing);
     expect(find.textContaining('See all'), findsNothing);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // "Find people" is on the title line, above my friends.
     expect(_findPeople, findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
             0.5));
     expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
     expect(_button('See all 4 people'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Branzino al forno'), findsOneWidget);
     expect(find.text('Crostata di albicocche'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // A friend opens their page.
     await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
@@ -217,11 +217,11 @@ void main() {
       await pumpNotebook(tester, size: size, location: '/people');
       expect(tester.takeException(), isNull);
 
-      final giulia = _button('Stop following: Giulia Rossi');
+      final giulia = _button('Follow: Giulia Rossi');
       final marco = _button('Follow: Marco Bianchi');
       expect(giulia, findsOneWidget);
       expect(_toggled(tester, giulia), isTrue);
-      expect(_button('Stop following: Nonna Lia'), findsOneWidget);
+      expect(_button('Follow: Nonna Lia'), findsOneWidget);
       expect(marco, findsOneWidget);
       expect(_toggled(tester, marco), isFalse);
       expect(_button('Follow: Anna'), findsOneWidget);
@@ -240,13 +240,13 @@ void main() {
       await tester.tap(marco);
       await tester.pumpAndSettle();
       expect(repo.follows, contains('u4'));
-      expect(_toggled(tester, _button('Stop following: Marco Bianchi')), isTrue);
+      expect(_toggled(tester, _button('Follow: Marco Bianchi')), isTrue);
       if (name == 'phone') {
         // Marco moved up among my friends.
         expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, lessThan(tester.getTopLeft(find.text('Other cooks')).dy));
       }
 
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     });
   }
@@ -264,7 +264,7 @@ void main() {
     expect(find.text('Following'), findsOneWidget);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isTrue);
 
-    await tester.tap(_button('Stop following: Marco Bianchi'));
+    await tester.tap(_button('Follow: Marco Bianchi'));
     await tester.pumpAndSettle();
     expect(repo.follows, isNot(contains('u4')));
     expect(find.text('Follow'), findsOneWidget);
@@ -285,6 +285,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_toggled(tester, _button('Follow: Anna')), isFalse);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isFalse);
+  });
+
+  testWidgets('a screen reader can follow and stop following', (tester) async {
+    final handle = tester.ensureSemantics();
+    var following = false;
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => FollowButton(
+        following: following,
+        name: 'Anna',
+        onChanged: (f) async => setState(() => following = f),
+      ),
+    )));
+    // One name whatever the state; the state is the toggle.
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isTrue);
+    expect(_toggled(tester, _button('Follow: Anna')), isTrue);
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isFalse);
+    handle.dispose();
   });
 
   testWidgets('the hug plays out over time, and at once without animations', (tester) async {

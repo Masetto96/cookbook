@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/page_language.dart';
 import 'ui/password_screen.dart';
 import 'ui/session.dart';
 import 'ui/theme.dart';
@@ -90,6 +91,11 @@ class _CookbookAppState extends State<CookbookApp> {
           GlobalCupertinoLocalizations.delegate,
         ],
         routerConfig: _router,
+        builder: (context, child) {
+          // Screen readers on the web read the page in its language.
+          setPageLanguage(Localizations.localeOf(context).toLanguageTag());
+          return child ?? const SizedBox.shrink();
+        },
       ),
     );
   }

@@ -171,7 +171,8 @@ class _NotebookShellState extends State<NotebookShell> {
           final spread = wide
               ? Rect.fromLTRB(24, 20, box.maxWidth - 24 - _IndexTab.out, box.maxHeight - 26)
               : Rect.fromLTRB(
-                  8, 6, box.maxWidth - 8, math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + 4 : 10)));
+                  8, 6, box.maxWidth - 8,
+                  math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + _BottomTab.grow(context) + 4 : 10)));
           // Shut, on a wide screen, the notebook is one page wide, in the middle.
           final shutWidth = math.min(spread.width / 2, spread.height * 0.78);
           final book = open || !wide
@@ -236,7 +237,7 @@ class _NotebookShellState extends State<NotebookShell> {
                   left: book.left,
                   right: box.maxWidth - book.right,
                   top: book.bottom - _IndexTab.under,
-                  height: _BottomTab.bigOut + _IndexTab.under,
+                  height: _BottomTab.bigOut + _BottomTab.grow(context) + _IndexTab.under,
                   child: tabs,
                 ),
             ],
@@ -391,21 +392,10 @@ class _MarginMarks extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 8),
-          Tooltip(
-            message: l.closeNotebook,
-            excludeFromSemantics: true,
-            child: Semantics(
-              button: true,
-              label: l.closeNotebook,
-              child: InkWell(
-                onTap: () => context.go('/'),
-                borderRadius: const BorderRadius.all(Radius.circular(6)),
-                child: SizedBox.square(
-                  dimension: 44,
-                  child: Center(child: AppLogo(size: 30, color: n.pencil)),
-                ),
-              ),
-            ),
+          _MarginButton(
+            label: l.closeNotebook,
+            onTap: () => context.go('/'),
+            child: AppLogo(size: 30, color: n.pencil),
           ),
           if (canPop)
             IconButton(
@@ -414,13 +404,15 @@ class _MarginMarks extends StatelessWidget {
               icon: Icon(Icons.arrow_back, size: 20, color: n.ink),
             ),
           if (!wide) ...[
-            _MarginButton(label: l.tabAbout, icon: Icons.help_outline, onTap: onAbout),
+            _MarginButton(label: l.tabAbout, onTap: onAbout, child: Icon(Icons.help_outline, size: 20, color: n.pencil)),
             _MarginButton(
               key: const ValueKey('theme-switch'),
-              label: n.isNight ? l.themeLight : l.themeDark,
+              // One name, "Dark pages", on or off; the tooltip says what a tap does.
+              label: l.themeDark,
+              tooltip: n.isNight ? l.themeLight : l.themeDark,
               toggled: n.isNight,
-              icon: n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               onTap: () => themeMode.choose(n.isNight ? Brightness.light : Brightness.dark),
+              child: Icon(n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: n.pencil),
             ),
           ],
         ],
@@ -429,31 +421,59 @@ class _MarginMarks extends StatelessWidget {
   }
 }
 
-/// A small pencil drawing in the margin that does something when tapped.
-class _MarginButton extends StatelessWidget {
-  const _MarginButton({super.key, required this.label, required this.icon, required this.onTap, this.toggled});
+/// A small pencil drawing in the margin that does something when tapped:
+/// 48 px to tap, an ink outline when reached with the keyboard.
+class _MarginButton extends StatefulWidget {
+  const _MarginButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.tooltip,
+    this.toggled,
+  });
 
   final String label;
-  final IconData icon;
   final VoidCallback onTap;
+  final Widget child;
+
+  /// Shown on hover or long press; defaults to [label].
+  final String? tooltip;
   final bool? toggled;
+
+  @override
+  State<_MarginButton> createState() => _MarginButtonState();
+}
+
+class _MarginButtonState extends State<_MarginButton> {
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
+    const radius = BorderRadius.all(Radius.circular(6));
+    final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Semantics(
       button: true,
-      toggled: toggled,
-      label: label,
-      onTap: onTap,
+      toggled: widget.toggled,
+      label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: Tooltip(
-        message: label,
+        message: widget.tooltip ?? widget.label,
         excludeFromSemantics: true,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
-          child: SizedBox.square(dimension: 44, child: Icon(icon, size: 20, color: n.pencil)),
+          onTap: widget.onTap,
+          onFocusChange: (f) => setState(() => _focused = f),
+          borderRadius: radius,
+          child: Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            foregroundDecoration:
+                showRing ? BoxDecoration(border: Border.all(color: n.ink, width: 2), borderRadius: radius) : null,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -596,7 +616,8 @@ class _BottomTabs extends StatelessWidget {
         text: text ?? label,
         icon: icon,
         big: big,
-        color: n.tabs[i],
+        // Lighter where the tab is too dark for small writing.
+        color: n.phoneTabs[i],
         onColor: n.onTabs[i],
         active: active == t,
         onTap: () => onOpen(t),
@@ -617,7 +638,8 @@ class _BottomTabs extends StatelessWidget {
     );
 
     const gap = 4.0;
-    Widget small(Widget t) => Expanded(child: SizedBox(height: _BottomTab.out + _IndexTab.under, child: t));
+    final grow = _BottomTab.grow(context);
+    Widget small(Widget t) => Expanded(child: SizedBox(height: _BottomTab.out + grow + _IndexTab.under, child: t));
     return FocusTraversalGroup(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,7 +650,7 @@ class _BottomTabs extends StatelessWidget {
           const SizedBox(width: gap),
           SizedBox(
             width: _BottomTab.bigWidth,
-            height: _BottomTab.bigOut + _IndexTab.under,
+            height: _BottomTab.bigOut + grow + _IndexTab.under,
             child: tab(NotebookTab.newRecipe, '+ ${l.newRecipe}', const Icon(Icons.add, size: 28),
                 text: l.newRecipe, big: true),
           ),
@@ -658,7 +680,7 @@ class _IndexTab extends StatefulWidget {
   /// How far a tab sticks out of the page, and how much of it is under it.
   static const double out = 164;
   static const double under = 10;
-  static const double height = 46;
+  static const double height = 48;
 
   final String label;
   final Color color;
@@ -796,6 +818,17 @@ class _BottomTab extends StatefulWidget {
   static const double bigOut = 60;
   static const double bigWidth = 84;
 
+  /// The writing's size before the person's text size is applied.
+  static const double labelSize = 13;
+
+  /// The person's text size, for the writing: it grows with it, up to 1.6
+  /// times, beyond which the words would no longer fit across the tabs.
+  static TextScaler labelScaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6);
+
+  /// How much taller the tabs are for larger writing.
+  static double grow(BuildContext context) => (labelScaler(context).scale(labelSize) - labelSize) * 1.2;
+
   /// What screen readers say; [text] is what is written on it.
   final String label;
   final String text;
@@ -820,7 +853,7 @@ class _BottomTabState extends State<_BottomTab> {
     final fg = active ? n.ink : widget.onColor;
     const radius = BorderRadius.vertical(bottom: Radius.circular(7));
     final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    final style = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.2);
+    final style = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: _BottomTab.labelSize, height: 1.2);
 
     return Semantics(
       button: true,
@@ -860,7 +893,13 @@ class _BottomTabState extends State<_BottomTab> {
                             fit: BoxFit.scaleDown,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
-                              child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                              child: Text(
+                                widget.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                                textScaler: _BottomTab.labelScaler(context),
+                              ),
                             ),
                           ),
                         ),
@@ -881,14 +920,15 @@ class _BottomTabState extends State<_BottomTab> {
 class _ThemeSwitch extends StatelessWidget {
   const _ThemeSwitch();
 
-  static const double height = 46;
+  static const double height = 48;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final night = n.isNight;
-    final label = night ? l.themeLight : l.themeDark;
+    // One name, "Dark pages", on or off; the tooltip says what a tap does.
+    final tooltip = night ? l.themeLight : l.themeDark;
     void flip() => themeMode.choose(night ? Brightness.light : Brightness.dark);
     return Padding(
       padding: const EdgeInsets.only(left: _IndexTab.under),
@@ -898,11 +938,11 @@ class _ThemeSwitch extends StatelessWidget {
         child: Semantics(
           button: true,
           toggled: night,
-          label: label,
+          label: l.themeDark,
           onTap: flip,
           excludeSemantics: true,
           child: Tooltip(
-            message: label,
+            message: tooltip,
             excludeFromSemantics: true,
             child: IconButton(
               key: const ValueKey('theme-switch'),

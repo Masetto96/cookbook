@@ -149,9 +149,9 @@ class _Way extends StatelessWidget {
       // The InkWell's own tap is excluded with its semantics: give it back.
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      // PaperTap: an ink outline when reached with the keyboard.
+      child: PaperTap(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -270,7 +270,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           child: IconButton(
             tooltip: label,
             onPressed: onPressed,
-            visualDensity: VisualDensity.compact,
             icon: Icon(icon, size: 21, color: color ?? n.ink),
           ),
         );
@@ -470,7 +469,8 @@ class _AuthorRow extends StatelessWidget {
       child: PaperTap(
         onTap: () => context.push('/user/${card.authorId}'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8).copyWith(right: 8),
+          // 48 px tall, to tap with a finger.
+          padding: const EdgeInsets.symmetric(vertical: 10).copyWith(right: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -516,7 +516,8 @@ class _ServingsLine extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Flexible(child: Text(text, style: style)),
+            // Read out when − or + changes it.
+            Flexible(child: Semantics(liveRegion: true, child: Text(text, style: style))),
             const SizedBox(width: 6),
             IconButton(
               tooltip: l.fewerPeople,
@@ -597,12 +598,15 @@ class _StepLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
-        Expanded(child: Lines(text, style: n.recipeText)),
-      ],
+    // One stop for screen readers: "2. Add the pasta."
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
+          Expanded(child: Lines(text, style: n.recipeText)),
+        ],
+      ),
     );
   }
 }

@@ -293,7 +293,6 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final n = context.notebook;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -334,7 +333,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         ),
         const Gap(),
         RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
-        if (_error != null) Lines(_error!, style: n.body.copyWith(color: n.error)),
+        if (_error != null) ErrorLines(_error!),
         const Gap(),
         OnRules(
           child: Wrap(
