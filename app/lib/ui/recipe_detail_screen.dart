@@ -170,7 +170,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         totalMinutes: card.totalMinutes,
         onServings: (s) => setState(() => _servings = s),
       ),
-      const Gap(),
+      // No empty line: the − + buttons are taller than a line and leave
+      // one blank line under the servings already.
       SectionHeading(l.ingredients),
       for (final ing in recipe.ingredients) _IngredientLine(scaleIngredientLine(ing.line, card.servings, servings)),
       if (card.utensils.isNotEmpty) ...[
