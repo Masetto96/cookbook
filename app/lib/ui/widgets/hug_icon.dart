@@ -261,13 +261,17 @@ class _FollowButtonState extends State<FollowButton> {
     final n = context.notebook;
     final label = _following ? l.following : l.follow;
     final tooltip = _following ? l.unfollow : l.follow;
-    final semantics = widget.name == null ? tooltip : '$tooltip: ${widget.name}';
+    // Screen readers hear one name, "Follow: Giulia", and whether it is on;
+    // a name that flips with the state would read "Stop following, on".
+    final semantics = widget.name == null ? l.follow : '${l.follow}: ${widget.name}';
     final icon = HugIcon(hugging: _following, size: widget.compact ? 34 : 32);
 
     return Semantics(
       button: true,
       toggled: _following,
       label: semantics,
+      // The button's own tap is excluded with its semantics: give it back.
+      onTap: _toggle,
       excludeSemantics: true,
       child: Tooltip(
         message: tooltip,

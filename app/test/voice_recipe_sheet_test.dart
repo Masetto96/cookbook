@@ -44,6 +44,21 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
+  testWidgets('a screen reader can press the record button, and hears its name once', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(const MaterialApp(
+      locale: Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: VoiceRecipeSheet()),
+    ));
+    await tester.pumpAndSettle();
+    final record = find.bySemanticsLabel('Start recording');
+    expect(record, findsOneWidget);
+    expect(tester.getSemantics(record), containsSemantics(isButton: true, hasTapAction: true));
+    handle.dispose();
+  });
+
   test('voiceLanguageFor falls back to Italian', () {
     expect(voiceLanguageFor(const Locale('fr')), 'fr');
     expect(voiceLanguageFor(const Locale('en', 'GB')), 'en');

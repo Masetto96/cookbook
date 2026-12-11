@@ -412,6 +412,8 @@ class _BigButton extends StatelessWidget {
         Semantics(
           button: true,
           label: label,
+          // The button's own tap is excluded with its semantics: give it back.
+          onTap: onPressed,
           excludeSemantics: true,
           child: SizedBox.square(
             dimension: 96,
@@ -428,7 +430,8 @@ class _BigButton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        // Already the button's name: read once.
+        ExcludeSemantics(child: Text(label, style: Theme.of(context).textTheme.titleMedium)),
       ],
     );
   }
