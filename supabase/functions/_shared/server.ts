@@ -1,8 +1,10 @@
 // HTTP plumbing shared by the recipe functions: errors with stable codes,
 // CORS, the logged-in check, and calls to the AI provider.
 
-// An exact version: a deploy bundles whatever this names, and "@2" would take any new
-// release unseen. Nothing updates it automatically; change it by hand, then run the tests.
+// An exact version, so a deploy does not bundle a release nobody here has looked at
+// ("@2" would). It fixes this package and its @supabase/* parts, not what those depend
+// on in turn. Nothing updates it automatically: look for new releases now and then, and
+// run the tests after changing it.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { draftSchema, type ModelOutput, normalizeDraft } from "./draft.ts";
 import type { Provider } from "./provider.ts";

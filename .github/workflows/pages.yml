@@ -33,7 +33,9 @@ jobs:
         with:
           flutter-version: 3.50.1
           channel: stable
-          cache: true
+          # No cache: flutter-action's cache steps call actions/cache by tag, and what
+          # another run saved should not end up in what is published from here.
+          cache: false
 
       - run: flutter pub get
 
@@ -51,7 +53,7 @@ jobs:
       - name: Build
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define-from-file=env.json
 
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: app/build/web
 

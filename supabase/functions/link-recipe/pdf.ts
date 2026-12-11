@@ -2,7 +2,8 @@
 // Word and saved as PDF. Scans have no text to read: the app suggests
 // screenshots for those. The PDF lives only in this request's memory.
 
-// An exact version, like supabase-js in ../_shared/server.ts.
+// An exact version, like supabase-js in ../_shared/server.ts. unpdf reads files that
+// members upload, so its fixes matter: look for new releases now and then.
 import { extractText, getDocumentProxy } from "npm:unpdf@1.9.1";
 import { Fail } from "../_shared/server.ts";
 import { MAX_TEXT_CHARS } from "./input.ts";

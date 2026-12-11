@@ -62,7 +62,9 @@ jobs:
         with:
           flutter-version: 3.50.1
           channel: stable
-          cache: true
+          # No cache: flutter-action's cache steps call actions/cache by tag, and what
+          # another run saved should not end up in what is published from here.
+          cache: false
 
       - run: flutter pub get
 
