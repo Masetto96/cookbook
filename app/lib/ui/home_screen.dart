@@ -8,11 +8,13 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'recipe_list.dart';
 import 'session.dart';
+import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/tag_words.dart';
 
 /// "All  Savoury  Sweet": which recipes to show (null = all).
 class KindChoice extends StatelessWidget {
@@ -516,7 +518,8 @@ class _PeopleScreenState extends State<PeopleScreen> {
   }
 }
 
-/// The "Search" tab: people and recipes (by title, description or ingredient).
+/// The "Search" tab: people and recipes (by title, description or ingredient;
+/// recipes also by kind and by tag).
 /// On a spread: the search and the people on the left, recipes on the right.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -607,6 +610,16 @@ class _SearchScreenState extends State<SearchScreen> {
           setState(() {});
         },
       ),
+      // One tag at a time; tapping the chosen one shows everything again.
+      WordToggles(
+        options: [for (final t in RecipeTag.all) (t, recipeTagName(l, t))],
+        selected: {if (_recipes.tag case final t?) t},
+        onToggle: (t) {
+          _recipes.tag = _recipes.tag == t ? null : t;
+          _recipes.reset();
+          setState(() {});
+        },
+      ),
     ];
 
     final people = [
@@ -622,7 +635,7 @@ class _SearchScreenState extends State<SearchScreen> {
       ...recipeLines(
         context,
         _recipes.items,
-        emptyText: _idle ? l.noRecipesYet : l.noSearchResults,
+        emptyText: _idle && _recipes.tag == null ? l.noRecipesYet : l.noSearchResults,
         loading: _recipes.loading,
         error: _recipes.error,
       ),
