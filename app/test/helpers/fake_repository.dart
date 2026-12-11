@@ -25,8 +25,20 @@ class FakeRepository extends Repository {
     me,
     Profile(id: 'u2', username: 'giulia', displayName: 'Giulia Rossi', avatarKey: 'moka', avatarColor: 'plum'),
     Profile(id: 'u3', username: 'nonnalia', displayName: 'Nonna Lia', avatarKey: 'garlic', avatarColor: 'olive'),
-    Profile(id: 'u4', username: 'marco', displayName: 'Marco Bianchi', avatarKey: 'whisk', avatarColor: 'basil'),
-    Profile(id: 'u5', username: 'anna', displayName: 'Anna', avatarKey: 'spoon', avatarColor: 'tomato'),
+    Profile(
+        id: 'u4',
+        username: 'marco',
+        displayName: 'Marco Bianchi',
+        avatarKey: 'whisk',
+        avatarColor: 'basil',
+        tasteTags: ['baking']),
+    Profile(
+        id: 'u5',
+        username: 'anna',
+        displayName: 'Anna',
+        avatarKey: 'spoon',
+        avatarColor: 'tomato',
+        tasteTags: ['sweet_tooth']),
   ];
 
   /// A card outside the cookbook, for tests that need more recipes.
@@ -43,6 +55,7 @@ class FakeRepository extends Repository {
     int servings = 4,
     int? totalMinutes,
     List<String> utensils = const [],
+    List<String> tags = const [],
     String? description,
     String? parent,
     String? forkNote,
@@ -64,6 +77,7 @@ class FakeRepository extends Repository {
       icon: icon,
       iconColor: iconColor,
       utensils: utensils,
+      tags: tags,
       description: description,
       parentRecipeId: parent,
       forkNote: forkNote,
@@ -89,6 +103,7 @@ class FakeRepository extends Repository {
         icon: 'soup',
         totalMinutes: 90,
         utensils: ['pot', 'stove', 'blender'],
+        tags: ['vegetarian'],
         description: 'Thick, with a ladle of the chickpea water.'),
     _card('r3', 'Pizza del venerdì', 'u4', _s, icon: 'pizza', iconColor: 'tomato', utensils: ['oven', 'scale']),
     _card('r4', 'Biscotti al limone', 'u5', _d, icon: 'biscuits', servings: 20, utensils: ['oven', 'whisk']),
@@ -97,9 +112,9 @@ class FakeRepository extends Repository {
         icon: 'tart',
         utensils: ['oven', 'rolling_pin'],
         sourceUrl: 'https://www.giallozafferano.it/ricetta/crostata'),
-    _card('r7', 'Branzino al forno', 'u2', _s, icon: 'fish', servings: 2, utensils: ['oven', 'baking_tin']),
+    _card('r7', 'Branzino al forno', 'u2', _s, icon: 'fish', servings: 2, utensils: ['oven', 'baking_tin'], tags: ['fish']),
     _card('r8', 'Insalata di farro e pomodorini', 'u5', _s, icon: 'salad'),
-    _card('r9', 'Pane di casa', 'u4', _s, icon: 'bread', servings: 8, utensils: ['oven', 'scale', 'mixer']),
+    _card('r9', 'Pane di casa', 'u4', _s, icon: 'bread', servings: 8, utensils: ['oven', 'scale', 'mixer'], tags: ['vegetarian', 'baking']),
     _card('r10', 'Polpette al sugo', 'u3', _s, icon: 'meat', utensils: ['pan']),
     _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
     _card('r12', 'Torta di mele', 'u1', _d,
@@ -139,8 +154,24 @@ class FakeRepository extends Repository {
   @override
   String get myId => me.id;
 
+  /// My tastes (the rest of my page is [me]).
+  List<String> myTastes = const [];
+
   @override
-  Future<Profile> profile(String id) async => cooks.firstWhere((p) => p.id == id);
+  Future<Profile> profile(String id) async {
+    final p = cooks.firstWhere((p) => p.id == id);
+    if (id != myId) return p;
+    return Profile(
+      id: p.id,
+      username: p.username,
+      displayName: p.displayName,
+      bio: p.bio,
+      avatarKey: p.avatarKey,
+      avatarColor: p.avatarColor,
+      preferredLocale: p.preferredLocale,
+      tasteTags: myTastes,
+    );
+  }
 
   @override
   Future<void> updateMyProfile({
@@ -149,16 +180,54 @@ class FakeRepository extends Repository {
     String? avatarKey,
     String? avatarColor,
     String? preferredLocale,
-  }) async {}
+    List<String>? tasteTags,
+  }) async {
+    if (tasteTags != null) myTastes = tasteTags;
+  }
+
+  /// The tag each call to [recipes] asked for, in order.
+  final askedTags = <String?>[];
 
   @override
-  Future<List<RecipeCard>> recipes({String? query, String? kind, int page = 0}) async {
+  Future<List<RecipeCard>> recipes({String? query, String? kind, String? tag, int page = 0}) async {
+    askedTags.add(tag);
     if (page > 0) return [];
     final q = query?.trim().toLowerCase() ?? '';
     return [
       for (final c in cards)
-        if ((kind == null || c.kind == kind) && (q.isEmpty || c.title.toLowerCase().contains(q))) c
+        if ((kind == null || c.kind == kind) &&
+            (tag == null || c.tags.contains(tag)) &&
+            (q.isEmpty || c.title.toLowerCase().contains(q)))
+          c
     ];
+  }
+
+  /// As the database does: the people I don't follow who have recipes, the
+  /// most recipes with my tags first, then the most shared tastes.
+  @override
+  Future<List<CookSuggestion>> suggestCooks() async {
+    final all = [
+      for (final p in await listPeople())
+        if (!p.following && p.recipeCount > 0)
+          CookSuggestion(
+            person: p,
+            matches: [
+              for (final t in myTastes)
+                if (cards.any((c) => c.authorId == p.id && c.tags.contains(t)))
+                  (t, cards.where((c) => c.authorId == p.id && c.tags.contains(t)).length),
+            ]..sort((a, b) => b.$2.compareTo(a.$2)),
+            sharedTags: [
+              for (final t in cooks.firstWhere((c) => c.id == p.id).tasteTags)
+                if (myTastes.contains(t)) t,
+            ],
+          ),
+    ];
+    int total(CookSuggestion s) => s.matches.fold(0, (n, m) => n + m.$2);
+    all.sort((a, b) {
+      final byRecipes = total(b).compareTo(total(a));
+      return byRecipes != 0 ? byRecipes : b.sharedTags.length.compareTo(a.sharedTags.length);
+    });
+    return all.take(10).toList();
   }
 
   @override
@@ -238,6 +307,7 @@ class FakeRepository extends Repository {
     required List<Ingredient> ingredients,
     required List<RecipeStep> steps,
     List<String> utensils = const [],
+    List<String>? tags,
     String? sourceUrl,
   }) async {
     final savedId = id ?? 'new${saved.length + 1}';
@@ -247,6 +317,7 @@ class FakeRepository extends Repository {
         servings: servings,
         totalMinutes: totalMinutes,
         utensils: utensils,
+        tags: tags ?? (id == null ? const [] : _find(id).tags),
         description: description,
         parent: id == null ? parentRecipeId : _find(id).parentRecipeId,
         forkNote: forkNote,

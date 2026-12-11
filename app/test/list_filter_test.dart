@@ -16,6 +16,22 @@ final _filter = find.byKey(const ValueKey('list-filter'));
 final _en = lookupAppLocalizations(const Locale('en'));
 const _sizes = [('wide', Size(1440, 900)), ('phone', Size(390, 844))];
 
+/// The filter line is big enough for a finger and named for screen readers;
+/// the empty line under the field is part of it.
+Future<void> _expectRoomyFilter(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  await tester.ensureVisible(_filter); // below the fold on a phone profile
+  await tester.pumpAndSettle();
+  final box = tester.getRect(_filter);
+  expect(box.height, greaterThanOrEqualTo(48));
+  final field = find.descendant(of: _filter, matching: find.byType(EditableText));
+  expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+  await tester.tapAt(Offset(box.center.dx, box.bottom - 4));
+  await tester.pump();
+  expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+}
+
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.descendant(of: _filter, matching: find.byType(EditableText)), text);
   await tester.pumpAndSettle();
@@ -33,6 +49,9 @@ class _Prolific extends FakeRepository {
           for (var i = 0; i < extra; i++) FakeRepository.extraCard('x$authorId$i', 'Pane $i', authorId, RecipeKind.savoury),
       ];
 }
+
+PersonResult _p(String name, [String username = 'x']) =>
+    PersonResult(id: name, username: username, displayName: name, recipeCount: 0);
 
 RecipeCard _c(String title, [String? description]) =>
     FakeRepository.extraCard('x', title, 'u1', RecipeKind.savoury, description: description);
@@ -93,6 +112,35 @@ void main() {
     });
   });
 
+  group('filterPeople', () {
+    List<String> names(List<PersonResult> people) => [for (final p in people) p.displayName];
+
+    test('a blank query keeps everyone, in order', () {
+      final people = [_p('Giulia Rossi'), _p('Anna')];
+      expect(names(filterPeople(people, '')), ['Giulia Rossi', 'Anna']);
+      expect(names(filterPeople(people, '   ')), ['Giulia Rossi', 'Anna']);
+    });
+
+    test('ignores case and accents, both ways', () {
+      expect(filterPeople([_p('Lúcia')], 'lucia'), hasLength(1));
+      expect(filterPeople([_p('Lucia')], 'LÚ'), hasLength(1));
+    });
+
+    test('finds the username too', () {
+      expect(filterPeople([_p('Nonna Lia', 'nonnalia')], 'nonnalia'), hasLength(1));
+    });
+
+    test('every word, in any order', () {
+      expect(filterPeople([_p('Giulia Rossi')], 'rossi giulia'), hasLength(1));
+      expect(filterPeople([_p('Giulia Rossi')], 'giulia marco'), isEmpty);
+    });
+
+    test('anywhere in the name', () {
+      expect(names(filterPeople([_p('Giulia Rossi'), _p('Nonna Lia'), _p('Anna')], 'lia')),
+          ['Giulia Rossi', 'Nonna Lia']);
+    });
+  });
+
   test('the new strings exist in all four languages', () {
     for (final code in ['en', 'it', 'es', 'fr']) {
       final l = lookupAppLocalizations(Locale(code));
@@ -128,6 +176,12 @@ void main() {
         expect(find.text('Tiramisù della zia Carla'), findsOneWidget);
         expect(find.text('Tiramisù classico'), findsOneWidget);
         expect(find.text('Pizza del venerdì'), findsNothing);
+      });
+
+      testWidgets('$name: the filter line is easy to tap', (tester) async {
+        favouriteAll();
+        await pumpNotebook(tester, size: size, location: '/favorites');
+        await _expectRoomyFilter(tester);
       });
     }
 
@@ -214,6 +268,11 @@ void main() {
         expect(_filter, findsOneWidget);
         final heading = find.widgetWithText(SectionHeading, _en.searchRecipes);
         expect(tester.getTopLeft(_filter).dy, greaterThan(tester.getTopLeft(heading).dy));
+      });
+
+      testWidgets('$name: on my page the filter line is easy to tap', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/me');
+        await _expectRoomyFilter(tester);
       });
     }
 

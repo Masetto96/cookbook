@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show PictureRecorder;
 
 import 'package:cookbook/data/repository.dart';
@@ -7,7 +8,7 @@ import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
-import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
+import 'package:cookbook/ui/widgets/paper.dart' show PageTitle, PaperTap, Rules;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,7 +72,7 @@ void main() {
     expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
     expect(find.text('Marco Bianchi'), findsNothing);
     expect(find.textContaining('See all'), findsNothing);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // "Find people" is on the title line, above my friends.
     expect(_findPeople, findsOneWidget);
@@ -100,7 +101,7 @@ void main() {
             0.5));
     expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
     expect(_button('See all 4 people'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
@@ -142,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Branzino al forno'), findsOneWidget);
     expect(find.text('Crostata di albicocche'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // A friend opens their page.
     await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
@@ -155,7 +156,8 @@ void main() {
     await tester.tap(find.ancestor(of: _findPeople, matching: find.byType(TextButton)));
     await tester.pumpAndSettle();
     expect(_top(router), '/people');
-    expect(_button('Follow: Marco Bianchi'), findsOneWidget);
+    // Suggested, and among everyone.
+    expect(_button('Follow: Marco Bianchi'), findsNWidgets(2));
   });
 
   testWidgets('following nobody, Friends says where to find people', (tester) async {
@@ -212,44 +214,103 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-    testWidgets('$name: People: whom I follow, then everyone else, each with a follow button', (tester) async {
-      await pumpNotebook(tester, size: size, location: '/people');
-      expect(tester.takeException(), isNull);
+  group('People', () {
+    // A person is listed twice when suggested: among the suggestions and
+    // among everyone.
+    Finder suggested(String id) => find.byKey(ValueKey('suggest-$id'));
+    Finder inRow(Finder row, Finder what) => find.descendant(of: row, matching: what);
 
-      final giulia = _button('Stop following: Giulia Rossi');
-      final marco = _button('Follow: Marco Bianchi');
-      expect(giulia, findsOneWidget);
-      expect(_toggled(tester, giulia), isTrue);
-      expect(_button('Stop following: Nonna Lia'), findsOneWidget);
-      expect(marco, findsOneWidget);
-      expect(_toggled(tester, marco), isFalse);
-      expect(_button('Follow: Anna'), findsOneWidget);
-      // I am not in my own list.
-      expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: cooks I might like, then everyone, each with a follow button', (tester) async {
+        final router = await pumpNotebook(tester, size: size, location: '/people');
+        expect(tester.takeException(), isNull);
+
+        // The people I don't follow yet who have recipes; no reasons, since
+        // I have picked no tastes: a note says where to pick them.
+        expect(find.text('Cooks you might like'), findsOneWidget);
+        expect(suggested('u4'), findsOneWidget); // Marco
+        expect(suggested('u5'), findsOneWidget); // Anna
+        expect(suggested('u2'), findsNothing); // Giulia: followed
+        expect(find.textContaining('recipes:'), findsNothing);
+        expect(find.textContaining('like you:'), findsNothing);
+        final note = find.textContaining('Pick your tastes on your page');
+        expect(note, findsOneWidget);
+
+        // Everyone but me, alphabetical, the ones I follow hugging.
+        final all = find.text('Everyone');
+        expect(all, findsOneWidget);
+        expect(find.text('Other cooks'), findsNothing);
+        expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
+        expect(find.byType(PersonRow), findsNWidgets(6)); // 2 suggested + 4
+        final giulia = _button('Follow: Giulia Rossi');
+        expect(giulia, findsOneWidget);
+        expect(_toggled(tester, giulia), isTrue);
+        expect(_button('Follow: Nonna Lia'), findsOneWidget);
+        expect(_button('Follow: Anna'), findsNWidgets(2));
+        if (name == 'phone') {
+          expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(all).dy));
+          expect(tester.getTopLeft(giulia).dy, greaterThan(tester.getTopLeft(all).dy));
+        }
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        // Following from the suggestions keeps the row, hugging, and the
+        // same person among everyone hugs too.
+        final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+        await tester.ensureVisible(follow);
+        await tester.tap(follow);
+        await tester.pumpAndSettle();
+        expect(repo.follows, contains('u4'));
+        expect(suggested('u4'), findsOneWidget);
+        final marco = _button('Follow: Marco Bianchi');
+        expect(marco, findsNWidgets(2));
+        expect(_toggled(tester, marco.first), isTrue);
+        expect(_toggled(tester, marco.last), isTrue);
+
+        // And back, from the list of everyone.
+        await tester.ensureVisible(marco.last);
+        await tester.tap(marco.last);
+        await tester.pumpAndSettle();
+        expect(repo.follows, isNot(contains('u4')));
+        expect(marco, findsNWidgets(2));
+        expect(_toggled(tester, marco.first), isFalse);
+        expect(_toggled(tester, marco.last), isFalse);
+
+        // The note opens my page.
+        await tester.ensureVisible(note);
+        await tester.tap(note);
+        await tester.pumpAndSettle();
+        expect(_top(router), '/me');
+      });
+
+      testWidgets('$name: with my tastes, each suggestion says why', (tester) async {
+        repo.myTastes = ['vegetarian', 'baking', 'sweet_tooth'];
+        await pumpNotebook(tester, size: size, location: '/people');
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Pick your tastes'), findsNothing);
+
+        // Marco: a recipe that is vegetarian and baking. Anna: a sweet tooth
+        // like me, no recipe with my tags. Marco comes first.
+        expect(inRow(suggested('u4'), find.text('recipes: 1 vegetarian, 1 baking')), findsOneWidget);
+        expect(inRow(suggested('u5'), find.text('like you: Sweets')), findsOneWidget);
+        expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(suggested('u5')).dy));
+      });
+    }
+
+    testWidgets('nobody left to suggest', (tester) async {
+      repo.follows.addAll(['u4', 'u5']);
+      await pumpNotebook(tester, location: '/people');
+      expect(find.text('Nobody to suggest yet.'), findsOneWidget);
       expect(find.byType(PersonRow), findsNWidgets(4));
-
-      // My friends come before the others.
-      final others = tester.getTopLeft(find.text('Other cooks'));
-      if (name == 'phone') {
-        expect(tester.getTopLeft(find.text('Giulia Rossi')).dy, lessThan(others.dy));
-        expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, greaterThan(others.dy));
-      }
-
-      await tester.ensureVisible(marco);
-      await tester.tap(marco);
-      await tester.pumpAndSettle();
-      expect(repo.follows, contains('u4'));
-      expect(_toggled(tester, _button('Stop following: Marco Bianchi')), isTrue);
-      if (name == 'phone') {
-        // Marco moved up among my friends.
-        expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, lessThan(tester.getTopLeft(find.text('Other cooks')).dy));
-      }
-
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     });
-  }
+
+    testWidgets('a suggestion opens their page', (tester) async {
+      final router = await pumpNotebook(tester, location: '/people');
+      await tester.tap(inRow(suggested('u5'), find.text('Anna')));
+      await tester.pumpAndSettle();
+      expect(_top(router), '/user/u5');
+    });
+  });
 
   testWidgets('someone\'s page: Follow, then they hug; and back', (tester) async {
     await pumpNotebook(tester, location: '/user/u4');
@@ -264,7 +325,7 @@ void main() {
     expect(find.text('Following'), findsOneWidget);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isTrue);
 
-    await tester.tap(_button('Stop following: Marco Bianchi'));
+    await tester.tap(_button('Follow: Marco Bianchi'));
     await tester.pumpAndSettle();
     expect(repo.follows, isNot(contains('u4')));
     expect(find.text('Follow'), findsOneWidget);
@@ -285,6 +346,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_toggled(tester, _button('Follow: Anna')), isFalse);
     expect(tester.widget<HugIcon>(find.byType(HugIcon)).hugging, isFalse);
+  });
+
+  testWidgets('a screen reader can follow and stop following', (tester) async {
+    final handle = tester.ensureSemantics();
+    var following = false;
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => FollowButton(
+        following: following,
+        name: 'Anna',
+        onChanged: (f) async => setState(() => following = f),
+      ),
+    )));
+    // One name whatever the state; the state is the toggle.
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isTrue);
+    expect(_toggled(tester, _button('Follow: Anna')), isTrue);
+    tester.semantics.tap(find.semantics.byLabel('Follow: Anna'));
+    await tester.pumpAndSettle();
+    expect(following, isFalse);
+    handle.dispose();
   });
 
   testWidgets('the hug plays out over time, and at once without animations', (tester) async {
@@ -333,5 +415,82 @@ void main() {
       expect(find.text('Make it my way'), findsOneWidget);
       expect(find.byTooltip('Favorite'), findsOneWidget);
     });
+
+    testWidgets("$name: a comment's author opens their profile", (tester) async {
+      final router = await _openComments(tester, size);
+      await _tapComment(tester, find.text('Nonna Lia'));
+      expect(_top(router), '/user/u3');
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  testWidgets('my own comment opens my profile', (tester) async {
+    final router = await _openComments(tester, const Size(390, 844));
+    await _tapComment(tester, find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text('Stefano')));
+    expect(_top(router), '/user/u1');
+  });
+
+  testWidgets("tapping a comment's text stays on the recipe", (tester) async {
+    final router = await _openComments(tester, const Size(390, 844));
+    await _tapComment(tester, find.text('Brava! I add a drop of Marsala to the coffee.'));
+    expect(_top(router), '/recipe/r1');
+  });
+
+  testWidgets('comments stand on the rules, under their heading', (tester) async {
+    await _openComments(tester, const Size(390, 844));
+    final heading = _baseline(tester, find.text('2 comments'));
+    for (final words in ['Nonna Lia', 'Brava! I add a drop of Marsala to the coffee.', 'Stefano', 'Made it for Christmas, gone in ten minutes.']) {
+      final text = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text(words));
+      final off = (_baseline(tester, text) - heading) % Rules.pitch;
+      expect(math.min(off, Rules.pitch - off), lessThan(1.5), reason: words);
+    }
+  });
+
+  testWidgets('everything on the recipe page is large enough to tap, comments folded or open', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/recipe/r1');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await _tapComment(tester, find.text('2 comments'));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the comments heading is large enough to tap, closed and open', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/recipe/r1');
+      Finder heading() => find.ancestor(of: find.text('2 comments'), matching: find.byType(PaperTap)).first;
+      await tester.ensureVisible(heading());
+      await tester.pumpAndSettle();
+      expect(tester.getSize(heading()).height, greaterThanOrEqualTo(48), reason: 'closed');
+
+      await _tapComment(tester, find.text('2 comments'));
+      expect(tester.getSize(heading()).height, greaterThanOrEqualTo(48), reason: 'open');
+    });
+  }
+
+  testWidgets('the "Add a comment" line is large enough to tap, and tapping around it writes in it', (tester) async {
+    await _openComments(tester, const Size(390, 844));
+    final field = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.byType(EditableText));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    // Just above the line of writing, still inside the place to tap.
+    final line = tester.getRect(field);
+    await tester.tapAt(Offset(line.center.dx, line.top - 10));
+    await tester.pump();
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+  });
+}
+
+/// The recipe r1 with its two comments unfolded.
+Future<GoRouter> _openComments(WidgetTester tester, Size size) async {
+  final router = await pumpNotebook(tester, size: size, location: '/recipe/r1');
+  await _tapComment(tester, find.text('2 comments'));
+  return router;
+}
+
+Future<void> _tapComment(WidgetTester tester, Finder f) async {
+  expect(f, findsOneWidget);
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
 }

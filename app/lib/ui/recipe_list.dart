@@ -36,24 +36,26 @@ class RecipeRow extends StatelessWidget {
     final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
     final meta = showAuthor ? recipe.authorDisplayName : (showKind ? kind : null);
 
-    final title = Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
+    // Larger text (the person's setting) may take two lines for a long title.
+    final bigText = MediaQuery.textScalerOf(context).scale(10) > 10.5;
+    final title =
+        Text(recipe.title, maxLines: bigText ? 2 : 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
 
-    Widget line(Widget child) => SizedBox(
-          height: Rules.pitch,
-          child: Baseline(baseline: Rules.baseline, baselineType: TextBaseline.alphabetic, child: child),
-        );
+    // Each on its own line, standing on a rule; with larger text, on as many
+    // whole lines as it needs.
+    Widget line(Widget child) => OnRules(child: child);
 
     return PaperTap(
       onTap: () async {
         await context.push('/recipe/${recipe.id}');
         onReturn?.call();
       },
-      child: SizedBox(
-        height: Rules.lines(2),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The drawing spans both lines, standing on the second rule.
+            // The drawing spans the first two lines, standing on the second rule.
             Padding(
               padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
               child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: 32),
@@ -65,7 +67,9 @@ class RecipeRow extends StatelessWidget {
                 // A title alone goes on the second line, beside the drawing.
                 children: [
                   line(meta == null ? const Text('') : title),
-                  line(meta == null ? title : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small)),
+                  line(meta == null
+                      ? title
+                      : Text(meta, maxLines: bigText ? 2 : 1, overflow: TextOverflow.ellipsis, style: n.small)),
                 ],
               ),
             ),
@@ -91,11 +95,17 @@ class LoadingLine extends StatelessWidget {
   const LoadingLine({super.key});
 
   @override
-  Widget build(BuildContext context) => const OnRules(
+  Widget build(BuildContext context) => OnRules(
         centre: true,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: SizedBox.square(dimension: 18, child: CircularProgressIndicator()),
+          child: SizedBox.square(
+            dimension: 18,
+            // Said by screen readers (and safe where there are no translations).
+            child: CircularProgressIndicator(
+              semanticsLabel: Localizations.of<AppLocalizations>(context, AppLocalizations)?.loading,
+            ),
+          ),
         ),
       );
 }
@@ -130,12 +140,15 @@ List<Widget> recipeLines(
 
 /// Recipes from the database, a page of 20 at a time: the latest, a
 /// search, or ([following]) the latest of the people I follow; of one kind
-/// or both.
+/// or both, and (not for [following]) only those with one [tag].
 class RecipePager extends ChangeNotifier {
-  RecipePager({this.kind, this.query, this.following = false});
+  RecipePager({this.kind, this.query, this.tag, this.following = false});
 
   String? kind;
   String? query;
+
+  /// A key from [RecipeTag.all], or null for every recipe.
+  String? tag;
   final bool following;
 
   List<RecipeCard> items = const [];
@@ -148,7 +161,7 @@ class RecipePager extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
-  /// Starts again from the first page (with a new [kind] or [query]).
+  /// Starts again from the first page (with a new [kind], [query] or [tag]).
   Future<void> reset() {
     _generation++;
     items = const [];
@@ -170,7 +183,7 @@ class RecipePager extends ChangeNotifier {
       final repo = Repository.instance;
       final batch = following
           ? await repo.followingRecipes(kind: kind, page: _page)
-          : await repo.recipes(query: query, kind: kind, page: _page);
+          : await repo.recipes(query: query, kind: kind, tag: tag, page: _page);
       if (generation != _generation) return;
       items = [...items, ...batch];
       _page++;
@@ -247,22 +260,67 @@ List<RecipeCard> filterRecipes(Iterable<RecipeCard> recipes, String query) {
   return [for (final r in recipes) if (_hasAll(r, words)) r];
 }
 
-/// The "Find by name" line over a long list: narrows it as you type.
-class ListFilter extends StatelessWidget {
-  const ListFilter({super.key, required this.controller, required this.onChanged});
+/// The [people] whose name or username holds every word of [query],
+/// ignoring case and accents, in their order. A blank query keeps everyone.
+List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
+  final words = _filterWords(query);
+  return [
+    for (final p in people)
+      if (words.every(foldForFilter('${p.displayName} ${p.username}').contains)) p,
+  ];
+}
+
+/// The "Find by name" line over a long list: narrows it as you type. One
+/// line of writing; the place to tap it is two lines tall (the empty line
+/// under the field too), for a finger and for screen readers alike.
+class ListFilter extends StatefulWidget {
+  const ListFilter({super.key, required this.controller, this.onChanged, this.hint});
 
   final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+
+  /// Or listen to [controller].
+  final ValueChanged<String>? onChanged;
+
+  /// What the empty line says; "Find by name" when not given.
+  final String? hint;
+
+  @override
+  State<ListFilter> createState() => _ListFilterState();
+}
+
+class _ListFilterState extends State<ListFilter> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return RuledField(
-      controller: controller,
-      hint: AppLocalizations.of(context).filterHint,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      textCapitalization: TextCapitalization.none,
-      prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => focusOrShowKeyboard(_focus),
+      // Screen readers tap the field itself, merged into the taller box.
+      excludeFromSemantics: true,
+      child: MergeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: RuledField(
+              controller: widget.controller,
+              hint: widget.hint ?? AppLocalizations.of(context).filterHint,
+              focusNode: _focus,
+              onChanged: widget.onChanged,
+              textInputAction: TextInputAction.search,
+              textCapitalization: TextCapitalization.none,
+              prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

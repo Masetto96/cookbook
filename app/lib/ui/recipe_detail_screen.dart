@@ -16,7 +16,9 @@ import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
+import 'tag_names.dart';
 import 'widgets/recipe_icon.dart';
+import 'widgets/tag_words.dart';
 import 'widgets/utensil_icon.dart';
 
 /// Opens a recipe's source in the browser. Replaced in tests.
@@ -160,6 +162,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
       // No empty line before the actions: the row of drawings is centred in
       // the two lines it takes, which leaves air enough above it.
@@ -270,7 +273,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           child: IconButton(
             tooltip: label,
             onPressed: onPressed,
-            visualDensity: VisualDensity.compact,
             icon: Icon(icon, size: 21, color: color ?? n.ink),
           ),
         );
@@ -293,7 +295,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      // A touch closer to the line above than to the servings below; the
+      // row's height stays the same, so nothing under it moves.
+      padding: const EdgeInsets.only(top: 0, bottom: 8),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 6,
@@ -357,18 +361,22 @@ class _FoldState extends State<_Fold> {
           child: PaperTap(
             onTap: () => setState(() => _open = !_open),
             child: OnRules(
-              child: Row(
-                children: [
-                  Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
-                  const SizedBox(width: 6),
-                  AnimatedRotation(
-                    turns: _open ? 0.25 : 0,
-                    duration: still ? Duration.zero : const Duration(milliseconds: 160),
-                    child: Icon(Icons.chevron_right, size: 22, color: n.pencil),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(_open ? l.showLess : l.showMore, style: n.small.copyWith(height: 1.3)),
-                ],
+              child: Padding(
+                // 48 px tall, to tap with a finger.
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      turns: _open ? 0.25 : 0,
+                      duration: still ? Duration.zero : const Duration(milliseconds: 160),
+                      child: Icon(Icons.chevron_right, size: 22, color: n.pencil),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(_open ? l.showLess : l.showMore, style: n.small.copyWith(height: 1.3)),
+                  ],
+                ),
               ),
             ),
           ),
@@ -470,7 +478,8 @@ class _AuthorRow extends StatelessWidget {
       child: PaperTap(
         onTap: () => context.push('/user/${card.authorId}'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8).copyWith(right: 8),
+          // 48 px tall, to tap with a finger.
+          padding: const EdgeInsets.symmetric(vertical: 10).copyWith(right: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -516,7 +525,8 @@ class _ServingsLine extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Flexible(child: Text(text, style: style)),
+            // Read out when − or + changes it.
+            Flexible(child: Semantics(liveRegion: true, child: Text(text, style: style))),
             const SizedBox(width: 6),
             IconButton(
               tooltip: l.fewerPeople,
@@ -597,12 +607,15 @@ class _StepLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
-        Expanded(child: Lines(text, style: n.recipeText)),
-      ],
+    // One stop for screen readers: "2. Add the pasta."
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 32, child: Lines('$number.', style: n.recipeTextStrong)),
+          Expanded(child: Lines(text, style: n.recipeText)),
+        ],
+      ),
     );
   }
 }
@@ -628,11 +641,13 @@ class _CommentsSection extends StatefulWidget {
 
 class _CommentsSectionState extends State<_CommentsSection> {
   final _text = TextEditingController();
+  final _focus = FocusNode();
   bool _sending = false;
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -659,16 +674,36 @@ class _CommentsSectionState extends State<_CommentsSection> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 10, top: 2),
-                child: CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
-              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Lines(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
-                    Lines(c.body),
+                    // Who wrote it, opening their profile; the words below don't.
+                    // On the rules, like the recipe's author line.
+                    OnRules(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: PaperTap(
+                          onTap: () => context.push('/user/${c.authorId}'),
+                          // At least 48 px tall, to tap with a finger.
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(padding: const EdgeInsets.only(left: 34), child: Lines(c.body)),
                   ],
                 ),
               ),
@@ -685,8 +720,25 @@ class _CommentsSectionState extends State<_CommentsSection> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            // One line of writing; the place to tap it is two lines tall, for
+            // a finger and for screen readers alike.
             Expanded(
-              child: RuledField(controller: _text, hint: l.addComment, maxLines: null, minLines: 1),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _focus.requestFocus,
+                // Screen readers tap the field itself, merged into the taller box.
+                excludeFromSemantics: true,
+                child: MergeSemantics(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: RuledField(
+                          controller: _text, focusNode: _focus, hint: l.addComment, maxLines: null, minLines: 1),
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(width: 4),
             IconButton(

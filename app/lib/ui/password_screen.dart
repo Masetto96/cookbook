@@ -145,6 +145,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
     final router = GoRouter.of(context);
     if (!meetsPasswordRule(_password.text)) {
       setState(() => _refused = true);
+      announce(context, AppLocalizations.of(context).passwordRule);
       return;
     }
     setState(() {
@@ -168,6 +169,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
       if (!mounted) return;
       if (e.code == 'weak_password') {
         setState(() => _refused = true);
+        announce(context, AppLocalizations.of(context).passwordRule);
       } else {
         showError(context, e);
       }
@@ -192,7 +194,8 @@ class _PasswordScreenState extends State<PasswordScreen> {
           children: [
             PageTitle(title),
             if (widget.first) Lines(l.passwordOfferText),
-            Lines(l.passwordRule, style: _refused ? n.small.copyWith(color: n.error) : n.small),
+            // Refused: in the error ink and bold (not only a colour), and read out.
+            Lines(l.passwordRule, style: _refused ? n.small.copyWith(color: n.error, fontWeight: FontWeight.w800) : n.small),
             AutofillGroup(
               onDisposeAction: AutofillContextAction.cancel,
               child: Column(
@@ -223,13 +226,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
                         if (_refused) setState(() => _refused = false);
                       },
                       onSubmitted: (_) => _busy ? null : _save(),
-                      suffix: IconButton(
-                        padding: EdgeInsets.zero,
-                        iconSize: 20,
-                        tooltip: l.passwordShow,
-                        icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                        onPressed: () => setState(() => _show = !_show),
-                      ),
+                      suffix: PasswordEye(shown: _show, onChanged: (v) => setState(() => _show = v)),
                     ),
                   ),
                 ],

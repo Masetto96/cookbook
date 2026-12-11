@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/cook_avatar.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,22 @@ Finder _option(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
 
 void main() {
+  test('thirteen drawings to pick from, each with a name in the four languages', () {
+    expect(avatarKeys, [
+      // The first five keep their place: a cook's ring is drawn from it.
+      'spoon', 'whisk', 'moka', 'lemon', 'garlic',
+      'tomato', 'chili', 'mushroom', 'cheese', 'rolling_pin', 'broccoli', 'carrot', 'olives',
+    ]);
+    expect(AvatarPicker.defaultDrawingNames.keys, avatarKeys);
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      final names = {for (final k in avatarKeys) avatarLabel(l, k)};
+      expect(names, hasLength(avatarKeys.length), reason: '${locale.languageCode}: 13 different names');
+      expect(names.intersection(avatarKeys.toSet()), isEmpty, reason: '${locale.languageCode}: no raw keys');
+    }
+    expect(avatarLabel(lookupAppLocalizations(const Locale('en')), 'cleaver'), 'cleaver');
+  });
+
   testWidgets('every drawing renders in every ink', (tester) async {
     for (final key in avatarKeys) {
       for (final MapEntry(key: color, value: ink) in avatarColors.entries) {
@@ -72,15 +89,28 @@ void main() {
     await tester.pump();
     expect(changes, [('whisk', 'basil')]);
 
-    await tester.tap(_option('Tomato'));
+    await tester.tap(_option('Plum'));
     await tester.pump();
-    expect(changes, [('whisk', 'basil'), ('whisk', 'tomato')]);
-    expect((preview().avatarKey, preview().colorKey), ('whisk', 'tomato'));
+    expect(changes, [('whisk', 'basil'), ('whisk', 'plum')]);
+    expect((preview().avatarKey, preview().colorKey), ('whisk', 'plum'));
 
     // Choosing what is already chosen changes nothing.
-    await tester.tap(_option('Tomato'));
+    await tester.tap(_option('Plum'));
     await tester.pump();
     expect(changes, hasLength(2));
+  });
+
+  testWidgets('the tomato is a drawing and an ink: each is picked on its own row', (tester) async {
+    final changes = <(String, String)>[];
+    await tester.pumpWidget(_app(AvatarPicker(onChanged: (k, c) => changes.add((k, c)))));
+    expect(_option('Tomato'), findsNWidgets(2));
+
+    await tester.tap(_option('Tomato').first);
+    await tester.pump();
+    await tester.tap(_option('Tomato').last);
+    await tester.pump();
+    expect(changes, [('tomato', 'ink'), ('tomato', 'tomato')]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the picker can be used by keyboard and screen reader', (tester) async {

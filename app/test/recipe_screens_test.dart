@@ -11,6 +11,7 @@ import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/cook_avatar.dart';
 import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:cookbook/ui/widgets/recipe_icon.dart';
+import 'package:cookbook/ui/widgets/tag_words.dart';
 import 'package:cookbook/ui/widgets/utensil_icon.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +34,13 @@ Widget _app(Widget child) => MaterialApp(
 
 Finder _choice(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
+
+/// Scrolls to [f], taps it, and waits for the page to settle.
+Future<void> tapText(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   late FakeRepository repo;
@@ -148,7 +156,7 @@ void main() {
     expect(changes, ['tart', 'jar', null]);
     expect(_choice('Cake (automatic)'), findsOneWidget);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
@@ -293,7 +301,7 @@ void main() {
     expect(changes, ['basil', null]);
     expect(isSelected('Blue-black'), isTrue);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
@@ -310,6 +318,8 @@ void main() {
     await tester.ensureVisible(drawing);
     await tester.tap(drawing);
     await tester.pumpAndSettle();
+    // Every drawing and ink in the menu is big enough to tap.
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await tester.tap(_choice('Plum'));
     await tester.pumpAndSettle();
 
@@ -318,7 +328,7 @@ void main() {
     expect(tester.widget<Semantics>(_choice('Plum')).properties.selected, isTrue);
     expect(inkOf('Fish'), ColorFilter.mode(plum.withValues(alpha: 0.72), BlendMode.srcIn));
     expect(inkOf('Pot (automatic)'), ColorFilter.mode(plum, BlendMode.srcIn));
-    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.35), BlendMode.srcIn));
+    expect(anchorInk(), ColorFilter.mode(plum.withValues(alpha: 0.6), BlendMode.srcIn));
 
     // A drawing still closes it, and stands on the page in plum.
     await tester.tap(_choice('Fish'));
@@ -378,6 +388,27 @@ void main() {
       await tester.tap(f);
       await tester.pumpAndSettle();
     }
+
+    testWidgets('around a time blank, a tap brings the keyboard back after Back hid it', (tester) async {
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/new/write');
+      // Mid-screen: at the top it would sit under the notebook's top bar.
+      Scrollable.ensureVisible(tester.element(box('Hours')), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.enterText(box('Hours'), '1');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      // Android's Back hides the keyboard; the blank keeps its focus.
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<EditableText>(box('Hours')).focusNode.hasFocus, isTrue);
+
+      // Under the line of writing, still inside the 48 px place to tap.
+      final field = tester.getRect(box('Hours'));
+      await tester.tapAt(Offset(field.center.dx, field.bottom + 4));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
 
     testWidgets('the recipe page shows it with the servings, or nothing', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
@@ -659,12 +690,6 @@ void main() {
     List<String> fields(WidgetTester tester) =>
         [for (final e in tester.widgetList<EditableText>(find.byType(EditableText))) e.controller.text];
 
-    Future<void> tapText(WidgetTester tester, Finder f) async {
-      await tester.ensureVisible(f);
-      await tester.tap(f);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> importLink(WidgetTester tester) async {
       await pumpNotebook(tester, location: '/new');
       await tapText(tester, find.text('From a link'));
@@ -711,6 +736,80 @@ void main() {
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.saved.single.sourceUrl, 'https://www.giallozafferano.it/ricetta/crostata');
     });
+  });
+
+  group('tags', () {
+    bool? toggled(WidgetTester tester, String label) => tester
+        .widget<Semantics>(find
+            .ancestor(
+              of: find.widgetWithText(TextButton, label),
+              matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.toggled != null),
+            )
+            .first)
+        .properties
+        .toggled;
+
+    testWidgets('the editor: tick what kind of dish it is; saved in the list\'s order', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r5/edit');
+      expect(find.text('Tags'), findsOneWidget);
+      expect(toggled(tester, 'Vegetarian'), isFalse);
+      // Profile-only tastes are not offered for a recipe.
+      expect(find.text('Big tables'), findsNothing);
+
+      await tapText(tester, find.widgetWithText(TextButton, 'Slow'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Meat'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Spicy'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Spicy')); // and off again
+      expect(toggled(tester, 'Meat'), isTrue);
+      expect(toggled(tester, 'Spicy'), isFalse);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.tags, ['meat', 'slow']);
+    });
+
+    testWidgets('ticking only a tag asks before leaving', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r5/edit');
+      await tapText(tester, find.widgetWithText(TextButton, 'Meat'));
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.button == true && w.properties.label == 'Friends'));
+      await tester.pumpAndSettle();
+      expect(find.text("You're writing a recipe. Leave this page?"), findsOneWidget);
+    });
+
+    testWidgets('my version starts with the original\'s tags', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r9');
+      await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
+      expect(toggled(tester, 'Vegetarian'), isTrue);
+      expect(toggled(tester, 'Baking'), isTrue);
+      expect(toggled(tester, 'Meat'), isFalse);
+
+      await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(repo.saved.single.tags, ['vegetarian', 'baking']);
+    });
+
+    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+      testWidgets('$name: the editor\'s tags fit and are big enough to tap', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/recipe/r5/edit');
+        expect(tester.takeException(), isNull);
+        // (The page's small time boxes rule out the whole-page guideline.)
+        final words = find.descendant(of: find.byType(WordToggles), matching: find.byType(TextButton));
+        expect(words, findsNWidgets(9));
+        for (final e in words.evaluate()) {
+          expect(e.size!.height, greaterThanOrEqualTo(44));
+          expect(e.size!.width, greaterThanOrEqualTo(44));
+        }
+      });
+
+      testWidgets('$name: the recipe page says its tags, and nothing without any', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/recipe/r9');
+        expect(tester.takeException(), isNull);
+        expect(find.text('Vegetarian · Baking'), findsOneWidget);
+
+        await pumpNotebook(tester, size: size, location: '/recipe/r1');
+        expect(find.textContaining('Vegetarian'), findsNothing);
+        expect(find.text('Tags'), findsNothing);
+      });
+    }
   });
 
   group('/new/write', () {
@@ -770,6 +869,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(fields(tester), contains('Pasta e ceci'));
       expect(find.text('Written down from your recording. Check everything, then save.'), findsOneWidget);
+    });
+
+    testWidgets('phone: saving with something missing scrolls up to the first problem, said aloud', (tester) async {
+      final handle = tester.ensureSemantics();
+      final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
+      router.push('/new/write');
+      await tester.pumpAndSettle();
+      await save(tester); // at the bottom of the page: the name is far above
+      expect(repo.saved, isEmpty);
+      final problem = find.text('Required').first;
+      expect(problem, findsOneWidget);
+      final y = tester.getRect(problem).center.dy;
+      expect(y, inExclusiveRange(0, 844), reason: 'scrolled into sight');
+      // "Choose savoury or sweet." is read out when it appears.
+      final kind = find.bySemanticsLabel('Choose savoury or sweet.');
+      await tester.ensureVisible(kind);
+      expect(tester.getSemantics(kind), isSemantics(isLiveRegion: true));
+      handle.dispose();
     });
 
     testWidgets('saving pops with the new id', (tester) async {

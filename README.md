@@ -7,8 +7,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 
 - Invite-only login: an email with a one-tap link or a 6-digit code, then an optional
   password for next time (a code by email still works without one)
-- Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
-  the person's recipes
+- Profiles: name, a drawing (one of thirteen: a spoon, a lemon, a tomato...) in a chosen
+  ink, bio, the person's recipes
 - Recipes: ingredients one per line, steps, savoury or sweet, a drawn dish icon in a
   chosen ink, servings, utensils and an optional total time (preparation and cooking)
 - Every recipe is visible to everyone in the cookbook as soon as it is saved
@@ -29,10 +29,17 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
   screenshots of them instead.
 - "Report" at the bottom of someone else's recipe; reports are read in the Supabase
   dashboard (table `recipe_reports`)
+- Tags, from one fixed list: on a recipe they say what kind of dish it is ("Vegetarian",
+  "Quick"), ticked by its author; the Search tab filters by one. On a profile the same
+  tags are worded as tastes ("Vegetables", "Quick dinners"), with a few for people
+  only ("Big tables"). The database stores keys (`recipe_tag_keys()`,
+  `taste_tag_keys()`); their names are in the app's translations.
 - Following: one-way, no approval. The Friends tab shows the latest recipes of the
-  people you follow, and lists everyone else in the cookbook to follow. Whom you follow
-  is private, and nobody can see who follows them. Search finds people by name or
-  username as well as recipes.
+  people you follow. "Find people" suggests cooks you don't follow yet: those with the
+  most recipes carrying your tastes first, then those who share them, then the most
+  active; and lists everyone in the cookbook to follow. Whom you follow is private, and
+  nobody can see who follows them. Search finds people by name or username as well as
+  recipes.
 
 ## Layout
 

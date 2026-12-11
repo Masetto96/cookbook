@@ -3,10 +3,45 @@ import 'dart:math' as math;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 
 /// The drawings a cook can pick as their avatar (`profiles.avatar_key`).
-const avatarKeys = ['spoon', 'whisk', 'moka', 'lemon', 'garlic'];
+/// New ones go at the end: a cook's ring is drawn from their drawing's place
+/// in the list ([HandRing.seed]).
+const avatarKeys = [
+  'spoon',
+  'whisk',
+  'moka',
+  'lemon',
+  'garlic',
+  'tomato',
+  'chili',
+  'mushroom',
+  'cheese',
+  'rolling_pin',
+  'broccoli',
+  'carrot',
+  'olives',
+];
+
+/// The name of an avatar drawing (one of [avatarKeys]), in the app's language.
+String avatarLabel(AppLocalizations l, String key) => switch (key) {
+      'spoon' => l.avatarSpoon,
+      'whisk' => l.avatarWhisk,
+      'moka' => l.avatarMoka,
+      'lemon' => l.avatarLemon,
+      'garlic' => l.avatarGarlic,
+      'tomato' => l.avatarTomato,
+      'chili' => l.avatarChili,
+      'mushroom' => l.avatarMushroom,
+      'cheese' => l.avatarCheese,
+      'rolling_pin' => l.avatarRollingPin,
+      'broccoli' => l.avatarBroccoli,
+      'carrot' => l.avatarCarrot,
+      'olives' => l.avatarOlives,
+      _ => key,
+    };
 
 /// The inks an avatar can be drawn in (`profiles.avatar_color`), on the day
 /// notebook. Every ink is text-safe on the paper (WCAG contrast on eggshell):
@@ -21,7 +56,7 @@ const avatarColors = <String, Color>{
 };
 
 /// The same inks on the night notebook: lighter, so they read on the dark
-/// paper (contrast on it: ink 11.5, tomato 6.2, basil 7.3, saffron 9.0,
+/// paper (contrast on it: ink 8.9, tomato 6.2, basil 7.3, saffron 9.0,
 /// plum 6.5, olive 7.9).
 const avatarColorsNight = <String, Color>{
   'ink': Palette.nightInk,
@@ -51,8 +86,8 @@ const _strokeShare = 2.5 / 48 * _drawingShare;
 
 ColorFilter _tint(Color color) => ColorFilter.mode(color, BlendMode.srcIn);
 
-/// A cook's avatar: a pen drawing (spoon, whisk, moka pot, lemon, garlic)
-/// circled by hand, both in one ink, on the card colour.
+/// A cook's avatar: a pen drawing (one of [avatarKeys]: a spoon, a lemon,
+/// a tomato...) circled by hand, both in one ink, on the card colour.
 ///
 /// Unknown keys fall back to the wooden spoon in blue-black ink.
 class CookAvatar extends StatelessWidget {
@@ -130,7 +165,7 @@ class AppLogo extends StatelessWidget {
       );
 }
 
-/// Pick a drawing and an ink: a live preview, the five drawings and the six
+/// Pick a drawing and an ink: a live preview, the drawings and the six
 /// inks. The chosen drawing and ink are circled, as if by pen.
 ///
 /// Labels default to English; pass translated ones in.
@@ -169,6 +204,14 @@ class AvatarPicker extends StatefulWidget {
     'moka': 'Moka pot',
     'lemon': 'Lemon',
     'garlic': 'Garlic',
+    'tomato': 'Tomato',
+    'chili': 'Chili pepper',
+    'mushroom': 'Mushroom',
+    'cheese': 'Cheese',
+    'rolling_pin': 'Rolling pin',
+    'broccoli': 'Broccoli',
+    'carrot': 'Carrot',
+    'olives': 'Olives',
   };
 
   static const defaultColorNames = {
