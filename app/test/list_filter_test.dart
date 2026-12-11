@@ -16,6 +16,22 @@ final _filter = find.byKey(const ValueKey('list-filter'));
 final _en = lookupAppLocalizations(const Locale('en'));
 const _sizes = [('wide', Size(1440, 900)), ('phone', Size(390, 844))];
 
+/// The filter line is big enough for a finger and named for screen readers;
+/// the empty line under the field is part of it.
+Future<void> _expectRoomyFilter(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  await tester.ensureVisible(_filter); // below the fold on a phone profile
+  await tester.pumpAndSettle();
+  final box = tester.getRect(_filter);
+  expect(box.height, greaterThanOrEqualTo(48));
+  final field = find.descendant(of: _filter, matching: find.byType(EditableText));
+  expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+  await tester.tapAt(Offset(box.center.dx, box.bottom - 4));
+  await tester.pump();
+  expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+}
+
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.descendant(of: _filter, matching: find.byType(EditableText)), text);
   await tester.pumpAndSettle();
@@ -161,6 +177,12 @@ void main() {
         expect(find.text('Tiramisù classico'), findsOneWidget);
         expect(find.text('Pizza del venerdì'), findsNothing);
       });
+
+      testWidgets('$name: the filter line is easy to tap', (tester) async {
+        favouriteAll();
+        await pumpNotebook(tester, size: size, location: '/favorites');
+        await _expectRoomyFilter(tester);
+      });
     }
 
     testWidgets('nothing matches: one note pointing to Search', (tester) async {
@@ -246,6 +268,11 @@ void main() {
         expect(_filter, findsOneWidget);
         final heading = find.widgetWithText(SectionHeading, _en.searchRecipes);
         expect(tester.getTopLeft(_filter).dy, greaterThan(tester.getTopLeft(heading).dy));
+      });
+
+      testWidgets('$name: on my page the filter line is easy to tap', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/me');
+        await _expectRoomyFilter(tester);
       });
     }
 

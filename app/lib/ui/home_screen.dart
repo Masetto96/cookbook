@@ -237,7 +237,6 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
 
   /// What I typed to find a friend by name.
   final _filter = TextEditingController();
-  final _filterFocus = FocusNode();
 
   @override
   void initState() {
@@ -255,7 +254,6 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     followsChanged.removeListener(_reload);
     _recipes.dispose();
     _filter.dispose();
-    _filterFocus.dispose();
     super.dispose();
   }
 
@@ -268,30 +266,13 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   bool get _filtering => _canFilter && _filter.text.trim().isNotEmpty;
 
   /// The field under the title, when there are friends enough to search.
-  /// One line of writing; the place to tap it is two lines tall, for a
-  /// finger and for screen readers alike.
   List<Widget> _filterField(AppLocalizations l) => [
         if (_hasFriends == true && _canFilter)
-          GestureDetector(
+          ListFilter(
             key: const ValueKey('friends-filter'),
-            behavior: HitTestBehavior.opaque,
-            onTap: _filterFocus.requestFocus,
-            // Screen readers tap the field itself, merged into the taller box.
-            excludeFromSemantics: true,
-            child: MergeSemantics(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: ListFilter(
-                    controller: _filter,
-                    focusNode: _filterFocus,
-                    hint: l.friendsFilterHint,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ),
-            ),
+            controller: _filter,
+            hint: l.friendsFilterHint,
+            onChanged: (_) => setState(() {}),
           ),
       ];
 
@@ -964,8 +945,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ],
       ]),
       right: PageScroll(children: [
-        // Level with the left page, whose filter line takes one more.
-        Gap(filtering ? 4 : 3),
+        // Level with the left page, whose filter takes two more lines.
+        Gap(filtering ? 5 : 3),
         if ((all.isNotEmpty || loading) && !nothingFound) ...[
           SectionHeading(l.kindSweet),
           ...list(sweet, '–'),

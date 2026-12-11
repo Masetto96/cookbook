@@ -270,9 +270,11 @@ List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
   ];
 }
 
-/// The "Find by name" line over a long list: narrows it as you type.
-class ListFilter extends StatelessWidget {
-  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint, this.focusNode});
+/// The "Find by name" line over a long list: narrows it as you type. One
+/// line of writing; the place to tap it is two lines tall (the empty line
+/// under the field too), for a finger and for screen readers alike.
+class ListFilter extends StatefulWidget {
+  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -280,18 +282,43 @@ class ListFilter extends StatelessWidget {
   /// What the empty line says; "Find by name" when not given.
   final String? hint;
 
-  final FocusNode? focusNode;
+  @override
+  State<ListFilter> createState() => _ListFilterState();
+}
+
+class _ListFilterState extends State<ListFilter> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return RuledField(
-      controller: controller,
-      hint: hint ?? AppLocalizations.of(context).filterHint,
-      focusNode: focusNode,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      textCapitalization: TextCapitalization.none,
-      prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _focus.requestFocus,
+      // Screen readers tap the field itself, merged into the taller box.
+      excludeFromSemantics: true,
+      child: MergeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: RuledField(
+              controller: widget.controller,
+              hint: widget.hint ?? AppLocalizations.of(context).filterHint,
+              focusNode: _focus,
+              onChanged: widget.onChanged,
+              textInputAction: TextInputAction.search,
+              textCapitalization: TextCapitalization.none,
+              prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
