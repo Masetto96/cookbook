@@ -7,8 +7,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 
 - Invite-only login: an email with a one-tap link or a 6-digit code, then an optional
   password for next time (a code by email still works without one)
-- Profiles: name, a drawing (spoon, whisk, moka, lemon or garlic) in a chosen ink, bio,
-  the person's recipes
+- Profiles: name, a drawing (one of thirteen: a spoon, a lemon, a tomato...) in a chosen
+  ink, bio, the person's recipes
 - Recipes: ingredients one per line, steps, savoury or sweet, a drawn dish icon in a
   chosen ink, servings, utensils and an optional total time (preparation and cooking)
 - Every recipe is visible to everyone in the cookbook as soon as it is saved

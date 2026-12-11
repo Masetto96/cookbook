@@ -320,13 +320,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
             drawingLabel: l.avatarDrawing,
             colorLabel: l.avatarInk,
             previewLabel: l.avatarPreview,
-            drawingNames: {
-              'spoon': l.avatarSpoon,
-              'whisk': l.avatarWhisk,
-              'moka': l.avatarMoka,
-              'lemon': l.avatarLemon,
-              'garlic': l.avatarGarlic,
-            },
+            drawingNames: {for (final k in avatarKeys) k: avatarLabel(l, k)},
             colorNames: {
               'ink': l.inkInk,
               'tomato': l.inkTomato,

@@ -294,6 +294,18 @@ select t.ok((select username = 'merda' and display_name = 'Cook' from public.pro
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
 
+-- The later drawings (migration 20261211000013) can be picked like the first five.
+update public.profiles set avatar_key = 'rolling_pin'
+ where id = '00000000-0000-0000-0000-00000000000a';
+update public.profiles set avatar_key = 'olives'
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select avatar_key = 'olives' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'), 'user picks one of the later drawings');
+select t.ok((select pg_get_constraintdef(oid) ~ all (array['spoon','whisk','moka','lemon','garlic','tomato',
+               'chili','mushroom','cheese','rolling_pin','broccoli','carrot','olives'])
+               from pg_constraint where conname = 'profiles_avatar_key_check'),
+            'the thirteen drawings are allowed');
+
 update public.profiles set avatar_key = 'whisk', avatar_color = 'basil'
  where id = '00000000-0000-0000-0000-00000000000a';
 select t.ok((select avatar_key = 'whisk' and avatar_color = 'basil' from public.profiles
