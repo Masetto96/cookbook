@@ -245,6 +245,7 @@
   "loginLinkExpired": "Este enlace ha caducado o ya se usó. Podemos enviarte uno nuevo.",
   "loginSendNewLink": "Envíame uno nuevo",
   "passwordShow": "Mostrar la contraseña",
+  "passwordHide": "Ocultar la contraseña",
   "passwordOfferTitle": "Elige una contraseña para la próxima vez",
   "passwordOfferText": "La próxima vez podrás entrar con tu correo y esta contraseña, sin esperar un correo.",
   "passwordRule": "Al menos 8 caracteres, con una minúscula, una mayúscula y un número.",

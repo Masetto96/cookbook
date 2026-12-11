@@ -55,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     final record = find.bySemanticsLabel('Start recording');
     expect(record, findsOneWidget);
-    expect(tester.getSemantics(record), containsSemantics(isButton: true, hasTapAction: true));
+    expect(tester.getSemantics(record), isSemantics(isButton: true, hasTapAction: true));
     handle.dispose();
   });
 

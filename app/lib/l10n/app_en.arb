@@ -385,6 +385,7 @@
   "loginLinkExpired": "This link has expired or was already used. We can send you a new one.",
   "loginSendNewLink": "Send me a new one",
   "passwordShow": "Show password",
+  "passwordHide": "Hide password",
   "passwordOfferTitle": "Choose a password for next time",
   "passwordOfferText": "Next time you can log in with your email and this password, without waiting for an email.",
   "passwordRule": "At least 8 characters, with a lowercase letter, a capital letter and a number.",

@@ -338,14 +338,15 @@ void main() {
     expect(Theme.of(tester.element(find.byType(NotebookShell))).brightness, Brightness.dark);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(ThemeModeController.prefsKey), 'dark');
-    expect(tab('Light pages'), findsOneWidget);
+    // Still "Dark pages", now on.
+    expect(tester.widget<Semantics>(tab('Dark pages')).properties.toggled, isTrue);
 
     // Next time the app starts, the choice is read back.
     final next = ThemeModeController();
     await next.load();
     expect(next.value, ThemeMode.dark);
 
-    await tester.tap(tab('Light pages'));
+    await tester.tap(tab('Dark pages'));
     await tester.pumpAndSettle();
     expect(prefs.getString(ThemeModeController.prefsKey), 'light');
   });

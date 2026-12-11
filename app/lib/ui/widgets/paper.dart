@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 
 // ---------------------------------------------------------------- the grid
@@ -477,6 +478,31 @@ class Lines extends StatelessWidget {
   }
 }
 
+/// An error written on the page, in the error ink. Screen readers read it
+/// out when it appears or changes.
+class ErrorLines extends StatelessWidget {
+  const ErrorLines(this.text, {super.key, this.style});
+
+  final String text;
+
+  /// Defaults to body text; the colour is always the error ink.
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Lines(text, style: (style ?? n.body).copyWith(color: n.error)),
+    );
+  }
+}
+
+/// Says [message] to screen readers now, for a change they can't see.
+void announce(BuildContext context, String message) =>
+    SemanticsService.sendAnnouncement(View.of(context), message, Directionality.of(context));
+
 /// A heading on the page ("Ingredients", "Method", "3 comments").
 class SectionHeading extends StatelessWidget {
   const SectionHeading(this.text, {super.key, this.trailing});
@@ -892,7 +918,7 @@ class RuledField extends StatelessWidget {
         // One line tall, like the text: a taller control would make the field
         // two lines high and hang below the rule.
         suffixIconConstraints:
-            suffix == null ? null : const BoxConstraints(minWidth: 40, minHeight: Rules.pitch, maxHeight: Rules.pitch),
+            suffix == null ? null : const BoxConstraints(minWidth: 48, minHeight: Rules.pitch, maxHeight: Rules.pitch),
       ),
     );
     return Column(
@@ -903,6 +929,37 @@ class RuledField extends StatelessWidget {
         OnRules(child: Semantics(label: label ?? hint, child: field)),
         if (note != null) Lines(note!, style: n.small),
       ],
+    );
+  }
+}
+
+/// The eye at the end of a password field: shows or hides what is typed.
+/// One line tall, level with the text; 48 px wide. Screen readers hear one
+/// name, "Show password", on or off.
+class PasswordEye extends StatelessWidget {
+  const PasswordEye({super.key, required this.shown, required this.onChanged});
+
+  final bool shown;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    void flip() => onChanged(!shown);
+    return Semantics(
+      button: true,
+      toggled: shown,
+      label: l.passwordShow,
+      onTap: flip,
+      excludeSemantics: true,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: Rules.pitch),
+        tooltip: shown ? l.passwordHide : l.passwordShow,
+        icon: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+        onPressed: flip,
+      ),
     );
   }
 }

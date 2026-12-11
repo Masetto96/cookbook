@@ -391,21 +391,10 @@ class _MarginMarks extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 8),
-          Tooltip(
-            message: l.closeNotebook,
-            excludeFromSemantics: true,
-            child: Semantics(
-              button: true,
-              label: l.closeNotebook,
-              child: InkWell(
-                onTap: () => context.go('/'),
-                borderRadius: const BorderRadius.all(Radius.circular(6)),
-                child: SizedBox.square(
-                  dimension: 44,
-                  child: Center(child: AppLogo(size: 30, color: n.pencil)),
-                ),
-              ),
-            ),
+          _MarginButton(
+            label: l.closeNotebook,
+            onTap: () => context.go('/'),
+            child: AppLogo(size: 30, color: n.pencil),
           ),
           if (canPop)
             IconButton(
@@ -414,13 +403,15 @@ class _MarginMarks extends StatelessWidget {
               icon: Icon(Icons.arrow_back, size: 20, color: n.ink),
             ),
           if (!wide) ...[
-            _MarginButton(label: l.tabAbout, icon: Icons.help_outline, onTap: onAbout),
+            _MarginButton(label: l.tabAbout, onTap: onAbout, child: Icon(Icons.help_outline, size: 20, color: n.pencil)),
             _MarginButton(
               key: const ValueKey('theme-switch'),
-              label: n.isNight ? l.themeLight : l.themeDark,
+              // One name, "Dark pages", on or off; the tooltip says what a tap does.
+              label: l.themeDark,
+              tooltip: n.isNight ? l.themeLight : l.themeDark,
               toggled: n.isNight,
-              icon: n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               onTap: () => themeMode.choose(n.isNight ? Brightness.light : Brightness.dark),
+              child: Icon(n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: n.pencil),
             ),
           ],
         ],
@@ -429,31 +420,59 @@ class _MarginMarks extends StatelessWidget {
   }
 }
 
-/// A small pencil drawing in the margin that does something when tapped.
-class _MarginButton extends StatelessWidget {
-  const _MarginButton({super.key, required this.label, required this.icon, required this.onTap, this.toggled});
+/// A small pencil drawing in the margin that does something when tapped:
+/// 48 px to tap, an ink outline when reached with the keyboard.
+class _MarginButton extends StatefulWidget {
+  const _MarginButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.tooltip,
+    this.toggled,
+  });
 
   final String label;
-  final IconData icon;
   final VoidCallback onTap;
+  final Widget child;
+
+  /// Shown on hover or long press; defaults to [label].
+  final String? tooltip;
   final bool? toggled;
+
+  @override
+  State<_MarginButton> createState() => _MarginButtonState();
+}
+
+class _MarginButtonState extends State<_MarginButton> {
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
+    const radius = BorderRadius.all(Radius.circular(6));
+    final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Semantics(
       button: true,
-      toggled: toggled,
-      label: label,
-      onTap: onTap,
+      toggled: widget.toggled,
+      label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: Tooltip(
-        message: label,
+        message: widget.tooltip ?? widget.label,
         excludeFromSemantics: true,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
-          child: SizedBox.square(dimension: 44, child: Icon(icon, size: 20, color: n.pencil)),
+          onTap: widget.onTap,
+          onFocusChange: (f) => setState(() => _focused = f),
+          borderRadius: radius,
+          child: Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            foregroundDecoration:
+                showRing ? BoxDecoration(border: Border.all(color: n.ink, width: 2), borderRadius: radius) : null,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -888,7 +907,8 @@ class _ThemeSwitch extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final night = n.isNight;
-    final label = night ? l.themeLight : l.themeDark;
+    // One name, "Dark pages", on or off; the tooltip says what a tap does.
+    final tooltip = night ? l.themeLight : l.themeDark;
     void flip() => themeMode.choose(night ? Brightness.light : Brightness.dark);
     return Padding(
       padding: const EdgeInsets.only(left: _IndexTab.under),
@@ -898,11 +918,11 @@ class _ThemeSwitch extends StatelessWidget {
         child: Semantics(
           button: true,
           toggled: night,
-          label: label,
+          label: l.themeDark,
           onTap: flip,
           excludeSemantics: true,
           child: Tooltip(
-            message: label,
+            message: tooltip,
             excludeFromSemantics: true,
             child: IconButton(
               key: const ValueKey('theme-switch'),

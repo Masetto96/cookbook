@@ -245,6 +245,7 @@
   "loginLinkExpired": "Ce lien a expiré ou a déjà servi. On peut t'en envoyer un nouveau.",
   "loginSendNewLink": "M'en envoyer un nouveau",
   "passwordShow": "Afficher le mot de passe",
+  "passwordHide": "Masquer le mot de passe",
   "passwordOfferTitle": "Choisis un mot de passe pour la prochaine fois",
   "passwordOfferText": "La prochaine fois, tu pourras entrer avec ton e-mail et ce mot de passe, sans attendre d'e-mail.",
   "passwordRule": "Au moins 8 caractères, avec une minuscule, une majuscule et un chiffre.",

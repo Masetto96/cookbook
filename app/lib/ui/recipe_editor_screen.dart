@@ -223,8 +223,29 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(filledMessage)));
   }
 
+  /// Scrolls to the highest field that needs fixing: on a phone it is often
+  /// above, out of sight, and only its own message says what is wrong.
+  void _showFirstProblem(Set<FormFieldState<Object?>> invalid) {
+    double top(FormFieldState<Object?> f) {
+      final box = f.context.findRenderObject();
+      return box is RenderBox && box.attached ? box.localToGlobal(Offset.zero).dy : double.infinity;
+    }
+
+    final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+    Scrollable.ensureVisible(
+      first.context,
+      alignment: 0.2,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      _showFirstProblem(invalid);
+      return;
+    }
     setState(() => _saving = true);
 
     String? optional(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
@@ -582,7 +603,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
               OnRules(child: _timeRow(l)),
             ],
           ),
-          if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
+          if (field.hasError) ErrorLines(field.errorText!, style: n.small),
         ],
       ),
     );

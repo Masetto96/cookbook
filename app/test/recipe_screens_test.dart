@@ -772,6 +772,24 @@ void main() {
       expect(find.text('Written down from your recording. Check everything, then save.'), findsOneWidget);
     });
 
+    testWidgets('phone: saving with something missing scrolls up to the first problem, said aloud', (tester) async {
+      final handle = tester.ensureSemantics();
+      final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
+      router.push('/new/write');
+      await tester.pumpAndSettle();
+      await save(tester); // at the bottom of the page: the name is far above
+      expect(repo.saved, isEmpty);
+      final problem = find.text('Required').first;
+      expect(problem, findsOneWidget);
+      final y = tester.getRect(problem).center.dy;
+      expect(y, inExclusiveRange(0, 844), reason: 'scrolled into sight');
+      // "Choose savoury or sweet." is read out when it appears.
+      final kind = find.bySemanticsLabel('Choose savoury or sweet.');
+      await tester.ensureVisible(kind);
+      expect(tester.getSemantics(kind), isSemantics(isLiveRegion: true));
+      handle.dispose();
+    });
+
     testWidgets('saving pops with the new id', (tester) async {
       final router = await pumpNotebook(tester, location: '/mine');
       final id = router.push<String>('/new/write');
