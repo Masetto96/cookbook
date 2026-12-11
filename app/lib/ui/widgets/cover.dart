@@ -161,7 +161,9 @@ class ClothPainter extends CustomPainter {
 }
 
 /// The label pasted on the front cover, like the one on a school exercise
-/// book: paper with a double border and the logo in colour.
+/// book: paper with a double border and the logo in colour. Eggshell paper and
+/// indigo ink by day and by night, like the app icon: on the night
+/// paper the logo's indigo pencil tip would vanish.
 ///
 /// [semanticLabel] names the logo for screen readers (the app's name);
 /// without it the label is decoration.
@@ -178,7 +180,7 @@ class CoverLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: n.paper,
+        color: Palette.eggshell,
         borderRadius: const BorderRadius.all(Radius.circular(10)),
         boxShadow: [
           BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3), blurRadius: 4, offset: const Offset(0, 2)),
@@ -187,7 +189,7 @@ class CoverLabel extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.all(logoSize * 0.09),
         decoration: BoxDecoration(
-          border: Border.all(color: n.ink.withValues(alpha: 0.55), width: 1.2),
+          border: Border.all(color: Palette.twilightIndigo.withValues(alpha: 0.55), width: 1.2),
           borderRadius: const BorderRadius.all(Radius.circular(6)),
         ),
         child: semanticLabel == null ? logo : Semantics(header: true, child: logo),

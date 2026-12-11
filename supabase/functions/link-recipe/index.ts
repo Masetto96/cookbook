@@ -5,7 +5,7 @@
 //   JSON { text, url? }       pasted text, e.g. an Instagram caption
 //   multipart image ×1–3, url?  screenshots, read by a vision model
 //   multipart pdf             a recipe someone typed (e.g. Word saved as PDF)
-// -> { title, kind, servings, description, ingredients, steps, utensils,
+// -> { title, kind, servings, total_minutes, description, ingredients, steps, utensils,
 //      source_url }. From the web the method is always rewritten (see
 // prompt.ts), description is "" and the link, when given, is returned as the
 // source to credit. From a PDF the writer's words are kept (FAMILY_PROMPT)

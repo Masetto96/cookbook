@@ -24,6 +24,9 @@ class Repository {
 
   String get myId => _db.auth.currentUser!.id;
 
+  // Note: in the Dart client .order() sorts descending unless asked
+  // otherwise, so every .order() here names its direction.
+
   List<Map<String, dynamic>> _rows(dynamic data) =>
       (data as List).cast<Map<String, dynamic>>();
 
@@ -90,7 +93,6 @@ class Repository {
     return _rows(data).map(RecipeCard.fromMap).toList();
   }
 
-  /// Everyone in the cookbook but me, by name, with whether I follow them.
   /// People I don't follow yet whom I might like (at most 10): those with
   /// the most recipes carrying my tags first, then those who share my tastes.
   Future<List<CookSuggestion>> suggestCooks() async {
@@ -98,9 +100,16 @@ class Repository {
     return _rows(data).map(CookSuggestion.fromMap).toList();
   }
 
+  /// Everyone in the cookbook but me, by name, with whether I follow them.
   Future<List<PersonResult>> listPeople() async {
     final data = await _db.rpc('list_people');
     return _rows(data).map(PersonResult.fromMap).toList();
+  }
+
+  /// Whether I have chosen a password (the server knows; the app cannot see it).
+  Future<bool> hasPassword() async {
+    final data = await _db.rpc('has_password');
+    return data == true;
   }
 
   /// Whether I follow [userId] (I can only see whom I follow).
@@ -134,9 +143,12 @@ class Repository {
         .from('recipe_ingredients')
         .select()
         .eq('recipe_id', id)
-        .order('position');
-    final Future<List<Map<String, dynamic>>> stepsF =
-        _db.from('recipe_steps').select().eq('recipe_id', id).order('position');
+        .order('position', ascending: true);
+    final Future<List<Map<String, dynamic>>> stepsF = _db
+        .from('recipe_steps')
+        .select()
+        .eq('recipe_id', id)
+        .order('position', ascending: true);
     final Future<List<Map<String, dynamic>>> forksF = _db
         .from('recipe_cards')
         .select()
@@ -184,7 +196,9 @@ class Repository {
     String? description,
     required String kind,
     required int servings,
+    int? totalMinutes,
     String? icon,
+    String? iconColor,
     String? parentRecipeId,
     String? forkNote,
     required List<Ingredient> ingredients,
@@ -198,9 +212,11 @@ class Repository {
       'description': description,
       'kind': kind,
       'servings': servings,
+      'total_minutes': totalMinutes,
       'utensils': utensils,
       if (tags != null) 'tags': tags,
       'icon': icon,
+      'icon_color': iconColor,
       'fork_note': forkNote,
       'source_url': sourceUrl,
     };
@@ -247,7 +263,7 @@ class Repository {
         .select(
             'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
-        .order('created_at');
+        .order('created_at', ascending: false);
     return _rows(data).map(Comment.fromMap).toList();
   }
 

@@ -91,13 +91,15 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
     final loading = _recipes == null && _error == null;
     final none = all.isEmpty && !loading && _error == null;
 
-    List<Widget> list(Iterable<RecipeCard> recipes, String empty) => recipeLines(
+    List<Widget> list(Iterable<RecipeCard> recipes, String empty, {bool showKind = false}) => recipeLines(
           context,
           recipes.toList(),
           emptyText: empty,
           loading: loading,
           error: _error,
           showAuthor: false,
+          // Under a "Savoury" / "Sweet" heading, or the switch picks one kind.
+          showKind: showKind,
           onReturn: _load,
         );
 
@@ -127,7 +129,8 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
             else ...[
               KindChoice(kind: _kind, onChanged: (k) => setState(() => _kind = k)),
               const Gap(),
-              ...list(shown, l.noRecipes),
+              // "All" mixes both kinds, so each recipe still says which.
+              ...list(shown, l.noRecipes, showKind: _kind == null),
             ],
           ],
         ),
@@ -213,8 +216,9 @@ class _MyPageLine extends StatelessWidget {
 
 /// The "Friends" tab. On a spread, the people I follow on the left
 /// page (each opens their page), and their latest recipes on the right, all
-/// of them or only the savoury or sweet ones. On a phone, a row of their
-/// drawings above that list. "Find people" is on the title line; following
+/// of them or only the savoury or sweet ones. On a phone, the first three of
+/// them (drawing and name) above that list, then "See all" when there are
+/// more. "Find people" is on the title line; following
 /// nobody, a note under it also says where to find people.
 class FriendsRecipesScreen extends StatefulWidget {
   const FriendsRecipesScreen({super.key});
@@ -317,7 +321,15 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
           onRefresh: _refresh,
           children: [
             PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
-            if (_hasFriends == false) ...noFriends else ...[_FriendsRow(friends: _friends), const Gap()],
+            if (_hasFriends == false)
+              ...noFriends
+            else if (_hasFriends == null)
+              const LoadingLine()
+            else ...[
+              for (final p in _friends.take(_phoneFriends)) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
+              // Its second line is the gap before the recipes.
+              if (_friends.length > _phoneFriends) _SeeAllFriends(count: _friends.length) else const Gap(),
+            ],
             ..._recipeList,
           ],
         ),
@@ -346,67 +358,84 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   }
 }
 
-/// The drawings of the people I follow, side by side (each opens their
-/// page). Two lines tall; scrolls sideways when long.
-class _FriendsRow extends StatelessWidget {
-  const _FriendsRow({required this.friends});
+/// On a phone, how many of the people I follow Friends lists above their
+/// recipes; the rest are behind "See all".
+const _phoneFriends = 3;
 
-  final List<PersonResult> friends;
+/// "See all 5 people ›" in pencil, under the first friends on a phone: opens
+/// the list of everyone I follow (and everyone else).
+class _SeeAllFriends extends StatelessWidget {
+  const _SeeAllFriends({required this.count});
+
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: Rules.lines(2),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        // The first drawing lines up with the writing.
-        padding: EdgeInsets.zero,
-        children: [
-          for (final p in friends)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Center(
-                child: Tooltip(
-                  message: p.displayName,
-                  excludeFromSemantics: true,
-                  child: Semantics(
-                    button: true,
-                    label: p.displayName,
-                    excludeSemantics: true,
-                    child: InkWell(
-                      key: ValueKey('friend-${p.id}'),
-                      onTap: () => context.push('/user/${p.id}'),
-                      customBorder: const CircleBorder(),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: Center(child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 38)),
-                      ),
-                    ),
-                  ),
-                ),
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final words = l.friendsSeeAll(count);
+    // Two lines tall, to be easy to tap: the words on the first line, in
+    // line with the names above (past the 36 px drawing and its 10 px gap).
+    return PaperTap(
+      onTap: () => context.push('/people'),
+      semanticLabel: words,
+      child: SizedBox(
+        height: Rules.lines(2),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 46),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Baseline(
+              baseline: Rules.baseline,
+              baselineType: TextBaseline.alphabetic,
+              child: ExcludeSemantics(
+                child: Text('$words ›', maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
 }
 
 /// "Find people ›" in pencil, on the Friends title line: opens the list of
-/// everyone in the cookbook, to follow them.
+/// everyone in the cookbook, to follow them. Where the line is too short for
+/// the words (a small phone, large text), the drawing and "›" alone.
 class _FindPeopleLink extends StatelessWidget {
   const _FindPeopleLink();
+
+  // TextButton.icon's own padding either side, and between drawing and words.
+  static const double _padding = 12 + 16, _drawing = 22, _between = 8;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    return TextButton.icon(
-      onPressed: () => context.push('/people'),
-      style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
-      icon: HugIcon(hugging: false, size: 22, color: n.pencil),
-      label: Text('${l.findPeople} ›', semanticsLabel: l.findPeople),
-    );
+    final words = '${l.findPeople} ›';
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: n.small),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final wordsWidth = painter.width;
+    painter.dispose();
+    return LayoutBuilder(builder: (context, box) {
+      final roomy = box.maxWidth >= _padding + _drawing + _between + wordsWidth;
+      final link = TextButton.icon(
+        onPressed: () => context.push('/people'),
+        style: TextButton.styleFrom(
+          foregroundColor: n.pencil,
+          textStyle: n.small,
+          padding: roomy ? null : const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: roomy ? null : const Size(48, 48),
+        ),
+        icon: HugIcon(hugging: false, size: _drawing, color: n.pencil),
+        label: Text(roomy ? words : '›', semanticsLabel: l.findPeople),
+      );
+      return roomy ? link : Tooltip(message: l.findPeople, excludeFromSemantics: true, child: link);
+    });
   }
 }
 
@@ -807,6 +836,7 @@ class FavoritesScreen extends StatefulWidget {
 class _FavoritesScreenState extends State<FavoritesScreen> {
   List<RecipeCard>? _favorites;
   Object? _error;
+  final _filter = TextEditingController();
 
   @override
   void initState() {
@@ -818,13 +848,17 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   void dispose() {
     recipesChanged.removeListener(_load);
+    _filter.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final favorites = await Repository.instance.favoriteRecipes();
-      if (mounted) setState(() => _favorites = favorites);
+      if (!mounted) return;
+      setState(() => _favorites = favorites);
+      // A short list has no filter line: nothing may stay hidden behind it.
+      if (favorites.length < kFilterFrom) _filter.clear();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -835,6 +869,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final l = AppLocalizations.of(context);
     final all = _favorites ?? const <RecipeCard>[];
     final loading = _favorites == null && _error == null;
+    final shown = filterRecipes(all, _filter.text);
+    final nothingFound = all.isNotEmpty && shown.isEmpty;
+    final filtering = all.length >= kFilterFrom;
+    final title = [
+      PageTitle(l.tabSaved),
+      if (filtering)
+        ListFilter(key: const ValueKey('list-filter'), controller: _filter, onChanged: (_) => setState(() {})),
+    ];
 
     List<Widget> list(Iterable<RecipeCard> recipes, String empty) =>
         recipeLines(context, recipes.toList(), emptyText: empty, loading: loading, error: _error, onReturn: _load);
@@ -845,26 +887,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         right: const SizedBox(),
         phone: PageScroll(
           onRefresh: _load,
-          children: [PageTitle(l.tabSaved), ...list(all, l.noFavorites)],
+          children: [...title, ...list(shown, nothingFound ? l.noFilterResults : l.noFavorites)],
         ),
       );
     }
 
-    final savoury = all.where((r) => r.kind != RecipeKind.sweet);
-    final sweet = all.where((r) => r.kind == RecipeKind.sweet);
+    final savoury = shown.where((r) => r.kind != RecipeKind.sweet);
+    final sweet = shown.where((r) => r.kind == RecipeKind.sweet);
     return NotebookPages(
       left: PageScroll(children: [
-        PageTitle(l.tabSaved),
+        ...title,
         if (all.isEmpty && !loading)
           PencilNote(l.noFavorites)
+        else if (nothingFound)
+          PencilNote(l.noFilterResults)
         else ...[
           SectionHeading(l.kindSavoury),
           ...list(savoury, '–'),
         ],
       ]),
       right: PageScroll(children: [
-        const Gap(3),
-        if (all.isNotEmpty || loading) ...[
+        // Level with the left page, whose filter line takes one more.
+        Gap(filtering ? 4 : 3),
+        if ((all.isNotEmpty || loading) && !nothingFound) ...[
           SectionHeading(l.kindSweet),
           ...list(sweet, '–'),
         ],

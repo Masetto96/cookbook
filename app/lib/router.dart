@@ -7,7 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
+import 'ui/leaving/unsaved_work.dart';
 import 'ui/login_screen.dart';
+import 'ui/new_recipe_screen.dart';
+import 'ui/password_screen.dart';
 import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
 import 'ui/recipe_detail_screen.dart';
@@ -68,6 +71,10 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
           GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
+          GoRoute(
+            path: '/password',
+            pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1', next: s.uri.queryParameters['next'])),
+          ),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
           GoRoute(
             path: '/me',
@@ -76,7 +83,27 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           // ?from=<id>: "Make it my way", starting from that recipe.
           GoRoute(
             path: '/new',
-            pageBuilder: (_, s) => _page(s, RecipeEditorScreen(forkOf: s.uri.queryParameters['from'])),
+            // "Make it my way" writes here; asks before losing it.
+            onExit: (context, _) => UnsavedWork.mayLeave(context),
+            // How to add a new recipe; with ?from=<id>, "Make it my way"
+            // straight in the editor.
+            pageBuilder: (_, s) => _page(
+              s,
+              switch (s.uri.queryParameters['from']) {
+                final from? => RecipeEditorScreen(forkOf: from),
+                null => const NewRecipeScreen(),
+              },
+            ),
+            routes: [
+              // The editor for a new recipe, blank or filled from an import
+              // (passed as extra); back returns to /new.
+              GoRoute(
+                path: 'write',
+                onExit: (context, _) => UnsavedWork.mayLeave(context),
+                pageBuilder: (_, s) =>
+                    _page(s, RecipeEditorScreen(imported: s.extra as ImportedDraft?, popWithId: true)),
+              ),
+            ],
           ),
           GoRoute(
             path: '/recipe/:id',
@@ -84,6 +111,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           ),
           GoRoute(
             path: '/recipe/:id/edit',
+            onExit: (context, _) => UnsavedWork.mayLeave(context),
             pageBuilder: (_, s) => _page(s, RecipeEditorScreen(recipeId: s.pathParameters['id'])),
           ),
           GoRoute(

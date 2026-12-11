@@ -41,13 +41,19 @@ class FakeRepository extends Repository {
         tasteTags: ['sweet_tooth']),
   ];
 
+  /// A card outside the cookbook, for tests that need more recipes.
+  static RecipeCard extraCard(String id, String title, String authorId, String kind, {String? description}) =>
+      _card(id, title, authorId, kind, description: description);
+
   static RecipeCard _card(
     String id,
     String title,
     String authorId,
     String kind, {
     String? icon,
+    String? iconColor,
     int servings = 4,
+    int? totalMinutes,
     List<String> utensils = const [],
     List<String> tags = const [],
     String? description,
@@ -67,7 +73,9 @@ class FakeRepository extends Repository {
       title: title,
       kind: kind,
       servings: servings,
+      totalMinutes: totalMinutes,
       icon: icon,
+      iconColor: iconColor,
       utensils: utensils,
       tags: tags,
       description: description,
@@ -93,10 +101,11 @@ class FakeRepository extends Repository {
         cookedCount: 3),
     _card('r2', 'Pasta e ceci della nonna', 'u3', _s,
         icon: 'soup',
+        totalMinutes: 90,
         utensils: ['pot', 'stove', 'blender'],
         tags: ['vegetarian'],
         description: 'Thick, with a ladle of the chickpea water.'),
-    _card('r3', 'Pizza del venerdì', 'u4', _s, icon: 'pizza', utensils: ['oven', 'scale']),
+    _card('r3', 'Pizza del venerdì', 'u4', _s, icon: 'pizza', iconColor: 'tomato', utensils: ['oven', 'scale']),
     _card('r4', 'Biscotti al limone', 'u5', _d, icon: 'biscuits', servings: 20, utensils: ['oven', 'whisk']),
     _card('r5', 'Ragù del giovedì', 'u1', _s, servings: 6, utensils: ['pot', 'stove']),
     _card('r6', 'Crostata di albicocche', 'u3', _d,
@@ -109,6 +118,7 @@ class FakeRepository extends Repository {
     _card('r10', 'Polpette al sugo', 'u3', _s, icon: 'meat', utensils: ['pan']),
     _card('r11', 'Giardiniera', 'u2', _s, icon: 'jar', servings: 10, utensils: ['pot']),
     _card('r12', 'Torta di mele', 'u1', _d,
+        iconColor: 'saffron',
         servings: 8, utensils: ['oven', 'baking_tin', 'whisk'], sourceUrl: 'https://blog.example.com/torta'),
     _card('r13', 'Tiramisù classico', 'u4', _d, icon: 'cake', servings: 6),
     _card('r14', 'Frittata di zucchine', 'u1', _s, icon: 'pasta', servings: 2),
@@ -289,7 +299,9 @@ class FakeRepository extends Repository {
     String? description,
     required String kind,
     required int servings,
+    int? totalMinutes,
     String? icon,
+    String? iconColor,
     String? parentRecipeId,
     String? forkNote,
     required List<Ingredient> ingredients,
@@ -301,7 +313,9 @@ class FakeRepository extends Repository {
     final savedId = id ?? 'new${saved.length + 1}';
     saved.add(_card(savedId, title, me.id, kind,
         icon: icon,
+        iconColor: iconColor,
         servings: servings,
+        totalMinutes: totalMinutes,
         utensils: utensils,
         tags: tags ?? (id == null ? const [] : _find(id).tags),
         description: description,
@@ -367,6 +381,9 @@ class FakeRepository extends Repository {
 
   @override
   Future<bool> isFollowing(String userId) async => follows.contains(userId);
+
+  @override
+  Future<bool> hasPassword() async => false;
 
   @override
   Future<void> setFollowing(String userId, bool follow) async =>

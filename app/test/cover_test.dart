@@ -16,4 +16,20 @@ void main() {
     // The pages' two edges, the spine's edge and the band's two edges.
     expect(cloth, paintsExactlyCountTimes(#drawLine, 5));
   });
+
+  // The logo's indigo pencil tip would vanish on the night paper.
+  for (final brightness in Brightness.values) {
+    testWidgets('the cover label is eggshell paper and indigo ink ($brightness)', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildNotebookTheme(brightness),
+        home: const Center(child: CoverLabel(logoSize: 120)),
+      ));
+      final boxes = tester
+          .widgetList<Container>(find.descendant(of: find.byType(CoverLabel), matching: find.byType(Container)))
+          .map((c) => c.decoration! as BoxDecoration)
+          .toList();
+      expect(boxes.first.color, Palette.eggshell);
+      expect((boxes.last.border! as Border).top.color, Palette.twilightIndigo.withValues(alpha: 0.55));
+    });
+  }
 }

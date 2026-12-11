@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
+import 'recipe_as_text.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -96,6 +98,22 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     }
   }
 
+  /// The recipe as text on the clipboard, for the servings on the page,
+  /// ready to paste into a message.
+  Future<void> _copy() async {
+    final recipe = _recipe;
+    if (recipe == null) return;
+    final l = AppLocalizations.of(context);
+    final text = recipeAsText(l, recipe, servings: _servings ?? recipe.card.servings);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.recipeCopied)));
+  }
+
   /// "Make it my way": a new recipe, starting from this one. Saving it opens
   /// my version in place of the editor; going back leaves nothing behind.
   void _fork() => context.push('/new?from=${widget.recipeId}');
@@ -146,14 +164,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
       if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      if (card.description?.isNotEmpty == true || card.tags.isNotEmpty || card.sourceUrl != null) const Gap(),
+      // No empty line before the actions: the row of drawings is centred in
+      // the two lines it takes, which leaves air enough above it.
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
         servings: servings,
+        totalMinutes: card.totalMinutes,
         onServings: (s) => setState(() => _servings = s),
       ),
-      const Gap(),
+      // No empty line: the − + buttons are taller than a line and leave
+      // one blank line under the servings already.
       SectionHeading(l.ingredients),
       for (final ing in recipe.ingredients) _IngredientLine(scaleIngredientLine(ing.line, card.servings, servings)),
       if (card.utensils.isNotEmpty) ...[
@@ -204,7 +225,21 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           ),
         ],
       ),
-      // Quiet, at the very end: rarely needed, never in the way.
+      // At the very end, once the recipe has been read: copy it, to send
+      // to someone.
+      const Gap(),
+      OnRules(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _copy,
+            style: TextButton.styleFrom(foregroundColor: n.ink, padding: const EdgeInsets.only(right: 8)),
+            icon: Icon(Icons.content_copy_outlined, size: 18, color: n.ink),
+            label: Text(l.copyRecipe, style: n.small.copyWith(color: n.ink, height: 1.3)),
+          ),
+        ),
+      ),
+      // Quiet, last of all: rarely needed, never in the way.
       if (!_isMine)
         OnRules(
           child: Align(
@@ -274,7 +309,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.fromLTRB(12, 6, 18, 6),
                 foregroundColor: n.ink,
-                side: BorderSide(color: n.ink, width: 1.5),
+                // A fine pen line, the same weight as the drawing inside:
+                // on a phone's dense screen anything heavier reads as a
+                // marker. The tap target stays 48 tall (padded in the theme).
+                side: BorderSide(color: n.ink, width: 1),
                 shape: const StadiumBorder(),
               ),
               // A pencil writing your own line on a dog-eared page.
@@ -354,7 +392,7 @@ class _FoldState extends State<_Fold> {
   }
 }
 
-/// The drawing, the title, who wrote it, what it is based on.
+/// Who wrote it, the drawing, the title, what it is based on.
 class _Header extends StatelessWidget {
   const _Header({required this.recipe, required this.compact});
 
@@ -370,6 +408,8 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Who wrote it, in the page's top left corner.
+        OnRules(child: _AuthorRow(card: card)),
         // The drawing stands on the third rule.
         SizedBox(
           height: Rules.lines(compact ? 3 : 4),
@@ -379,6 +419,7 @@ class _Header extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: Rules.pitch - Rules.rule),
               child: RecipeIcon(
                 card.iconKey,
+                colorKey: card.iconColor,
                 size: compact ? 76 : 96,
                 semanticLabel: recipeIconLabel(l, card.iconKey),
               ),
@@ -389,7 +430,6 @@ class _Header extends StatelessWidget {
           header: true,
           child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
         ),
-        OnRules(child: _AuthorRow(card: card)),
         if (recipe.parent != null)
           OnRules(
             child: Align(
@@ -457,36 +497,49 @@ class _AuthorRow extends StatelessWidget {
   }
 }
 
-/// "Savoury · For 4 people  − +": the kind and the servings scaler.
+/// "Savoury · For 4 people  − +": the kind and the servings scaler. With a
+/// time, "Savoury · 1 h 30 min" and "For 4 people  − +" side by side; on a
+/// narrow page the servings drop to the next line, each on a rule, so neither
+/// is cut in two and the buttons stay with the people they change.
 class _ServingsLine extends StatelessWidget {
-  const _ServingsLine({required this.kind, required this.servings, required this.onServings});
+  const _ServingsLine({required this.kind, required this.servings, this.totalMinutes, required this.onServings});
 
   final String kind;
   final int servings;
+  final int? totalMinutes;
   final ValueChanged<int> onServings;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
+    final style = n.small.copyWith(fontSize: 15, height: 1.3);
     final kindName = kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    Widget scaler(String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Flexible(child: Text(text, style: style)),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: l.fewerPeople,
+              onPressed: servings > 1 ? () => onServings(servings - 1) : null,
+              icon: const Icon(Icons.remove, size: 18),
+            ),
+            IconButton(
+              tooltip: l.morePeople,
+              onPressed: servings < 100 ? () => onServings(servings + 1) : null,
+              icon: const Icon(Icons.add, size: 18),
+            ),
+          ],
+        );
+    final minutes = totalMinutes;
+    if (minutes == null) return scaler('$kindName · ${l.forPeople(servings)}');
+    return Wrap(
+      spacing: 24,
       children: [
-        Flexible(
-          child: Text('$kindName · ${l.forPeople(servings)}', style: n.small.copyWith(fontSize: 15, height: 1.3)),
-        ),
-        const SizedBox(width: 6),
-        IconButton(
-          tooltip: l.fewerPeople,
-          onPressed: servings > 1 ? () => onServings(servings - 1) : null,
-          icon: const Icon(Icons.remove, size: 18),
-        ),
-        IconButton(
-          tooltip: l.morePeople,
-          onPressed: servings < 100 ? () => onServings(servings + 1) : null,
-          icon: const Icon(Icons.add, size: 18),
-        ),
+        OnRules(child: Text('$kindName · ${formatDuration(l, minutes)}', style: style)),
+        OnRules(child: scaler(l.forPeople(servings))),
       ],
     );
   }

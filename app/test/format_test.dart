@@ -1,7 +1,22 @@
+import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/format.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a recipe time in hours and minutes, in each language', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(formatDuration(en, 1), '1 min');
+    expect(formatDuration(en, 45), '45 min');
+    expect(formatDuration(en, 60), '1 h');
+    expect(formatDuration(en, 90), '1 h 30 min');
+    expect(formatDuration(en, 125), '2 h 5 min');
+    expect(formatDuration(en, 10080), '168 h');
+    for (final lang in ['it', 'es', 'fr']) {
+      expect(formatDuration(lookupAppLocalizations(Locale(lang)), 90), '1 h 30 min', reason: lang);
+    }
+  });
+
   // Shorthand: scale [line] from [from] servings to [to] servings.
   String s(String line, int from, int to) => scaleIngredientLine(line, from, to);
 

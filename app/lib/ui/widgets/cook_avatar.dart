@@ -10,24 +10,24 @@ const avatarKeys = ['spoon', 'whisk', 'moka', 'lemon', 'garlic'];
 
 /// The inks an avatar can be drawn in (`profiles.avatar_color`), on the day
 /// notebook. Every ink is text-safe on the paper (WCAG contrast on eggshell):
-/// ink 8.9, tomato 5.5, basil 5.6, saffron 4.7, plum 6.9, olive 5.1.
+/// ink 8.9, tomato 5.2, basil 5.1, saffron 5.0, plum 6.9, olive 5.6.
 const avatarColors = <String, Color>{
-  'ink': Palette.indigo,
-  'tomato': Color(0xFFA83C2C),
-  'basil': Color(0xFF2F6A4F),
-  'saffron': Color(0xFF96600C),
+  'ink': Palette.twilightIndigo,
+  'tomato': Palette.deepPeach,
+  'basil': Color(0xFF3A6F57),
+  'saffron': Color(0xFF85600F),
   'plum': Color(0xFF73416B),
-  'olive': Color(0xFF646A2A),
+  'olive': Color(0xFF5E6428),
 };
 
 /// The same inks on the night notebook: lighter, so they read on the dark
-/// paper (contrast on it: ink 10.9, tomato 6.2, basil 7.2, saffron 7.3,
-/// plum 6.5, olive 7.8).
+/// paper (contrast on it: ink 11.5, tomato 6.2, basil 7.3, saffron 9.0,
+/// plum 6.5, olive 7.9).
 const avatarColorsNight = <String, Color>{
   'ink': Palette.nightInk,
-  'tomato': Color(0xFFEF9A85),
-  'basil': Color(0xFF8FC9A9),
-  'saffron': Color(0xFFE3B866),
+  'tomato': Color(0xFFEC9A84),
+  'basil': Color(0xFF9CC7B1),
+  'saffron': Palette.apricotCream,
   'plum': Color(0xFFD9A2CF),
   'olive': Color(0xFFC5C97F),
 };
@@ -102,8 +102,8 @@ class CookAvatar extends StatelessWidget {
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 40, this.color, this.semanticLabel}) : coloured = false;
 
-  /// In the app icon's colours (red spoon, yellow pencil) instead of one ink;
-  /// the one-ink version keeps the spoon paler so the pencil reads on top.
+  /// In the app icon's colours (green knife, yellow pencil, orange spoon)
+  /// instead of one ink; the one-ink version draws the details paler.
   /// Flat and bright, so it reads on day and night paper.
   const AppLogo.coloured({super.key, this.size = 40, this.semanticLabel})
       : coloured = true,

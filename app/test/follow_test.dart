@@ -3,6 +3,7 @@ import 'dart:ui' show PictureRecorder;
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
@@ -15,8 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/fake_repository.dart';
 import 'shell_test.dart' show pumpNotebook;
 
-/// "Find people", on the title line ("Find people ›") or as a big button.
-final _findPeople = find.textContaining('Find people');
+/// "Find people", on the title line ("Find people ›", or "›" by the drawing
+/// where the line is short) or as a big button.
+final _findPeople = find.byWidgetPredicate(
+  (w) => w is Text && ((w.data?.contains('Find people') ?? false) || w.semanticsLabel == 'Find people'),
+);
 
 /// Where [text]'s words stand on the screen.
 double _baseline(WidgetTester tester, Finder text) {
@@ -53,8 +57,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('phone: Friends lists only the recipes of the people I follow, under their drawings',
-      (tester) async {
+  testWidgets('phone: Friends lists only the recipes of the people I follow, under their names', (tester) async {
     final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     expect(tester.takeException(), isNull);
     expect(find.text('Branzino al forno'), findsOneWidget); // Giulia
@@ -62,20 +65,46 @@ void main() {
     expect(find.text('Pizza del venerdì'), findsNothing); // Marco: not followed
     expect(find.text('Ragù del giovedì'), findsNothing); // mine
 
-    // My friends' drawings, each opening their page; nobody else's.
-    expect(_button('Giulia Rossi'), findsOneWidget);
-    expect(_button('Nonna Lia'), findsOneWidget);
-    expect(_button('Marco Bianchi'), findsNothing);
+    // My friends, drawing and name, each opening their page; nobody else.
+    // Only two, so no "See all".
+    expect(find.widgetWithText(PersonRow, 'Giulia Rossi'), findsOneWidget);
+    expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
+    expect(find.text('Marco Bianchi'), findsNothing);
+    expect(find.textContaining('See all'), findsNothing);
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
-    // "Find people" is on the title line, not at the end of the drawings.
+    // "Find people" is on the title line, above my friends.
     expect(_findPeople, findsOneWidget);
-    expect(find.descendant(of: find.byType(ListView), matching: _findPeople), findsNothing);
+    expect(tester.getRect(_findPeople).bottom,
+        lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
 
-    await tester.tap(_button('Giulia Rossi'));
+    await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
     await tester.pumpAndSettle();
     expect(_top(router), '/user/u2');
     expect(find.text('Giulia Rossi'), findsWidgets);
+  });
+
+  testWidgets('phone: past three friends, Friends lists three and "See all" opens the rest', (tester) async {
+    repo.follows.addAll(['u4', 'u5']); // four people
+    final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PersonRow), findsNWidgets(3));
+    final seeAll = find.text('See all 4 people ›');
+    expect(seeAll, findsOneWidget);
+    // Under the last friend, its words in line with their names, above the recipes.
+    final last = tester.getRect(find.byType(PersonRow).last);
+    expect(tester.getRect(seeAll).top, greaterThanOrEqualTo(last.bottom));
+    expect(
+        tester.getRect(seeAll).left,
+        closeTo(tester.getRect(find.descendant(of: find.byType(PersonRow), matching: find.text('Giulia Rossi'))).left,
+            0.5));
+    expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
+    expect(_button('See all 4 people'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    await tester.tap(seeAll);
+    await tester.pumpAndSettle();
+    expect(_top(router), '/people');
   });
 
   testWidgets('wide: Friends lists my friends on the left, their recipes on the right', (tester) async {
@@ -91,7 +120,8 @@ void main() {
     final titleWords = find.descendant(of: find.byType(PageTitle), matching: find.text('Friends'));
     expect(_baseline(tester, _findPeople), closeTo(_baseline(tester, titleWords), 0.5), reason: 'on the title line');
     expect(tester.getRect(_findPeople).left, greaterThan(tester.getRect(titleWords).right));
-    expect(tester.getRect(_findPeople).bottom, lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
+    expect(tester.getRect(_findPeople).bottom,
+        lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
 
     // Right page: all their recipes, savoury and sweet together; no one else's.
     expect(find.text('Branzino al forno'), findsOneWidget); // Giulia, savoury
@@ -164,6 +194,24 @@ void main() {
       expect(find.text('Sign out'), findsOneWidget);
     });
   }
+
+  Finder kindUnder(String title) =>
+      find.descendant(of: find.widgetWithText(RecipeRow, title), matching: find.text('Savoury'));
+
+  testWidgets('wide: under the Savoury heading, my recipes do not say savoury again', (tester) async {
+    await pumpNotebook(tester, location: '/mine');
+    expect(find.text('Savoury'), findsOneWidget); // the heading
+    expect(kindUnder('Ragù del giovedì'), findsNothing);
+  });
+
+  testWidgets('phone: All says each recipe\'s kind, one kind does not', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
+    expect(kindUnder('Ragù del giovedì'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Savoury'));
+    await tester.pumpAndSettle();
+    expect(kindUnder('Ragù del giovedì'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   group('People', () {
     // A person is listed twice when suggested: among the suggestions and

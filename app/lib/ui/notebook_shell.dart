@@ -24,11 +24,12 @@ const double notebookWideBreakpoint = 900;
 
 /// The open notebook lying on the table, around every signed-in page.
 ///
-/// Wide: a two-page spread bound with twin wire rings in the middle, a few
+/// Wide: a two-page spread bound with flat indigo rings in the middle, a few
 /// pages showing underneath; coloured index tabs stick out of the right edge, the
-/// open one page-coloured and joined to the page. Phone: one page, the tabs
-/// as narrow strips down its right edge. The logo (home) and, inside the
-/// notebook, a back arrow sit in the left page's margin.
+/// open one page-coloured and joined to the page. Phone: one page, rings off
+/// its left edge, the tabs along its bottom with New recipe in the middle.
+/// The logo (home) and, inside the notebook, a back arrow sit in the left
+/// page's margin; on a phone What is this? and the day/night switch too.
 class NotebookShell extends StatefulWidget {
   const NotebookShell({super.key, required this.child});
 
@@ -42,7 +43,7 @@ class NotebookShell extends StatefulWidget {
     if (path == '/friends' || path == '/people') return NotebookTab.friends;
     if (path == '/search') return NotebookTab.search;
     if (path == '/favorites') return NotebookTab.favorites;
-    if (path == '/new') return NotebookTab.newRecipe;
+    if (path == '/new' || path == '/new/write') return NotebookTab.newRecipe;
     if (path == '/about') return NotebookTab.about;
     return null;
   }
@@ -94,7 +95,9 @@ class _NotebookShellState extends State<NotebookShell> {
   void _onRoute({bool first = false}) {
     final router = _router;
     if (router == null) return;
-    final path = router.routerDelegate.currentConfiguration.uri.path;
+    // The page on top: a pushed page (a new recipe, a recipe) leaves the
+    // configuration's uri at the page underneath.
+    final path = router.state.uri.path;
     final tab = NotebookShell.tabFor(path, _myIdOrNull()) ?? _tab;
     final face = NotebookShell.faceFor(path);
     if (first) {
@@ -135,7 +138,11 @@ class _NotebookShellState extends State<NotebookShell> {
       case NotebookTab.favorites:
         router.go('/favorites');
       case NotebookTab.newRecipe:
-        if (router.routerDelegate.currentConfiguration.uri.path != '/new') router.push('/new');
+        // Already on the New recipe page or writing a new recipe: stay.
+        // From "Make it my way" (/new?from=…) it starts a new one.
+        final here = router.state.uri;
+        final onNew = here.path == '/new/write' || (here.path == '/new' && !here.queryParameters.containsKey('from'));
+        if (!onNew) router.push('/new');
       case NotebookTab.about:
         router.go('/about');
     }
@@ -147,23 +154,39 @@ class _NotebookShellState extends State<NotebookShell> {
     final still = MediaQuery.disableAnimationsOf(context);
     const opening = Duration(milliseconds: 420);
     const curve = Curves.easeInOutCubic;
+    // Read above the Scaffold, which hides the keyboard from what it holds.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: n.table,
       body: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth >= notebookWideBreakpoint;
+          // On a phone, while the keyboard is up, the tabs make way for the
+          // page: no stray tap on one just above the keys leaves what is being written.
+          final tabsShown = wide || !typing;
           final layout = NotebookLayout(wide: wide, child: const SizedBox());
           final open = _face == NotebookFace.open;
-          // The table shows around the notebook; the tabs stick out on the right.
+          // The table shows around the notebook; the tabs stick out on the
+          // right, or on a phone along the bottom.
           final spread = wide
               ? Rect.fromLTRB(24, 20, box.maxWidth - 24 - _IndexTab.out, box.maxHeight - 26)
-              : Rect.fromLTRB(4, 6, box.maxWidth - _Strip.out - 4, box.maxHeight - 10);
+              : Rect.fromLTRB(
+                  8, 6, box.maxWidth - 8, math.max(6.0, box.maxHeight - (tabsShown ? _BottomTab.bigOut + 4 : 10)));
           // Shut, on a wide screen, the notebook is one page wide, in the middle.
           final shutWidth = math.min(spread.width / 2, spread.height * 0.78);
           final book = open || !wide
               ? spread
               : Rect.fromLTWH((box.maxWidth - shutWidth - _IndexTab.out) / 2, spread.top, shutWidth, spread.height);
           final duration = still ? Duration.zero : opening;
+          final tabs = _Tabs(
+            wide: wide,
+            active: switch (_face) {
+              NotebookFace.front => null,
+              NotebookFace.back => wide ? NotebookTab.about : null,
+              NotebookFace.open => _tab,
+            },
+            onOpen: _open,
+          );
 
           final Widget face = switch (_face) {
             // Laid out at its full size while it opens, so the pages never
@@ -196,25 +219,26 @@ class _NotebookShellState extends State<NotebookShell> {
                   left: book.left,
                   top: book.top,
                   width: layout.marginX < 48 ? 48 : layout.marginX,
-                  child: _MarginMarks(canPop: _canPop),
+                  child: _MarginMarks(canPop: _canPop, wide: wide, onAbout: () => _open(NotebookTab.about)),
                 ),
-              AnimatedPositioned(
-                duration: duration,
-                curve: curve,
-                left: book.right - _IndexTab.under,
-                top: book.top + (wide ? 22 : 10),
-                bottom: wide ? 26 : 4,
-                width: (wide ? _IndexTab.out : _Strip.out) + _IndexTab.under,
-                child: _Tabs(
-                  wide: wide,
-                  active: switch (_face) {
-                    NotebookFace.front => null,
-                    NotebookFace.back => NotebookTab.about,
-                    NotebookFace.open => _tab,
-                  },
-                  onOpen: _open,
+              if (wide)
+                AnimatedPositioned(
+                  duration: duration,
+                  curve: curve,
+                  left: book.right - _IndexTab.under,
+                  top: book.top + 22,
+                  bottom: 26,
+                  width: _IndexTab.out + _IndexTab.under,
+                  child: tabs,
+                )
+              else if (tabsShown)
+                Positioned(
+                  left: book.left,
+                  right: box.maxWidth - book.right,
+                  top: book.bottom - _IndexTab.under,
+                  height: _BottomTab.bigOut + _IndexTab.under,
+                  child: tabs,
                 ),
-              ),
             ],
           );
         }),
@@ -226,7 +250,7 @@ class _NotebookShellState extends State<NotebookShell> {
 // ------------------------------------------------------------- the book
 
 /// The notebook's paper: the pages underneath peeking out at the edges, the
-/// open page(s), and on a spread the shadow of the spine. The child is
+/// open page(s), the shadow of the spine and the rings. The child is
 /// clipped to the paper.
 class _Book extends StatelessWidget {
   const _Book({required this.wide, required this.child});
@@ -237,10 +261,76 @@ class _Book extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
-    return PaperSheet(
-      child: CustomPaint(foregroundPainter: _SpinePainter(n, wide: wide), child: child),
+    // The rings go outside the paper's clip: on a phone they arc off its edge.
+    return CustomPaint(
+      key: const ValueKey('rings'),
+      foregroundPainter: _RingsPainter(n, wide: wide),
+      child: PaperSheet(
+        child: CustomPaint(foregroundPainter: _SpinePainter(n, wide: wide), child: child),
+      ),
     );
   }
+}
+
+/// How far apart the rings are.
+const double _ringPitch = 64;
+
+/// Where the rings go down a page [height] tall: every [_ringPitch], the set
+/// in the middle.
+@visibleForTesting
+List<double> ringCentres(double height) {
+  final count = ((height - _ringPitch) / _ringPitch).floor();
+  final top = (height - (count - 1) * _ringPitch) / 2;
+  return [for (var i = 0; i < count; i++) top + i * _ringPitch];
+}
+
+/// The rings are the cover's indigo; at night a lighter indigo, to show on the table.
+@visibleForTesting
+Color ringColour(Notebook n) => n.isNight ? const Color(0xFF7C80A3) : n.cover;
+
+/// Flat rings, each through a punched hole: across the gap of a spread, or on
+/// a phone from a hole near the page's left edge off to its left.
+class _RingsPainter extends CustomPainter {
+  const _RingsPainter(this.n, {required this.wide});
+
+  final Notebook n;
+  final bool wide;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hole = Paint()..color = n.table;
+    final holeEdge = Paint()
+      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    Paint stroke(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final ring = stroke(ringColour(n));
+    final shade = stroke(n.shadow.withValues(alpha: n.isNight ? 0.4 : 0.18));
+
+    final x = size.width / 2;
+    for (final y in ringCentres(size.height)) {
+      // A spread: from a hole on each side of the gap. A phone: from a hole
+      // near the edge to just off the page.
+      final (a, b, rise) = wide ? (Offset(x - 13, y), Offset(x + 13, y), 8.0) : (Offset(9, y), Offset(-4, y), 7.0);
+      for (final c in wide ? [a, b] : [a]) {
+        final r = Rect.fromCircle(center: c, radius: 2.5);
+        canvas.drawOval(r, hole);
+        canvas.drawOval(r, holeEdge);
+      }
+      final path = Path()
+        ..moveTo(a.dx, a.dy)
+        ..quadraticBezierTo((a.dx + b.dx) / 2, y - rise, b.dx, b.dy);
+      canvas.drawPath(path.shift(const Offset(0, 2.5)), shade);
+      canvas.drawPath(path, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingsPainter old) => old.n != n || old.wide != wide;
 }
 
 class _SpinePainter extends CustomPainter {
@@ -249,14 +339,8 @@ class _SpinePainter extends CustomPainter {
   final Notebook n;
   final bool wide;
 
-  /// The gap between the two pages of a spread, and how far each punched
-  /// hole is from it.
+  /// The gap between the two pages of a spread.
   static const double gap = 12;
-  static const double holeIn = 13;
-
-  /// Between two pairs of rings, and between the two rings of a pair.
-  static const double pitch = 46;
-  static const double twin = 9;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -276,64 +360,27 @@ class _SpinePainter extends CustomPainter {
     final soft = n.shadow.withValues(alpha: n.isNight ? 0.35 : 0.12);
     final left = Rect.fromLTRB(x - gap / 2 - 18, 0, x - gap / 2, size.height);
     final right = Rect.fromLTRB(x + gap / 2, 0, x + gap / 2 + 18, size.height);
-    canvas.drawRect(left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
-    canvas.drawRect(right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
-
-    // Twin wire rings, through a hole in each page.
-    final metal = n.isNight ? const Color(0xFF8E919C) : const Color(0xFF9A9DA6);
-    final edge = n.isNight ? const Color(0xFF4A4D58) : const Color(0xFF6B6E78);
-    final shine = n.isNight ? const Color(0xFFC9CCD4) : const Color(0xFFF1F2F5);
-    final hole = Paint()..color = n.table;
-    final holeEdge = Paint()
-      ..color = n.shadow.withValues(alpha: n.isNight ? 0.6 : 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final shadow = Paint()
-      ..color = n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    Paint wire(Color c, double w) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round;
-    final body = wire(edge, 3.6), face = wire(metal, 2.4), light = wire(shine, 0.9);
-
-    final count = ((size.height - pitch) / pitch).floor();
-    final top = (size.height - (count - 1) * pitch) / 2;
-    for (var i = 0; i < count; i++) {
-      for (final dy in [-twin / 2, twin / 2]) {
-        final y = top + i * pitch + dy;
-        final a = Offset(x - holeIn, y), b = Offset(x + holeIn, y);
-        for (final c in [a, b]) {
-          final r = Rect.fromCenter(center: c, width: 5, height: 5);
-          canvas.drawOval(r, hole);
-          canvas.drawOval(r, holeEdge);
-        }
-        // The ring arches over the gap, from one hole to the other.
-        final ring = Path()
-          ..moveTo(a.dx, a.dy)
-          ..quadraticBezierTo(x, y - 9, b.dx, b.dy);
-        canvas.drawPath(ring.shift(const Offset(0, 3)), shadow);
-        canvas.drawPath(ring, body);
-        canvas.drawPath(ring, face);
-        canvas.drawPath(ring.shift(const Offset(0, -0.8)), light);
-      }
-    }
+    canvas.drawRect(
+        left, Paint()..shader = LinearGradient(colors: [n.shadow.withValues(alpha: 0), soft]).createShader(left));
+    canvas.drawRect(
+        right, Paint()..shader = LinearGradient(colors: [soft, n.shadow.withValues(alpha: 0)]).createShader(right));
   }
 
   @override
   bool shouldRepaint(_SpinePainter old) => old.n != n || old.wide != wide;
 }
 
-/// In the left page's margin: the logo (closes the notebook) and, inside the
-/// notebook, a back arrow.
+/// In the left page's margin: the logo (closes the notebook), inside the
+/// notebook a back arrow, and on a phone What is this? and day/night.
 class _MarginMarks extends StatelessWidget {
-  const _MarginMarks({required this.canPop});
+  const _MarginMarks({required this.canPop, required this.wide, required this.onAbout});
 
   final bool canPop;
+
+  /// On a phone, What is this? ([onAbout]) and the day/night switch are here
+  /// too, under the back arrow: the tabs along the bottom have no room for them.
+  final bool wide;
+  final VoidCallback onAbout;
 
   @override
   Widget build(BuildContext context) {
@@ -366,7 +413,48 @@ class _MarginMarks extends StatelessWidget {
               onPressed: () => context.pop(),
               icon: Icon(Icons.arrow_back, size: 20, color: n.ink),
             ),
+          if (!wide) ...[
+            _MarginButton(label: l.tabAbout, icon: Icons.help_outline, onTap: onAbout),
+            _MarginButton(
+              key: const ValueKey('theme-switch'),
+              label: n.isNight ? l.themeLight : l.themeDark,
+              toggled: n.isNight,
+              icon: n.isNight ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              onTap: () => themeMode.choose(n.isNight ? Brightness.light : Brightness.dark),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// A small pencil drawing in the margin that does something when tapped.
+class _MarginButton extends StatelessWidget {
+  const _MarginButton({super.key, required this.label, required this.icon, required this.onTap, this.toggled});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool? toggled;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    return Semantics(
+      button: true,
+      toggled: toggled,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          child: SizedBox.square(dimension: 44, child: Icon(icon, size: 20, color: n.pencil)),
+        ),
       ),
     );
   }
@@ -436,27 +524,19 @@ class _Tabs extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
 
+    if (!wide) return _BottomTabs(active: active, onOpen: onOpen);
+
     Widget tab(NotebookTab t, String label, {Widget? leading}) {
       final i = t.index;
-      return wide
-          ? _IndexTab(
-              key: ValueKey(t),
-              label: label,
-              leading: leading,
-              color: n.tabs[i],
-              onColor: n.onTabs[i],
-              active: active == t,
-              onTap: () => onOpen(t),
-            )
-          : _Strip(
-              key: ValueKey(t),
-              label: label,
-              leading: leading,
-              color: n.tabs[i],
-              onColor: n.onTabs[i],
-              active: active == t,
-              onTap: () => onOpen(t),
-            );
+      return _IndexTab(
+        key: ValueKey(t),
+        label: label,
+        leading: leading,
+        color: n.tabs[i],
+        onColor: n.onTabs[i],
+        active: active == t,
+        onTap: () => onOpen(t),
+      );
     }
 
     // My recipes carries my drawing and my name, so it is easy to tell from
@@ -466,39 +546,98 @@ class _Tabs extends StatelessWidget {
       builder: (context, me, _) => tab(
         NotebookTab.mine,
         myRecipesTitle(me, l.tabMine),
-        leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: wide ? 26 : 24),
+        leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 26),
       ),
     );
 
-    final tabs = [
-      tab(NotebookTab.search, l.tabSearch),
-      mine,
-      tab(NotebookTab.friends, l.tabFriends),
-      tab(NotebookTab.favorites, l.tabSaved),
-      tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
-      tab(NotebookTab.about, l.tabAbout),
-    ];
-
     return FocusTraversalGroup(
-      child: LayoutBuilder(builder: (context, box) {
-        // Phones: the strips share the height, but never get below a finger's width.
-        const gap = 5.0;
-        final stripHeight = wide
-            ? _IndexTab.height
-            : ((box.maxHeight - _ThemeSwitch.height - gap * (tabs.length + 1)) / tabs.length).clamp(48.0, 124.0);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final t in tabs)
-              Padding(
-                padding: EdgeInsets.only(bottom: wide ? 6 : gap),
-                child: SizedBox(height: wide ? _IndexTab.height : stripHeight, child: t),
-              ),
-            const Spacer(),
-            _ThemeSwitch(wide: wide),
-          ],
-        );
-      }),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in [
+            tab(NotebookTab.search, l.tabSearch),
+            mine,
+            tab(NotebookTab.friends, l.tabFriends),
+            tab(NotebookTab.favorites, l.tabSaved),
+            tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
+            tab(NotebookTab.about, l.tabAbout),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: SizedBox(height: _IndexTab.height, child: t),
+            ),
+          const Spacer(),
+          const _ThemeSwitch(),
+        ],
+      ),
+    );
+  }
+}
+
+/// On a phone, the tabs along the bottom of the page: Search, Mine, then New
+/// recipe in the middle, bigger, then Friends and Saved. What is this? and
+/// the day/night switch are in the margin instead.
+class _BottomTabs extends StatelessWidget {
+  const _BottomTabs({required this.active, required this.onOpen});
+
+  final NotebookTab? active;
+  final ValueChanged<NotebookTab> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+
+    Widget tab(NotebookTab t, String label, Widget icon, {String? text, bool big = false}) {
+      final i = t.index;
+      return _BottomTab(
+        key: ValueKey(t),
+        label: label,
+        text: text ?? label,
+        icon: icon,
+        big: big,
+        color: n.tabs[i],
+        onColor: n.onTabs[i],
+        active: active == t,
+        onTap: () => onOpen(t),
+      );
+    }
+
+    Widget plain(IconData icon) => Icon(icon, size: 20);
+
+    final mine = ValueListenableBuilder(
+      valueListenable: myProfile,
+      builder: (context, me, _) => tab(
+        NotebookTab.mine,
+        myRecipesTitle(me, l.tabMine),
+        me == null
+            ? plain(Icons.menu_book_outlined)
+            : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 22),
+      ),
+    );
+
+    const gap = 4.0;
+    Widget small(Widget t) => Expanded(child: SizedBox(height: _BottomTab.out + _IndexTab.under, child: t));
+    return FocusTraversalGroup(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          small(tab(NotebookTab.search, l.tabSearch, plain(Icons.search))),
+          const SizedBox(width: gap),
+          small(mine),
+          const SizedBox(width: gap),
+          SizedBox(
+            width: _BottomTab.bigWidth,
+            height: _BottomTab.bigOut + _IndexTab.under,
+            child: tab(NotebookTab.newRecipe, '+ ${l.newRecipe}', const Icon(Icons.add, size: 28),
+                text: l.newRecipe, big: true),
+          ),
+          const SizedBox(width: gap),
+          small(tab(NotebookTab.friends, l.tabFriends, plain(Icons.people_outline))),
+          const SizedBox(width: gap),
+          small(tab(NotebookTab.favorites, l.tabSaved, plain(Icons.favorite_border))),
+        ],
+      ),
     );
   }
 }
@@ -550,6 +689,7 @@ class _IndexTabState extends State<_IndexTab> {
       button: true,
       selected: active,
       label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: AnimatedPadding(
         duration: still ? Duration.zero : const Duration(milliseconds: 140),
@@ -610,50 +750,67 @@ class _IndexTabState extends State<_IndexTab> {
 
 /// The page's shadow on a closed tab, where it comes out from under the page.
 class _TabShadePainter extends CustomPainter {
-  const _TabShadePainter(this.color);
+  const _TabShadePainter(this.color, {this.top = false});
 
   final Color color;
 
+  /// Along the top edge (a tab under the page's bottom), not the left.
+  final bool top;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final r = Rect.fromLTWH(0, 0, 7, size.height);
+    final r = top ? Rect.fromLTWH(0, 0, size.width, 7) : Rect.fromLTWH(0, 0, 7, size.height);
     canvas.drawRect(
       r,
-      Paint()..shader = LinearGradient(colors: [color, color.withValues(alpha: 0)]).createShader(r),
+      Paint()
+        ..shader = LinearGradient(
+          begin: top ? Alignment.topCenter : Alignment.centerLeft,
+          end: top ? Alignment.bottomCenter : Alignment.centerRight,
+          colors: [color, color.withValues(alpha: 0)],
+        ).createShader(r),
     );
   }
 
   @override
-  bool shouldRepaint(_TabShadePainter old) => old.color != color;
+  bool shouldRepaint(_TabShadePainter old) => old.color != color || old.top != top;
 }
 
-/// A tab on a phone: a narrow strip down the page's right edge, its label
-/// written sideways.
-class _Strip extends StatefulWidget {
-  const _Strip({
+/// A tab on a phone: out of the page's bottom edge, a drawing over a word.
+/// Closed tabs come out from under the page; the open one is page-coloured
+/// and joins the page. [big] is New recipe, wider and longer than the rest.
+class _BottomTab extends StatefulWidget {
+  const _BottomTab({
     super.key,
     required this.label,
+    required this.text,
+    required this.icon,
     required this.color,
     required this.onColor,
     required this.active,
     required this.onTap,
-    this.leading,
+    this.big = false,
   });
 
-  static const double out = 44;
+  /// How far a tab sticks out below the page; New recipe further, and wider.
+  static const double out = 50;
+  static const double bigOut = 60;
+  static const double bigWidth = 84;
 
+  /// What screen readers say; [text] is what is written on it.
   final String label;
+  final String text;
+  final Widget icon;
   final Color color;
   final Color onColor;
   final bool active;
   final VoidCallback onTap;
-  final Widget? leading;
+  final bool big;
 
   @override
-  State<_Strip> createState() => _StripState();
+  State<_BottomTab> createState() => _BottomTabState();
 }
 
-class _StripState extends State<_Strip> {
+class _BottomTabState extends State<_BottomTab> {
   bool _focused = false;
 
   @override
@@ -661,20 +818,22 @@ class _StripState extends State<_Strip> {
     final n = context.notebook;
     final active = widget.active;
     final fg = active ? n.ink : widget.onColor;
-    const radius = BorderRadius.horizontal(right: Radius.circular(7));
+    const radius = BorderRadius.vertical(bottom: Radius.circular(7));
     final showRing = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    final label = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: 13, height: 1.2);
+    final style = n.small.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.2);
 
     return Semantics(
       button: true,
       selected: active,
       label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: widget.label,
         excludeFromSemantics: true,
         child: Padding(
-          padding: EdgeInsets.only(left: active ? 0 : _IndexTab.under),
+          // Closed tabs start at the page's edge, the open one under the page.
+          padding: EdgeInsets.only(top: active ? 0 : _IndexTab.under),
           child: Material(
             color: active ? n.paper : widget.color,
             shape: const RoundedRectangleBorder(borderRadius: radius),
@@ -683,24 +842,25 @@ class _StripState extends State<_Strip> {
               onTap: widget.onTap,
               onFocusChange: (f) => setState(() => _focused = f),
               child: CustomPaint(
-                painter: active ? null : _TabShadePainter(n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.22)),
+                painter:
+                    active ? null : _TabShadePainter(n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.22), top: true),
                 child: Container(
-                  foregroundDecoration: showRing
-                      ? BoxDecoration(border: Border.all(color: fg, width: 2), borderRadius: radius)
-                      : null,
-                  padding: EdgeInsets.only(left: active ? _IndexTab.under : 0, top: 8, bottom: 8),
-                  alignment: Alignment.topCenter,
+                  foregroundDecoration:
+                      showRing ? BoxDecoration(border: Border.all(color: fg, width: 2), borderRadius: radius) : null,
+                  padding: EdgeInsets.fromLTRB(3, active ? _IndexTab.under + 4 : 4, 3, 4),
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (widget.leading != null) ...[widget.leading!, const SizedBox(height: 6)],
-                      Expanded(
-                        child: RotatedBox(
-                          quarterTurns: 1,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(widget.label, maxLines: 1, style: label),
+                      IconTheme.merge(data: IconThemeData(color: fg), child: widget.icon),
+                      const SizedBox(height: 2),
+                      // A word a little too long is written smaller; a long name is cut short.
+                      Flexible(
+                        child: LayoutBuilder(
+                          builder: (context, box) => FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
+                              child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
                             ),
                           ),
                         ),
@@ -719,11 +879,9 @@ class _StripState extends State<_Strip> {
 
 /// The sun/moon switch at the bottom of the tabs: day or night notebook.
 class _ThemeSwitch extends StatelessWidget {
-  const _ThemeSwitch({required this.wide});
+  const _ThemeSwitch();
 
   static const double height = 46;
-
-  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -731,22 +889,24 @@ class _ThemeSwitch extends StatelessWidget {
     final n = context.notebook;
     final night = n.isNight;
     final label = night ? l.themeLight : l.themeDark;
+    void flip() => themeMode.choose(night ? Brightness.light : Brightness.dark);
     return Padding(
       padding: const EdgeInsets.only(left: _IndexTab.under),
       child: SizedBox(
-        width: wide ? 58 : _Strip.out,
+        width: 58,
         height: height,
         child: Semantics(
           button: true,
           toggled: night,
           label: label,
+          onTap: flip,
           excludeSemantics: true,
           child: Tooltip(
             message: label,
             excludeFromSemantics: true,
             child: IconButton(
               key: const ValueKey('theme-switch'),
-              onPressed: () => themeMode.choose(night ? Brightness.light : Brightness.dark),
+              onPressed: flip,
               style: IconButton.styleFrom(
                 backgroundColor: n.toggleTab,
                 padding: EdgeInsets.zero,

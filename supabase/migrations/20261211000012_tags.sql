@@ -7,6 +7,8 @@
 -- recipe ("Vegetarian") or for a person ("Veggie lover"), live in the app.
 -- Most keys are for both; the last three are for profiles only.
 -- To change the list, replace the two functions below (and the app's lists).
+-- Taking a key away or renaming it must also rewrite the rows that carry it,
+-- in the same migration: the checks run again whenever such a row is saved.
 
 create function public.recipe_tag_keys()
 returns text[]
@@ -87,7 +89,7 @@ begin
 end;
 $$;
 
--- Same columns as 007 with tags appended, so dependants stay valid.
+-- Same columns as 20261211000001 with tags appended, so dependants stay valid.
 create or replace view public.recipe_cards
 with (security_invoker = true)
 as
@@ -112,6 +114,8 @@ select
   (select count(*) from public.comments c where c.recipe_id = r.id)    as comment_count,
   (select count(*) from public.recipes f where f.parent_recipe_id = r.id) as fork_count,
   r.source_url,
+  r.icon_color,
+  r.total_minutes,
   r.tags
 from public.recipes r
 join public.profiles p on p.id = r.author_id;

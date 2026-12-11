@@ -35,14 +35,14 @@ void main() {
     await tester.pumpWidget(_app(const CookAvatar(avatarKey: 'cleaver', colorKey: 'neon')));
     final svg = _svg(tester);
     expect(_asset(svg), 'assets/avatars/spoon.svg');
-    expect(svg.colorFilter, const ColorFilter.mode(Palette.indigo, BlendMode.srcIn));
+    expect(svg.colorFilter, const ColorFilter.mode(Palette.twilightIndigo, BlendMode.srcIn));
     expect(tester.getSize(find.byType(CookAvatar)), const Size.square(40));
   });
 
   testWidgets('the logo renders, in ink unless told otherwise', (tester) async {
     await tester.pumpWidget(_app(const AppLogo(size: 32)));
     expect(_asset(_svg(tester)), 'assets/logo.svg');
-    expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.indigo, BlendMode.srcIn));
+    expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.twilightIndigo, BlendMode.srcIn));
     expect(tester.getSize(find.byType(AppLogo)), const Size.square(32));
 
     await tester.pumpWidget(_app(const AppLogo(color: Palette.eggshell)));

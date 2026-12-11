@@ -10,11 +10,21 @@ import 'widgets/recipe_icon.dart';
 
 /// One recipe in a list, written across two lines of the page: its drawing
 /// standing on the rule, the title in handwriting, the author in pencil.
+/// Without an author it says sweet or savoury instead, unless [showKind] is
+/// off (the list already sits under a "Savoury" or "Sweet" heading): then the
+/// title alone stands on the rule beside the drawing.
 class RecipeRow extends StatelessWidget {
-  const RecipeRow({super.key, required this.recipe, this.showAuthor = true, this.onReturn});
+  const RecipeRow({
+    super.key,
+    required this.recipe,
+    this.showAuthor = true,
+    this.showKind = true,
+    this.onReturn,
+  });
 
   final RecipeCard recipe;
   final bool showAuthor;
+  final bool showKind;
 
   /// Called after coming back from the recipe's page (to refresh lists).
   final VoidCallback? onReturn;
@@ -24,7 +34,9 @@ class RecipeRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     final kind = recipe.kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
-    final meta = showAuthor ? recipe.authorDisplayName : kind;
+    final meta = showAuthor ? recipe.authorDisplayName : (showKind ? kind : null);
+
+    final title = Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle);
 
     Widget line(Widget child) => SizedBox(
           height: Rules.pitch,
@@ -44,20 +56,16 @@ class RecipeRow extends StatelessWidget {
             // The drawing spans both lines, standing on the second rule.
             Padding(
               padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
-              child: RecipeIcon(recipe.iconKey, size: 32),
+              child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: 32),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                // A title alone goes on the second line, beside the drawing.
                 children: [
-                  line(Text(recipe.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.listTitle)),
-                  line(Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: n.small,
-                  )),
+                  line(meta == null ? const Text('') : title),
+                  line(meta == null ? title : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small)),
                 ],
               ),
             ),
@@ -100,6 +108,7 @@ List<Widget> recipeLines(
   bool loading = false,
   Object? error,
   bool showAuthor = true,
+  bool showKind = true,
   VoidCallback? onReturn,
 }) {
   if (recipes.isEmpty) {
@@ -107,11 +116,13 @@ List<Widget> recipeLines(
     if (error != null) return [PencilNote(AppLocalizations.of(context).genericError)];
     return [PencilNote(emptyText)];
   }
-  // A blank line between two recipes, so each reads as one entry.
+  // A blank line between two recipes, so each reads as one entry. A title
+  // alone already has the blank line above it in its own row.
+  final spaced = showAuthor || showKind;
   return [
     for (final (i, r) in recipes.indexed) ...[
-      if (i > 0) Gap(1, ValueKey('gap-${r.id}')),
-      RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, onReturn: onReturn),
+      if (i > 0 && spaced) Gap(1, ValueKey('gap-${r.id}')),
+      RecipeRow(key: ValueKey(r.id), recipe: r, showAuthor: showAuthor, showKind: showKind, onReturn: onReturn),
     ],
     if (loading) const LoadingLine(),
   ];
@@ -185,5 +196,76 @@ class RecipePager extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     super.dispose();
+  }
+}
+
+/// A list shows the "Find by name" line from this many recipes on.
+const kFilterFrom = 13;
+
+const _plain = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
+  'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
+  // Phones type ’ where a title may have ' (all'amatriciana), and the other way round.
+  '’': "'", '‘': "'", 'ʼ': "'",
+};
+
+/// [s] in lower case without accents, ligatures or curly apostrophes, so
+/// "Tiramisù" and "tiramisu" meet.
+@visibleForTesting
+String foldForFilter(String s) =>
+    s.toLowerCase().split('').map((ch) => _plain[ch] ?? ch).join();
+
+/// Anything between words: spaces and punctuation, but not letters (with
+/// their accents), digits, symbols such as 🎄, or the apostrophe inside a
+/// word (all'amatriciana).
+final _between = RegExp(r"[^\p{L}\p{M}\p{N}\p{So}']+", unicode: true);
+
+/// Single quotes around a word ('pasta'), not the apostrophe inside one.
+final _quotes = RegExp(r"^'+|'+$");
+
+/// The words of [query], folded: what every match must contain.
+List<String> _filterWords(String query) => [
+      for (final w in foldForFilter(query).split(_between))
+        if (w.replaceAll(_quotes, '') case final word when word.isNotEmpty) word,
+    ];
+
+bool _hasAll(RecipeCard recipe, List<String> words) {
+  final text = foldForFilter('${recipe.title} ${recipe.description ?? ''}');
+  return words.every(text.contains);
+}
+
+/// Whether every word of [query] is in the recipe's title or description,
+/// ignoring case and accents. A blank query matches every recipe. Screens
+/// filter a whole list with [filterRecipes].
+@visibleForTesting
+bool matchesFilter(RecipeCard recipe, String query) => _hasAll(recipe, _filterWords(query));
+
+/// The [recipes] that match [query], in their order. The query is read once.
+List<RecipeCard> filterRecipes(Iterable<RecipeCard> recipes, String query) {
+  final words = _filterWords(query);
+  return [for (final r in recipes) if (_hasAll(r, words)) r];
+}
+
+/// The "Find by name" line over a long list: narrows it as you type.
+class ListFilter extends StatelessWidget {
+  const ListFilter({super.key, required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return RuledField(
+      controller: controller,
+      hint: AppLocalizations.of(context).filterHint,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      textCapitalization: TextCapitalization.none,
+      prefix: Icon(Icons.search, size: 20, color: context.notebook.pencil),
+    );
   }
 }

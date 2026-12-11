@@ -47,6 +47,17 @@ class Profile {
       );
 }
 
+/// The longest a recipe can take, in minutes: a week (recipes.total_minutes).
+const maxTotalMinutes = 7 * 24 * 60;
+
+/// [value] rounded to whole minutes if it is a recipe time (1 minute to a
+/// week), else null.
+int? validTotalMinutes(Object? value) {
+  if (value is! num || !value.isFinite) return null;
+  final m = value.round();
+  return m >= 1 && m <= maxTotalMinutes ? m : null;
+}
+
 /// Values of recipes.kind.
 abstract final class RecipeKind {
   static const savoury = 'savoury';
@@ -86,6 +97,13 @@ abstract final class RecipeIcons {
   static String fallback(String kind) => kind == RecipeKind.sweet ? 'cake' : 'pot';
 }
 
+/// Values of recipes.icon_color: the avatar inks (checked by the database).
+/// A recipe without one is drawn in [RecipeIconColors.ink], the notebook's.
+abstract final class RecipeIconColors {
+  static const ink = 'ink';
+  static const all = [ink, 'tomato', 'basil', 'saffron', 'plum', 'olive'];
+}
+
 /// Values of recipes.utensils: a fixed set (checked by the database).
 abstract final class Utensil {
   static const all = [
@@ -119,8 +137,16 @@ class RecipeCard {
   final String kind;
   final int servings;
 
+  /// How long it takes, preparation and cooking together, in minutes
+  /// (1 to [maxTotalMinutes]); null when the author didn't say.
+  final int? totalMinutes;
+
   /// A key from [RecipeIcons.all], or null to use the kind's default.
   final String? icon;
+
+  /// The ink its drawing is in: a key from [RecipeIconColors.all], never
+  /// [RecipeIconColors.ink]; null for the notebook's ink.
+  final String? iconColor;
 
   /// Keys from [Utensil.all], in the author's order.
   final List<String> utensils;
@@ -157,7 +183,9 @@ class RecipeCard {
     this.description,
     required this.kind,
     required this.servings,
+    this.totalMinutes,
     this.icon,
+    this.iconColor,
     this.utensils = const [],
     this.tags = const [],
     required this.cookedCount,
@@ -180,7 +208,11 @@ class RecipeCard {
         description: m['description'] as String?,
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
+        totalMinutes: validTotalMinutes(m['total_minutes']),
         icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
+        iconColor: RecipeIconColors.all.contains(m['icon_color']) && m['icon_color'] != RecipeIconColors.ink
+            ? m['icon_color'] as String
+            : null,
         utensils: [
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,

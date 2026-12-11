@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,11 +6,10 @@ import '../data/models.dart';
 import '../data/recipe_draft.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'leaving/unsaved_work.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
-import 'link/link_recipe_sheet.dart';
-import 'voice/voice_recipe_sheet.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
 import 'tag_names.dart';
@@ -28,21 +28,36 @@ List<String> splitIngredientLines(String text) =>
 List<String> splitSteps(String text) =>
     text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
 
-/// Records a recipe by voice and returns it as a draft. Replaced in tests.
-Future<RecipeDraft?> Function(BuildContext context) recordVoiceRecipe = showVoiceRecipeSheet;
+/// A recipe read from a link, text, screenshots, a PDF or a recording, to
+/// start a new recipe from. Nothing is saved until the person saves.
+class ImportedDraft {
+  const ImportedDraft(this.draft, {this.byVoice = false});
+
+  final RecipeDraft draft;
+
+  /// Recorded by voice, not read from somewhere: says so when it fills the page.
+  final bool byVoice;
+}
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,
-/// and written straight on the page's lines: drawing, title, a few words and
-/// ingredients on the left page; the method and saving on the right.
+/// and written straight on the page's lines: drawing, title and ingredients
+/// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf});
+  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.popWithId = false});
 
   final String? recipeId;
 
   /// "Make it my way": the recipe to start from. Its content fills the page;
   /// nothing is saved until I save, and then as a new recipe linked to it.
   final String? forkOf;
+
+  /// A new recipe that starts filled in with what was read or recorded.
+  final ImportedDraft? imported;
+
+  /// Opened from the New recipe page: saving goes back to it with the new
+  /// recipe's id, and that page opens the recipe in its own place.
+  final bool popWithId;
 
   @override
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
@@ -58,14 +73,24 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   final _description = TextEditingController();
   final _forkNote = TextEditingController();
 
+  /// The time, preparation and cooking together; both empty = not given.
+  final _hours = TextEditingController();
+  final _minutes = TextEditingController();
+
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
   final _tags = <String>{};
 
   String? _kind; // nothing preselected for a new recipe
   String? _icon; // null = the kind's default drawing
+  String? _iconColor; // null = the notebook's ink
   int _servings = 4;
   bool _isFork = false;
+
+  /// "A few words about it" is open: it has words, or was opened to write
+  /// some. Closed, it is one quiet pencil line after the method.
+  bool _aboutOpen = false;
+  bool _aboutJustOpened = false;
 
   /// Where an imported recipe came from; on variations the original's,
   /// kept by the database whatever we send.
@@ -74,16 +99,61 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _loading = true;
   bool _saving = false;
 
+  /// The page as it opened (blank, or the recipe loaded), to tell whether
+  /// leaving would lose anything. Null while it loads. A recipe filled in
+  /// from an import counts as changed: leaving would lose the import.
+  String? _opened;
+
+  /// Saved: leaving loses nothing.
+  bool _saved = false;
+
   @override
   void initState() {
     super.initState();
+    UnsavedWork.watch(this, () => _hasUnsavedWork);
     _init();
   }
+
+  bool get _hasUnsavedWork => !_saved && _opened != null && _snapshot() != _opened;
+
+  /// Everything the page would save, in one string.
+  String _snapshot() => [
+        _title.text,
+        _ingredients.text,
+        _method.text,
+        _description.text,
+        _forkNote.text,
+        _kind,
+        _icon,
+        _iconColor,
+        _servings,
+        _totalMinutes,
+        (_utensils.toList()..sort()).join(','),
+        (_tags.toList()..sort()).join(','),
+        _sourceUrl,
+      ].join('\u0000');
 
   Future<void> _init() async {
     final sourceId = widget.recipeId ?? widget.forkOf;
     if (sourceId == null) {
       setState(() => _loading = false);
+      _opened = _snapshot();
+      final imported = widget.imported;
+      if (imported != null) {
+        // After the first frame: the kind field must exist to be filled.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final l = AppLocalizations.of(context);
+          _fillFromDraft(
+            imported.draft,
+            imported.byVoice
+                ? l.editorVoiceFilled
+                : imported.draft.sourceUrl != null
+                    ? l.editorLinkFilled
+                    : l.editorImportFilled,
+          );
+        });
+      }
       return;
     }
 
@@ -92,11 +162,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       final c = r.card;
       _title.text = c.title;
       _description.text = c.description ?? '';
+      _aboutOpen = _description.text.trim().isNotEmpty;
       // My version starts with nothing changed yet.
       _forkNote.text = widget.recipeId == null ? '' : c.forkNote ?? '';
       _kind = c.kind;
       _icon = c.icon;
+      _iconColor = c.iconColor;
       _servings = c.servings;
+      _setTime(c.totalMinutes);
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
       _utensils.addAll(c.utensils);
@@ -106,33 +179,30 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+    _opened = _snapshot();
     if (mounted) setState(() => _loading = false);
   }
 
   @override
   void dispose() {
-    for (final c in [_title, _ingredients, _method, _description, _forkNote]) {
+    UnsavedWork.unwatch(this);
+    for (final c in [_title, _ingredients, _method, _description, _forkNote, _hours, _minutes]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Records the recipe by voice, then fills the page with what was heard.
-  /// Nothing is saved: the person checks it and saves as usual.
-  Future<void> _recordByVoice() async {
-    final draft = await recordVoiceRecipe(context);
-    if (draft == null || !mounted) return;
-    _fillFromDraft(draft, AppLocalizations.of(context).editorVoiceFilled);
+  /// Shows [minutes] in the hours and minutes boxes (45 → "", "45").
+  void _setTime(int? minutes) {
+    final h = minutes == null ? 0 : minutes ~/ 60, m = minutes == null ? 0 : minutes % 60;
+    _hours.text = h > 0 ? '$h' : '';
+    _minutes.text = m > 0 ? '$m' : '';
   }
 
-  /// Reads a recipe from a link, text, screenshots or a PDF, then fills the
-  /// page and credits the source, if any. Nothing is saved until the person
-  /// saves.
-  Future<void> _importFromLink() async {
-    final draft = await showLinkRecipeSheet(context);
-    if (draft == null || !mounted) return;
-    final l = AppLocalizations.of(context);
-    _fillFromDraft(draft, draft.sourceUrl != null ? l.editorLinkFilled : l.editorImportFilled);
+  /// The boxes in minutes, or null when they are empty (or both 0).
+  int? get _totalMinutes {
+    final total = (int.tryParse(_hours.text) ?? 0) * 60 + (int.tryParse(_minutes.text) ?? 0);
+    return total == 0 ? null : total.clamp(1, maxTotalMinutes);
   }
 
   /// Replaces the page with [draft], including its source: a recording
@@ -141,11 +211,15 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     setState(() {
       _sourceUrl = draft.sourceUrl;
       if (draft.title.isNotEmpty) _title.text = draft.title;
-      if (draft.description.isNotEmpty) _description.text = draft.description;
+      if (draft.description.isNotEmpty) {
+        _description.text = draft.description;
+        _aboutOpen = true;
+      }
       if (draft.ingredients.isNotEmpty) _ingredients.text = draft.ingredients.join('\n');
       if (draft.steps.isNotEmpty) _method.text = draft.steps.join('\n\n');
       _kind = draft.kind;
       _servings = draft.servings;
+      if (draft.totalMinutes != null) _setTime(draft.totalMinutes);
       _utensils
         ..clear()
         ..addAll(draft.utensils.where(Utensil.all.contains));
@@ -167,7 +241,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         description: optional(_description),
         kind: _kind!,
         servings: _servings,
+        totalMinutes: _totalMinutes,
         icon: _icon,
+        iconColor: _iconColor,
         parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
         forkNote: _isFork ? optional(_forkNote) : null,
         ingredients: splitIngredientLines(_ingredients.text).map(Ingredient.new).toList(),
@@ -183,9 +259,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         sourceUrl: _sourceUrl,
       );
       notifyRecipesChanged();
+      _saved = true;
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
-      if (widget.recipeId == null || !context.canPop()) {
+      if (widget.popWithId && widget.recipeId == null && context.canPop()) {
+        context.pop<String>(id);
+      } else if (widget.recipeId == null || !context.canPop()) {
         context.pushReplacement('/recipe/$id');
       } else {
         context.pop(id);
@@ -220,7 +299,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       );
     }
 
-    final heading = PageTitle(widget.recipeId == null ? l.newRecipe : l.editRecipe);
+    // A new recipe starts straight at its drawing and name: the tab already
+    // says New recipe.
+    final heading = widget.recipeId == null ? null : PageTitle(l.editRecipe);
     final fallback = RecipeIcons.fallback(_kind ?? RecipeKind.savoury);
 
     final top = <Widget>[
@@ -238,6 +319,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 selected: _icon,
                 fallback: fallback,
                 onChanged: (key) => setState(() => _icon = key),
+                color: _iconColor,
+                onColorChanged: (c) => setState(() => _iconColor = c),
               ),
             ),
           ),
@@ -250,14 +333,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         maxLines: null,
         validator: (v) => (v == null || v.trim().isEmpty) ? l.required : null,
       ),
-      const Gap(),
-      SectionHeading(l.aboutRecipe),
-      RuledField(controller: _description, minLines: 2, maxLines: null, hint: l.descriptionHint),
       if (_sourceLine(l) case final source?) source,
       const Gap(),
-      _kindPicker(l),
-      const Gap(),
-      _servingsRow(l),
+      _kindAndServings(l),
     ];
 
     final ingredients = <Widget>[
@@ -273,7 +351,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
       const Gap(),
       SectionHeading(l.utensils),
-      PencilNote(l.utensilsHelper),
       _utensilChoices(l),
       const Gap(),
       SectionHeading(l.tags),
@@ -294,6 +371,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         hint: l.methodHint,
         note: l.methodHelper,
       ),
+      const Gap(),
+      ..._about(l),
       if (_isFork) ...[
         const Gap(),
         SectionHeading(l.whatChanged),
@@ -308,21 +387,16 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       ),
     ];
 
-    // Only for a blank page: a recording or an import would replace what is
-    // already there.
-    final voice = widget.recipeId == null && widget.forkOf == null ? _startActions(l) : null;
-
     return Form(
       key: _form,
       child: NotebookPages(
-        left: PageScroll(children: [heading, ...top, ...ingredients]),
+        left: PageScroll(children: [if (heading != null) heading, ...top, ...ingredients]),
         right: PageScroll(children: [
-          if (voice != null) ...[voice, const Gap(2)] else const Gap(3),
+          const Gap(3),
           ...method
         ]),
         phone: PageScroll(children: [
-          heading,
-          if (voice != null) ...[voice, const Gap()],
+          if (heading != null) heading,
           ...top,
           ...ingredients,
           const Gap(),
@@ -332,36 +406,47 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     );
   }
 
-  /// "Record by voice" and "From a link" side by side, under one plain
-  /// note. Each button sits on the rules by itself, so on a narrow page the
-  /// second one drops to the next line and still stands on a rule.
-  Widget _startActions(AppLocalizations l) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PencilNote(l.editorStartNote),
-        const Gap(),
-        Wrap(
-          spacing: 12,
-          children: [
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _recordByVoice,
-                icon: const Icon(Icons.mic_none, size: 20),
-                label: Text(l.editorVoiceButton),
-              ),
-            ),
-            OnRules(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : _importFromLink,
-                icon: const Icon(Icons.link, size: 20),
-                label: Text(l.editorLinkButton),
-              ),
-            ),
-          ],
+  /// A few words about the recipe: open with its field when there are
+  /// words, otherwise one pencil line that opens it, so it does not compete
+  /// with the ingredients and the method.
+  List<Widget> _about(AppLocalizations l) {
+    if (_aboutOpen) {
+      final autofocus = _aboutJustOpened;
+      _aboutJustOpened = false;
+      return [
+        SectionHeading(l.aboutRecipe),
+        RuledField(
+          controller: _description,
+          minLines: 2,
+          maxLines: null,
+          hint: l.descriptionHint,
+          autofocus: autofocus,
         ),
-      ],
-    );
+      ];
+    }
+    final n = context.notebook;
+    return [
+      OnRules(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: PaperTap(
+            onTap: () => setState(() => _aboutOpen = _aboutJustOpened = true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add, size: 16, color: n.pencil),
+                  const SizedBox(width: 6),
+                  // Wraps rather than overflows: long translations, large text.
+                  Flexible(child: Text(l.aboutRecipe, style: n.small.copyWith(color: n.pencil, fontSize: 15))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// "Source: giallozafferano.it", removable unless this is a variation
@@ -432,7 +517,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 
   Widget _servingsRow(AppLocalizations l) {
-    return Row(children: [
+    return Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: Text(l.forPeople(_servings), style: context.notebook.body.copyWith(height: 1.3))),
       const SizedBox(width: 4),
       IconButton(
@@ -448,8 +533,47 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ]);
   }
 
-  /// Savoury or sweet: required, with nothing chosen for a new recipe.
-  Widget _kindPicker(AppLocalizations l) {
+  /// "Time [1] h [30] min": two small blanks on the line, digits only. The
+  /// hours stop at a week, the minutes at 59.
+  Widget _timeRow(AppLocalizations l) {
+    final n = context.notebook;
+    final s = n.body.copyWith(height: 1.3);
+    Widget box(TextEditingController c, String label, int max) => SizedBox(
+          width: 36,
+          child: Semantics(
+            label: label,
+            child: TextField(
+              controller: c,
+              style: s,
+              strutStyle: strutFor(s),
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                TextInputFormatter.withFunction(
+                    (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
+              ],
+              decoration: RuledInputBorder.decoration(style: s, notebook: n),
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(l.time, style: s),
+      const SizedBox(width: 10),
+      box(_hours, l.timeHours, maxTotalMinutes ~/ 60),
+      const SizedBox(width: 4),
+      Text(l.hoursShort, style: s),
+      const SizedBox(width: 10),
+      box(_minutes, l.timeMinutes, 59),
+      const SizedBox(width: 4),
+      Text(l.minutesShort, style: s),
+    ]);
+  }
+
+  /// Savoury or sweet (required, with nothing chosen for a new recipe), the
+  /// servings and the time on one line. Each sits on the rules by itself, so
+  /// on a narrow page they drop to the next line and still stand on a rule.
+  Widget _kindAndServings(AppLocalizations l) {
     final n = context.notebook;
     return FormField<String>(
       key: _kindField,
@@ -458,15 +582,22 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       builder: (field) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OnRules(
-            child: WordChoice<String>(
-              options: [(RecipeKind.savoury, l.kindSavoury), (RecipeKind.sweet, l.kindSweet)],
-              selected: field.value,
-              onSelected: (v) {
-                setState(() => _kind = v);
-                field.didChange(v);
-              },
-            ),
+          Wrap(
+            spacing: 32,
+            children: [
+              OnRules(
+                child: WordChoice<String>(
+                  options: [(RecipeKind.savoury, l.kindSavoury), (RecipeKind.sweet, l.kindSweet)],
+                  selected: field.value,
+                  onSelected: (v) {
+                    setState(() => _kind = v);
+                    field.didChange(v);
+                  },
+                ),
+              ),
+              OnRules(child: _servingsRow(l)),
+              OnRules(child: _timeRow(l)),
+            ],
           ),
           if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
         ],

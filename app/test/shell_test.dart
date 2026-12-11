@@ -1,9 +1,14 @@
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
+import 'package:cookbook/ui/home_screen.dart';
+import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
+import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +56,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+  for (final (name, size) in [('wide', const Size(1440, 900))]) {
     testWidgets('$name: opens on the cover; the tabs open their pages, and the open one is marked', (tester) async {
       final router = await pumpNotebook(tester, size: size);
       expect(tester.takeException(), isNull);
@@ -101,6 +106,210 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, '/');
       expect(cover, findsOneWidget);
+    });
+  }
+
+  testWidgets('phone: the tabs run along the bottom, New recipe in the middle', (tester) async {
+    final router = await pumpNotebook(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    expect(cover, findsOneWidget);
+
+    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites'];
+    for (final label in labels) {
+      expect(tab(label), findsOneWidget, reason: label);
+      expect(isSelected(tester, tab(label)), isFalse, reason: label);
+      expect(tester.getSize(tab(label)).height, greaterThanOrEqualTo(48), reason: label);
+      // Written the right way up.
+      expect(find.ancestor(of: tab(label), matching: find.byType(RotatedBox)), findsNothing, reason: label);
+      expect(find.descendant(of: tab(label), matching: find.byType(RotatedBox)), findsNothing, reason: label);
+    }
+    // Left to right, in this order, along the bottom of the screen.
+    final xs = [for (final label in labels) tester.getCenter(tab(label)).dx];
+    expect(xs, orderedEquals([...xs]..sort()));
+    expect(tester.getCenter(tab('+ New recipe')).dx, closeTo(195, 1));
+    for (final label in labels) {
+      expect(tester.getRect(tab(label)).bottom, greaterThan(844 - 70), reason: label);
+    }
+    // Not a tab on phones: it is in the margin, once the notebook is open.
+    expect(tab('What is this?'), findsNothing);
+
+    await tester.tap(tab('Friends'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(isSelected(tester, tab('Friends')), isTrue);
+    expect(cover, findsNothing);
+
+    await tester.tap(tab('Search'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/search');
+    expect(isSelected(tester, tab('Search')), isTrue);
+    expect(isSelected(tester, tab('Friends')), isFalse);
+
+    await tester.tap(tab('Stefano'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
+    expect(isSelected(tester, tab('Stefano')), isTrue);
+
+    // New recipe opens, on top of the page, the ways to add one.
+    await tester.tap(tab('+ New recipe'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewRecipeScreen), findsOneWidget);
+
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    await tester.tap(find.bySemanticsLabel('Close the notebook'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/');
+    expect(cover, findsOneWidget);
+  });
+
+  testWidgets('on a new recipe the New recipe tab is open, and pressing it again does nothing', (tester) async {
+    final router = await pumpNotebook(tester, location: '/mine');
+    for (final path in ['/new', '/new/write']) {
+      router.push(path);
+      await tester.pumpAndSettle();
+      expect(isSelected(tester, tab('+ New recipe')), isTrue, reason: path);
+      expect(isSelected(tester, tab('Stefano')), isFalse, reason: path);
+    }
+    await tester.tap(tab('+ New recipe'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/new/write');
+    expect(find.byType(RecipeEditorScreen), findsOneWidget, reason: 'nothing pushed on top');
+
+    router.pop();
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/mine');
+    expect(isSelected(tester, tab('Stefano')), isTrue, reason: 'back on my recipes');
+  });
+
+  testWidgets('phone: What is this? and day/night are in the margin', (tester) async {
+    final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    router.push('/recipe/r1');
+    await tester.pumpAndSettle();
+    // Top to bottom, inside the margin, none on top of another.
+    final order = ['Close the notebook', 'Back', 'What is this?', 'Dark pages'];
+    final rects = [for (final l in order) tester.getRect(l == 'Back' ? find.byTooltip(l) : tab(l))];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom), reason: order[i]);
+    }
+    for (final r in rects) {
+      expect(r.right, lessThanOrEqualTo(8 + 48));
+    }
+
+    await tester.tap(tab('Dark pages'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byType(NotebookShell))).brightness, Brightness.dark);
+
+    await tester.tap(tab('What is this?'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/about');
+    expect(find.text('Tell us what you think'), findsOneWidget);
+    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites']) {
+      expect(isSelected(tester, tab(l)), isFalse, reason: l);
+    }
+    await tester.tap(tab('Friends'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone: while typing, the tabs make way for the keyboard', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(tab('Friends'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tab('Friends'), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tab('Friends'), findsOneWidget);
+  });
+
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: screen readers can press every tab and margin button', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      const names = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
+      for (final l in names) {
+        final data = tester.getSemantics(tab(l)).getSemanticsData();
+        expect(data.hasAction(SemanticsAction.tap), isTrue, reason: l);
+      }
+      handle.dispose();
+    });
+  }
+
+  testWidgets('phone: large text still fits on the tabs', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
+    final handle = tester.ensureSemantics();
+    final link = find.bySemanticsLabel('Find people');
+    // (Wider than usual: the test font's letters are wide squares.)
+    await pumpNotebook(tester, size: const Size(1920, 1000), location: '/friends');
+    expect(find.text('Find people ›'), findsOneWidget);
+    expect(link, findsOneWidget);
+
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Find people ›'), findsNothing);
+    expect(link, findsOneWidget);
+    expect(tester.getRect(link).right, lessThanOrEqualTo(320));
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a small phone with a long name: nothing overflows', (tester) async {
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
+    myProfile.value = const Profile(
+      id: 'u1',
+      username: 'stefano',
+      displayName: 'Maria Valentina Ferraresi',
+      avatarKey: 'lemon',
+      avatarColor: 'saffron',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tab('Maria Valentina Ferraresi'), findsOneWidget);
+    expect(tester.getRect(tab('Maria Valentina Ferraresi')).right, lessThanOrEqualTo(320));
+
+    await tester.tap(find.bySemanticsLabel('Close the notebook'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('rings every 64 px, centred', () {
+    final ys = ringCentres(800);
+    expect(ys.length, 11);
+    for (var i = 1; i < ys.length; i++) {
+      expect(ys[i] - ys[i - 1], 64);
+    }
+    expect(ys.first, closeTo(800 - ys.last, 0.01));
+  });
+
+  test('rings are the cover colour by day, lighter indigo at night', () {
+    expect(ringColour(Notebook.day()), Notebook.day().cover);
+    expect(ringColour(Notebook.night()), const Color(0xFF7C80A3));
+  });
+
+  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+    testWidgets('$size: the rings are drawn, no grey wire', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final rings = find.byKey(const ValueKey('rings'));
+      final painter = tester.widget<CustomPaint>(rings).foregroundPainter!;
+      final page = tester.getSize(rings);
+      void draw(Canvas c) => painter.paint(c, page);
+      // Each ring: its flat shade, then the ring itself. One ring per place, no twins.
+      expect(draw, paints..path()..path(color: Notebook.day().cover));
+      expect(draw, paintsExactlyCountTimes(#drawPath, 2 * ringCentres(page.height).length));
     });
   }
 
