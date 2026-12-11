@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show PictureRecorder;
 
 import 'package:cookbook/data/repository.dart';
@@ -7,7 +8,7 @@ import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
-import 'package:cookbook/ui/widgets/paper.dart' show PageTitle, PaperTap;
+import 'package:cookbook/ui/widgets/paper.dart' show PageTitle, PaperTap, Rules;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -433,6 +434,16 @@ void main() {
     final router = await _openComments(tester, const Size(390, 844));
     await _tapComment(tester, find.text('Brava! I add a drop of Marsala to the coffee.'));
     expect(_top(router), '/recipe/r1');
+  });
+
+  testWidgets('comments stand on the rules, under their heading', (tester) async {
+    await _openComments(tester, const Size(390, 844));
+    final heading = _baseline(tester, find.text('2 comments'));
+    for (final words in ['Nonna Lia', 'Brava! I add a drop of Marsala to the coffee.', 'Stefano', 'Made it for Christmas, gone in ten minutes.']) {
+      final text = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text(words));
+      final off = (_baseline(tester, text) - heading) % Rules.pitch;
+      expect(math.min(off, Rules.pitch - off), lessThan(1.5), reason: words);
+    }
   });
 
   testWidgets('comment authors are large enough to tap', (tester) async {

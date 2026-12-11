@@ -673,23 +673,26 @@ class _CommentsSectionState extends State<_CommentsSection> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Who wrote it, opening their profile; the words below don't.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PaperTap(
-                        onTap: () => context.push('/user/${c.authorId}'),
-                        // 48 px tall, to tap with a finger.
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
-                              ),
-                            ],
+                    // On the rules, like the recipe's author line.
+                    OnRules(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: PaperTap(
+                          onTap: () => context.push('/user/${c.authorId}'),
+                          // At least 48 px tall, to tap with a finger.
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
