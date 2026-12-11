@@ -4,6 +4,12 @@ import 'recipe_draft.dart' show webLink;
 
 int? _int(dynamic v) => v == null ? null : (v as num).toInt();
 
+/// The entries of [list] that are in [all] (a newer app may store others).
+List<String> _known(dynamic list, List<String> all) => [
+      for (final t in (list as List?) ?? const [])
+        if (all.contains(t)) t as String,
+    ];
+
 class Profile {
   final String id;
   final String username;
@@ -15,6 +21,9 @@ class Profile {
   final String avatarColor;
   final String preferredLocale;
 
+  /// How they like to cook: keys from [TasteTag.all], in that order.
+  final List<String> tasteTags;
+
   const Profile({
     required this.id,
     required this.username,
@@ -23,6 +32,7 @@ class Profile {
     this.avatarKey = 'spoon',
     this.avatarColor = 'ink',
     this.preferredLocale = 'it',
+    this.tasteTags = const [],
   });
 
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
@@ -33,6 +43,7 @@ class Profile {
         avatarKey: (m['avatar_key'] as String?) ?? 'spoon',
         avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         preferredLocale: (m['preferred_locale'] as String?) ?? 'it',
+        tasteTags: _known(m['taste_tags'], TasteTag.all),
       );
 }
 
@@ -51,6 +62,28 @@ int? validTotalMinutes(Object? value) {
 abstract final class RecipeKind {
   static const savoury = 'savoury';
   static const sweet = 'sweet';
+}
+
+/// Values of recipes.tags: what kind of dish it is. A fixed set (checked by
+/// the database); their names are in `tag_names.dart`.
+abstract final class RecipeTag {
+  static const all = [
+    'vegetarian',
+    'vegan',
+    'gluten_free',
+    'fish',
+    'meat',
+    'spicy',
+    'quick',
+    'slow',
+    'baking',
+  ];
+}
+
+/// Values of profiles.taste_tags: how someone likes to cook. Every recipe
+/// tag, worded for a person, then a few that only make sense for a person.
+abstract final class TasteTag {
+  static const all = [...RecipeTag.all, 'sweet_tooth', 'crowd', 'learning'];
 }
 
 /// Values of recipes.icon: drawn dish icons in `assets/recipe_icons/<key>.svg`.
@@ -117,6 +150,9 @@ class RecipeCard {
 
   /// Keys from [Utensil.all], in the author's order.
   final List<String> utensils;
+
+  /// Keys from [RecipeTag.all], in that order.
+  final List<String> tags;
   final int cookedCount;
   final int commentCount;
   final int forkCount;
@@ -151,6 +187,7 @@ class RecipeCard {
     this.icon,
     this.iconColor,
     this.utensils = const [],
+    this.tags = const [],
     required this.cookedCount,
     required this.commentCount,
     required this.forkCount,
@@ -180,6 +217,7 @@ class RecipeCard {
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,
         ],
+        tags: _known(m['tags'], RecipeTag.all),
         cookedCount: _int(m['cooked_count']) ?? 0,
         commentCount: _int(m['comment_count']) ?? 0,
         forkCount: _int(m['fork_count']) ?? 0,
@@ -294,5 +332,27 @@ class PersonResult {
         avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         recipeCount: _int(m['recipe_count']) ?? 0,
         following: (m['following'] as bool?) ?? false,
+      );
+}
+
+/// A row of the `suggest_cooks` RPC: someone I might like to follow, and why.
+class CookSuggestion {
+  final PersonResult person;
+
+  /// For each of my tags, how many of their recipes carry it; most first.
+  final List<(String tag, int count)> matches;
+
+  /// Their tastes that are also mine.
+  final List<String> sharedTags;
+
+  const CookSuggestion({required this.person, this.matches = const [], this.sharedTags = const []});
+
+  factory CookSuggestion.fromMap(Map<String, dynamic> m) => CookSuggestion(
+        person: PersonResult.fromMap(m),
+        matches: [
+          for (final e in (m['matches'] as List?) ?? const [])
+            if (e is Map && RecipeTag.all.contains(e['tag'])) (e['tag'] as String, _int(e['n']) ?? 0),
+        ],
+        sharedTags: _known(m['shared_tags'], TasteTag.all),
       );
 }

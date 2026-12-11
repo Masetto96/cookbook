@@ -9,11 +9,13 @@ import '../l10n/app_localizations.dart';
 import 'language_names.dart';
 import 'recipe_list.dart';
 import 'session.dart';
+import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/tag_words.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
 /// their recipes on the right. Your own (opened from My recipes) also lets
@@ -164,6 +166,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       PageTitle(profile.displayName, gap: false),
       Lines('@${profile.username}', style: n.small),
       if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
+      if (profile.tasteTags.isNotEmpty) ...[
+        const Gap(),
+        TagWords([for (final t in profile.tasteTags) tasteTagName(l, t)]),
+      ],
       if (!_isMe) ...[
         const Gap(),
         Align(
@@ -235,7 +241,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-/// Your drawing and ink, name and a few words about you, written on the page.
+/// Your drawing and ink, name, a few words about you and how you like to
+/// cook, written on the page.
 class _ProfileEditor extends StatefulWidget {
   const _ProfileEditor({required this.profile, required this.onDone});
 
@@ -253,6 +260,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   late final _bio = TextEditingController(text: widget.profile.bio ?? '');
   late String _avatarKey = widget.profile.avatarKey;
   late String _avatarColor = widget.profile.avatarColor;
+  late final _tastes = {...widget.profile.tasteTags};
   bool _saving = false;
   String? _error;
 
@@ -280,6 +288,10 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         bio: _bio.text.trim(),
         avatarKey: _avatarKey,
         avatarColor: _avatarColor,
+        tasteTags: [
+          for (final t in TasteTag.all)
+            if (_tastes.contains(t)) t
+        ],
       );
       widget.onDone(true);
     } catch (e) {
@@ -333,6 +345,14 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         ),
         const Gap(),
         RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
+        const Gap(),
+        SectionHeading(l.tastes),
+        PencilNote(l.tastesHelper),
+        WordToggles(
+          options: [for (final t in TasteTag.all) (t, tasteTagName(l, t))],
+          selected: _tastes,
+          onToggle: (t) => setState(() => _tastes.contains(t) ? _tastes.remove(t) : _tastes.add(t)),
+        ),
         if (_error != null) ErrorLines(_error!),
         const Gap(),
         OnRules(

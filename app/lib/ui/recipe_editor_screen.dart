@@ -14,7 +14,9 @@ import 'session.dart';
 import 'theme.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
+import 'tag_names.dart';
 import 'widgets/recipe_icon.dart';
+import 'widgets/tag_words.dart';
 import 'widgets/utensil_icon.dart';
 
 /// Must match the CHECK constraint on recipe_ingredients.line.
@@ -81,6 +83,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
+  final _tags = <String>{};
 
   String? _kind; // nothing preselected for a new recipe
   String? _icon; // null = the kind's default drawing
@@ -130,6 +133,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         _servings,
         _totalMinutes,
         (_utensils.toList()..sort()).join(','),
+        (_tags.toList()..sort()).join(','),
         _sourceUrl,
       ].join('\u0000');
 
@@ -173,6 +177,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
       _utensils.addAll(c.utensils);
+      _tags.addAll(c.tags);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
     } catch (e) {
@@ -274,6 +279,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           for (final u in Utensil.all)
             if (_utensils.contains(u)) u
         ],
+        tags: [
+          for (final t in RecipeTag.all)
+            if (_tags.contains(t)) t
+        ],
         sourceUrl: _sourceUrl,
       );
       notifyRecipesChanged();
@@ -370,6 +379,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       const Gap(),
       SectionHeading(l.utensils),
       _utensilChoices(l),
+      const Gap(),
+      SectionHeading(l.tags),
+      PencilNote(l.tagsHelper),
+      WordToggles(
+        options: [for (final t in RecipeTag.all) (t, recipeTagName(l, t))],
+        selected: _tags,
+        onToggle: (t) => setState(() => _tags.contains(t) ? _tags.remove(t) : _tags.add(t)),
+      ),
     ];
 
     final method = <Widget>[

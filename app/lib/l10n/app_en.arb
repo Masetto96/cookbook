@@ -1,4 +1,35 @@
 {
+  "tags": "Tags",
+  "tagsHelper": "What kind of dish it is. Optional.",
+  "tastes": "In the kitchen",
+  "tastesHelper": "What you like to cook and eat. Optional.",
+  "cooksYouMightLike": "Cooks you might like",
+  "everyone": "Everyone",
+  "suggestNoTastes": "Pick your tastes on your page for suggestions that fit you.",
+  "suggestNobody": "Nobody to suggest yet.",
+  "suggestMatches": "recipes: {list}",
+  "suggestShared": "like you: {list}",
+  "tagVegetarian": "Vegetarian",
+  "tagVegan": "Vegan",
+  "tagGlutenFree": "Gluten-free",
+  "tagFish": "Fish",
+  "tagMeat": "Meat",
+  "tagSpicy": "Spicy",
+  "tagQuick": "Quick",
+  "tagSlow": "Slow",
+  "tagBaking": "Baking",
+  "tasteVegetarian": "Vegetables",
+  "tasteVegan": "Vegan",
+  "tasteGlutenFree": "Gluten-free",
+  "tasteFish": "Fish",
+  "tasteMeat": "Meat",
+  "tasteSpicy": "Spicy",
+  "tasteQuick": "Quick dinners",
+  "tasteSlow": "Slow cooking",
+  "tasteBaking": "Bread & baking",
+  "tasteSweetTooth": "Sweets",
+  "tasteCrowd": "Big tables",
+  "tasteLearning": "Learning",
   "@@locale": "en",
   "appTitle": "Cookbook",
   "email": "Email",
@@ -291,8 +322,6 @@
   "following": "Following",
   "unfollow": "Stop following",
   "followHint": "Follow {name} to see their recipes in Friends.",
-  "friendsNone": "You don't follow anyone yet. Follow the people whose recipes you want to see.",
-  "friendsOthers": "Other cooks",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
   "recipesNoFriends": "Recipes from the people you follow appear here. Find some cooks to follow.",
   "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",
@@ -410,5 +439,19 @@
   "leaveEditorLeave": "Leave without saving",
   "@leaveEditorLeave": {
     "description": "Button: leave the editor and lose the changes."
+  },
+  "@suggestMatches": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "@suggestShared": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
   }
 }

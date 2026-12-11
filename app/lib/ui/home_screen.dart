@@ -8,11 +8,13 @@ import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'recipe_list.dart';
 import 'session.dart';
+import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/tag_words.dart';
 
 /// "All  Savoury  Sweet": which recipes to show (null = all).
 class KindChoice extends StatelessWidget {
@@ -451,8 +453,10 @@ class _FindPeopleButton extends StatelessWidget {
   }
 }
 
-/// Opened from the Friends tab: the people I follow (left page), and
-/// everyone else in the cookbook to follow (right page; below on a phone).
+/// Opened from the Friends tab. Cooks I might like (left page): the people I
+/// don't follow yet, those who cook the way I say I like first, each with
+/// the reason. Then everyone in the cookbook (right page; below on a phone),
+/// each with a follow button.
 class PeopleScreen extends StatefulWidget {
   const PeopleScreen({super.key});
 
@@ -464,22 +468,31 @@ class _PeopleScreenState extends State<PeopleScreen> {
   List<PersonResult>? _people;
   Object? _error;
 
+  /// Not reloaded when I follow someone: a suggestion stays where it is,
+  /// hugging, instead of jumping away under my finger.
+  List<CookSuggestion>? _suggestions;
+  Object? _suggestError;
+
   @override
   void initState() {
     super.initState();
-    followsChanged.addListener(_load);
+    followsChanged.addListener(_loadPeople);
     recipesChanged.addListener(_load);
+    myProfile.addListener(_loadSuggestions); // my tastes may have changed
     _load();
   }
 
   @override
   void dispose() {
-    followsChanged.removeListener(_load);
+    followsChanged.removeListener(_loadPeople);
     recipesChanged.removeListener(_load);
+    myProfile.removeListener(_loadSuggestions);
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => Future.wait([_loadPeople(), _loadSuggestions()]);
+
+  Future<void> _loadPeople() async {
     try {
       final people = await Repository.instance.listPeople();
       if (mounted) {
@@ -493,54 +506,117 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  Future<void> _loadSuggestions() async {
+    try {
+      final suggestions = await Repository.instance.suggestCooks();
+      if (mounted) {
+        setState(() {
+          _suggestions = suggestions;
+          _suggestError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _suggestError = e);
+    }
+  }
+
+  Widget _followButton(PersonResult p, bool following) => FollowButton(
+        following: following,
+        name: p.displayName,
+        compact: true,
+        onChanged: (follow) async {
+          try {
+            await setFollowing(p.id, follow);
+          } catch (e) {
+            if (mounted) showError(context, e);
+            rethrow;
+          }
+        },
+      );
+
+  /// Why someone is suggested: their recipes with my tags (the two most
+  /// common), else the tastes we share, else nothing.
+  String? _reason(AppLocalizations l, CookSuggestion s) {
+    if (s.matches.isNotEmpty) {
+      return l.suggestMatches(
+          [for (final (tag, n) in s.matches.take(2)) '$n ${recipeTagName(l, tag).toLowerCase()}'].join(', '));
+    }
+    if (s.sharedTags.isNotEmpty) {
+      return l.suggestShared([for (final t in s.sharedTags) tasteTagName(l, t)].join(', '));
+    }
+    return null;
+  }
+
+  List<Widget> _suggested(AppLocalizations l) {
+    final n = context.notebook;
+    final suggestions = _suggestions;
+    if (suggestions == null) return [_suggestError != null ? PencilNote(l.genericError) : const LoadingLine()];
+    if (suggestions.isEmpty) return [PencilNote(l.suggestNobody)];
+    // Whether I follow them now, as the list of everyone knows it.
+    final following = {
+      for (final p in _people ?? const <PersonResult>[])
+        if (p.following) p.id
+    };
+    return [
+      for (final s in suggestions)
+        Column(
+          key: ValueKey('suggest-${s.person.id}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PersonRow(person: s.person, trailing: _followButton(s.person, following.contains(s.person.id))),
+            if (_reason(l, s) case final reason?)
+              Padding(
+                // Under the name, past the drawing.
+                padding: const EdgeInsets.only(left: 46),
+                child: Lines(reason, style: n.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final people = _people;
 
-    List<Widget> rows(Iterable<PersonResult> list, String empty) {
-      if (people == null) return [_error != null ? PencilNote(l.genericError) : const LoadingLine()];
-      if (list.isEmpty) return [PencilNote(empty)];
-      return [
-        for (final p in list)
-          PersonRow(
-            key: ValueKey(p.id),
-            person: p,
-            trailing: FollowButton(
-              following: p.following,
-              name: p.displayName,
-              compact: true,
-              onChanged: (follow) async {
-                try {
-                  await setFollowing(p.id, follow);
-                } catch (e) {
-                  if (context.mounted) showError(context, e);
-                  rethrow;
-                }
-              },
+    final suggested = [
+      PageTitle(l.cooksYouMightLike),
+      ValueListenableBuilder(
+        valueListenable: myProfile,
+        builder: (context, me, _) {
+          if (me == null || me.tasteTags.isNotEmpty) return const SizedBox();
+          return PaperTap(
+            onTap: () => context.push('/me'),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: Rules.lines(2)),
+              child: PencilNote('${l.suggestNoTastes} ›'),
             ),
-          ),
-      ];
-    }
-
-    final friends = [
-      PageTitle(l.tabFriends),
-      ...rows(people?.where((p) => p.following) ?? const [], l.friendsNone),
+          );
+        },
+      ),
+      ..._suggested(l),
     ];
-    final others = [
-      SectionHeading(l.friendsOthers),
-      ...rows(people?.where((p) => !p.following) ?? const [], l.friendsNobodyElse),
+    final everyone = [
+      SectionHeading(l.everyone),
+      if (people == null)
+        _error != null ? PencilNote(l.genericError) : const LoadingLine()
+      else if (people.isEmpty)
+        PencilNote(l.friendsNobodyElse)
+      else
+        for (final p in people) PersonRow(key: ValueKey(p.id), person: p, trailing: _followButton(p, p.following)),
     ];
 
     return NotebookPages(
-      left: PageScroll(onRefresh: _load, children: friends),
-      right: PageScroll(children: [const Gap(3), ...others]),
-      phone: PageScroll(onRefresh: _load, children: [...friends, const Gap(), ...others]),
+      left: PageScroll(onRefresh: _load, children: suggested),
+      right: PageScroll(children: [const Gap(3), ...everyone]),
+      phone: PageScroll(onRefresh: _load, children: [...suggested, const Gap(), ...everyone]),
     );
   }
 }
 
-/// The "Search" tab: people and recipes (by title, description or ingredient).
+/// The "Search" tab: people and recipes (by title, description or ingredient;
+/// recipes also by kind and by tag).
 /// On a spread: the search and the people on the left, recipes on the right.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -631,6 +707,16 @@ class _SearchScreenState extends State<SearchScreen> {
           setState(() {});
         },
       ),
+      // One tag at a time; tapping the chosen one shows everything again.
+      WordToggles(
+        options: [for (final t in RecipeTag.all) (t, recipeTagName(l, t))],
+        selected: {if (_recipes.tag case final t?) t},
+        onToggle: (t) {
+          _recipes.tag = _recipes.tag == t ? null : t;
+          _recipes.reset();
+          setState(() {});
+        },
+      ),
     ];
 
     final people = [
@@ -646,7 +732,7 @@ class _SearchScreenState extends State<SearchScreen> {
       ...recipeLines(
         context,
         _recipes.items,
-        emptyText: _idle ? l.noRecipesYet : l.noSearchResults,
+        emptyText: _idle && _recipes.tag == null ? l.noRecipesYet : l.noSearchResults,
         loading: _recipes.loading,
         error: _recipes.error,
       ),
