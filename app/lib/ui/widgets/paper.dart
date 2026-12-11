@@ -944,6 +944,18 @@ class RuledField extends StatelessWidget {
   }
 }
 
+/// For a larger place to tap around a field: focuses it, or, already
+/// focused, brings the keyboard back (Android's Back hides it and leaves the
+/// focus where it was).
+void focusOrShowKeyboard(FocusNode focus) {
+  final editable = focus.context?.findAncestorStateOfType<EditableTextState>();
+  if (editable != null) {
+    editable.requestKeyboard();
+  } else {
+    focus.requestFocus();
+  }
+}
+
 /// The eye at the end of a password field: shows or hides what is typed.
 /// One line tall, level with the text; 48 px wide. Screen readers hear one
 /// name, "Show password", on or off.

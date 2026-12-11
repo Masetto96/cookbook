@@ -389,6 +389,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('around a time blank, a tap brings the keyboard back after Back hid it', (tester) async {
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/new/write');
+      // Mid-screen: at the top it would sit under the notebook's top bar.
+      Scrollable.ensureVisible(tester.element(box('Hours')), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.enterText(box('Hours'), '1');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      // Android's Back hides the keyboard; the blank keeps its focus.
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<EditableText>(box('Hours')).focusNode.hasFocus, isTrue);
+
+      // Under the line of writing, still inside the 48 px place to tap.
+      final field = tester.getRect(box('Hours'));
+      await tester.tapAt(Offset(field.center.dx, field.bottom + 4));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
+
     testWidgets('the recipe page shows it with the servings, or nothing', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
       expect(find.text('Savoury · 1 h 30 min'), findsOneWidget);

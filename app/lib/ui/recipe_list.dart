@@ -297,22 +297,11 @@ class _ListFilterState extends State<ListFilter> {
     super.dispose();
   }
 
-  /// Focuses the field; already focused, brings the keyboard back (Android's
-  /// Back hides it and leaves the focus where it was).
-  void _tap() {
-    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
-    if (editable != null) {
-      editable.requestKeyboard();
-    } else {
-      _focus.requestFocus();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _tap,
+      onTap: () => focusOrShowKeyboard(_focus),
       // Screen readers tap the field itself, merged into the taller box.
       excludeFromSemantics: true,
       child: MergeSemantics(

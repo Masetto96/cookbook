@@ -586,7 +586,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     // for a finger and for screen readers alike.
     Widget box(TextEditingController c, FocusNode focus, String label, int max) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: focus.requestFocus,
+          onTap: () => focusOrShowKeyboard(focus),
           // Screen readers tap the field itself, merged into the 48 px box.
           excludeFromSemantics: true,
           child: MergeSemantics(
