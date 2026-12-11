@@ -51,6 +51,17 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a field named only by its hint is read once, and keeps that name once filled', (tester) async {
+    handle = tester.ensureSemantics();
+    await tester.pumpWidget(_app(RuledField(controller: TextEditingController(), hint: 'Add a comment')));
+    String heard() => tester.getSemantics(find.byType(EditableText)).getSemanticsData().label;
+    expect(heard(), 'Add a comment');
+    await tester.enterText(find.byType(TextField), 'Buonissima!');
+    await tester.pump();
+    expect(heard(), 'Add a comment');
+    handle.dispose();
+  });
+
   testWidgets('the voice and link sheets start with a heading', (tester) async {
     handle = tester.ensureSemantics();
     await tester.pumpWidget(_app(const VoiceRecipeSheet()));

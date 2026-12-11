@@ -935,7 +935,9 @@ class RuledField extends StatelessWidget {
       children: [
         // Read once, as the field's name.
         if (label != null) ExcludeSemantics(child: Lines(label!, style: n.small)),
-        OnRules(child: Semantics(label: label ?? hint, child: field)),
+        // The hint is read by the field itself, empty or filled: only a
+        // written label is added, or a field with just a hint says it twice.
+        OnRules(child: label == null ? field : Semantics(label: label, child: field)),
         if (note != null) Lines(note!, style: n.small),
       ],
     );
