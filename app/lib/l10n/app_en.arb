@@ -318,6 +318,15 @@
       }
     }
   },
+  "friendsFilterHint": "Search friends",
+  "friendsNoMatch": "No friends match “{query}”",
+  "@friendsNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",

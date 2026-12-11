@@ -857,6 +857,7 @@ class RuledField extends StatelessWidget {
     this.enabled = true,
     this.prefix,
     this.suffix,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -886,6 +887,9 @@ class RuledField extends StatelessWidget {
   /// A small control after the text (e.g. an eye that shows a password).
   final Widget? suffix;
 
+  /// To focus the field from a larger place to tap around it.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     final n = context.notebook;
@@ -893,6 +897,7 @@ class RuledField extends StatelessWidget {
     final multi = maxLines != 1;
     final field = TextFormField(
       controller: controller,
+      focusNode: focusNode,
       style: s,
       strutStyle: strutFor(s),
       minLines: minLines,

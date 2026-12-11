@@ -216,7 +216,9 @@ class _MyPageLine extends StatelessWidget {
 /// of them or only the savoury or sweet ones. On a phone, the first three of
 /// them (drawing and name) above that list, then "See all" when there are
 /// more. "Find people" is on the title line; following
-/// nobody, a note under it also says where to find people.
+/// nobody, a note under it also says where to find people. Past three
+/// friends, a field under the title finds them by name (all the matches,
+/// on a phone too).
 class FriendsRecipesScreen extends StatefulWidget {
   const FriendsRecipesScreen({super.key});
 
@@ -233,6 +235,10 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   /// Whether I follow anyone; null until known.
   bool? _hasFriends;
 
+  /// What I typed to find a friend by name.
+  final _filter = TextEditingController();
+  final _filterFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -248,10 +254,59 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     recipesChanged.removeListener(_reload);
     followsChanged.removeListener(_reload);
     _recipes.dispose();
+    _filter.dispose();
+    _filterFocus.dispose();
     super.dispose();
   }
 
   void _changed() => setState(() {});
+
+  /// Past three friends: the field to find them by name.
+  bool get _canFilter => _friends.length > _phoneFriends;
+
+  /// Whether I'm looking for someone (spaces alone are not a search).
+  bool get _filtering => _canFilter && _filter.text.trim().isNotEmpty;
+
+  /// The field under the title, when there are friends enough to search.
+  /// One line of writing; the place to tap it is two lines tall, for a
+  /// finger and for screen readers alike.
+  List<Widget> _filterField(AppLocalizations l) => [
+        if (_hasFriends == true && _canFilter)
+          GestureDetector(
+            key: const ValueKey('friends-filter'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _filterFocus.requestFocus,
+            // Screen readers tap the field itself, merged into the taller box.
+            excludeFromSemantics: true,
+            child: MergeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ListFilter(
+                    controller: _filter,
+                    focusNode: _filterFocus,
+                    hint: l.friendsFilterHint,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ];
+
+  /// The friends I'm looking for, or a note that nobody matches.
+  List<Widget> _found(AppLocalizations l, {int? first}) {
+    if (!_filtering) {
+      return [
+        for (final p in first == null ? _friends : _friends.take(first))
+          PersonRow(key: ValueKey('friend-${p.id}'), person: p),
+      ];
+    }
+    final found = filterPeople(_friends, _filter.text);
+    if (found.isEmpty) return [PencilNote(l.friendsNoMatch(_filter.text.trim()))];
+    return [for (final p in found) PersonRow(key: ValueKey('friend-${p.id}'), person: p)];
+  }
 
   Future<void> _loadFriends() async {
     try {
@@ -261,6 +316,8 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         setState(() {
           _friends = friends;
           _hasFriends = friends.isNotEmpty;
+          // No field: nobody may stay hidden behind what I typed.
+          if (!_canFilter) _filter.clear();
         });
       }
     } catch (e) {
@@ -318,14 +375,15 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
           onRefresh: _refresh,
           children: [
             PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
+            ..._filterField(l),
             if (_hasFriends == false)
               ...noFriends
             else if (_hasFriends == null)
               const LoadingLine()
             else ...[
-              for (final p in _friends.take(_phoneFriends)) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
+              ..._found(l, first: _phoneFriends),
               // Its second line is the gap before the recipes.
-              if (_friends.length > _phoneFriends) _SeeAllFriends(count: _friends.length) else const Gap(),
+              if (_canFilter && !_filtering) _SeeAllFriends(count: _friends.length) else const Gap(),
             ],
             ..._recipeList,
           ],
@@ -338,12 +396,13 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         onRefresh: _refresh,
         children: [
           PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
+          ..._filterField(l),
           if (_hasFriends == false)
             ...noFriends
           else if (_hasFriends == null)
             const LoadingLine()
           else
-            for (final p in _friends) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
+            ..._found(l),
         ],
       ),
       right: PageScroll(

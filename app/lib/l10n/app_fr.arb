@@ -213,6 +213,8 @@
   "tabFriends": "Proches",
   "findPeople": "Trouver des gens",
   "friendsSeeAll": "Voir les {count} personnes",
+  "friendsFilterHint": "Cherche parmi tes ami·es",
+  "friendsNoMatch": "Aucun·e ami·e ne correspond à « {query} »",
   "follow": "Suivre",
   "following": "Suivi·e",
   "unfollow": "Ne plus suivre",

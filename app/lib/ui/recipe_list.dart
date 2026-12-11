@@ -272,7 +272,7 @@ List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
 
 /// The "Find by name" line over a long list: narrows it as you type.
 class ListFilter extends StatelessWidget {
-  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint});
+  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint, this.focusNode});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -280,11 +280,14 @@ class ListFilter extends StatelessWidget {
   /// What the empty line says; "Find by name" when not given.
   final String? hint;
 
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     return RuledField(
       controller: controller,
       hint: hint ?? AppLocalizations.of(context).filterHint,
+      focusNode: focusNode,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       textCapitalization: TextCapitalization.none,
