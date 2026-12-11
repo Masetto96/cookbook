@@ -270,7 +270,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           child: IconButton(
             tooltip: label,
             onPressed: onPressed,
-            visualDensity: VisualDensity.compact,
             icon: Icon(icon, size: 21, color: color ?? n.ink),
           ),
         );
@@ -470,7 +469,8 @@ class _AuthorRow extends StatelessWidget {
       child: PaperTap(
         onTap: () => context.push('/user/${card.authorId}'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8).copyWith(right: 8),
+          // 48 px tall, to tap with a finger.
+          padding: const EdgeInsets.symmetric(vertical: 10).copyWith(right: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,

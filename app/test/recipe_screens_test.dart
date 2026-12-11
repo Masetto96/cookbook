@@ -148,7 +148,7 @@ void main() {
     expect(changes, ['tart', 'jar', null]);
     expect(_choice('Cake (automatic)'), findsOneWidget);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
@@ -293,7 +293,7 @@ void main() {
     expect(changes, ['basil', null]);
     expect(isSelected('Blue-black'), isTrue);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 

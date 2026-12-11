@@ -680,7 +680,7 @@ class _IndexTab extends StatefulWidget {
   /// How far a tab sticks out of the page, and how much of it is under it.
   static const double out = 164;
   static const double under = 10;
-  static const double height = 46;
+  static const double height = 48;
 
   final String label;
   final Color color;
@@ -920,7 +920,7 @@ class _BottomTabState extends State<_BottomTab> {
 class _ThemeSwitch extends StatelessWidget {
   const _ThemeSwitch();
 
-  static const double height = 46;
+  static const double height = 48;
 
   @override
   Widget build(BuildContext context) {

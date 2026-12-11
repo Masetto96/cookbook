@@ -71,7 +71,7 @@ void main() {
     expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
     expect(find.text('Marco Bianchi'), findsNothing);
     expect(find.textContaining('See all'), findsNothing);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // "Find people" is on the title line, above my friends.
     expect(_findPeople, findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
             0.5));
     expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
     expect(_button('See all 4 people'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Branzino al forno'), findsOneWidget);
     expect(find.text('Crostata di albicocche'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     // A friend opens their page.
     await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
@@ -246,7 +246,7 @@ void main() {
         expect(tester.getTopLeft(find.text('Marco Bianchi')).dy, lessThan(tester.getTopLeft(find.text('Other cooks')).dy));
       }
 
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     });
   }

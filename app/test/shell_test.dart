@@ -101,7 +101,7 @@ void main() {
       expect(isSelected(tester, tab('Stefano')), isTrue);
 
       // Every tab is big enough to tap.
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
       // The logo in the margin shuts the notebook again.
       await tester.tap(find.bySemanticsLabel('Close the notebook'));
@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NewRecipeScreen), findsOneWidget);
 
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tap(find.bySemanticsLabel('Close the notebook'));
     await tester.pumpAndSettle();

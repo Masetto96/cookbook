@@ -76,6 +76,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   /// The time, preparation and cooking together; both empty = not given.
   final _hours = TextEditingController();
   final _minutes = TextEditingController();
+  final _hoursFocus = FocusNode();
+  final _minutesFocus = FocusNode();
 
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
@@ -186,6 +188,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     for (final c in [_title, _ingredients, _method, _description, _forkNote, _hours, _minutes]) {
       c.dispose();
     }
+    _hoursFocus.dispose();
+    _minutesFocus.dispose();
     super.dispose();
   }
 
@@ -472,7 +476,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           if (!_isFork)
             IconButton(
               tooltip: l.editorSourceRemove,
-              visualDensity: VisualDensity.compact,
               iconSize: 16,
               onPressed: () => setState(() => _sourceUrl = null),
               icon: Icon(Icons.close, color: n.pencil),
@@ -562,22 +565,36 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     )..layout();
     final boxWidth = math.max(36.0, widest.width + 6);
     widest.dispose();
-    Widget box(TextEditingController c, String label, int max) => SizedBox(
-          width: boxWidth,
-          child: Semantics(
-            label: label,
-            child: TextField(
-              controller: c,
-              style: s,
-              strutStyle: strutFor(s),
-              textAlign: TextAlign.center,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                TextInputFormatter.withFunction(
-                    (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
-              ],
-              decoration: RuledInputBorder.decoration(style: s, notebook: n),
+    // The blank is one line of writing; the place to tap it is 48 px tall,
+    // for a finger and for screen readers alike.
+    Widget box(TextEditingController c, FocusNode focus, String label, int max) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: focus.requestFocus,
+          // Screen readers tap the field itself, merged into the 48 px box.
+          excludeFromSemantics: true,
+          child: MergeSemantics(
+            child: SizedBox(
+              width: boxWidth,
+              height: 48,
+              child: Center(
+                child: Semantics(
+                  label: label,
+                  child: TextField(
+                    focusNode: focus,
+                    controller: c,
+                    style: s,
+                    strutStyle: strutFor(s),
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      TextInputFormatter.withFunction(
+                          (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
+                    ],
+                    decoration: RuledInputBorder.decoration(style: s, notebook: n),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -593,8 +610,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(l.time, style: s),
-        unit(box(_hours, l.timeHours, maxTotalMinutes ~/ 60), l.hoursShort),
-        unit(box(_minutes, l.timeMinutes, 59), l.minutesShort),
+        unit(box(_hours, _hoursFocus, l.timeHours, maxTotalMinutes ~/ 60), l.hoursShort),
+        unit(box(_minutes, _minutesFocus, l.timeMinutes, 59), l.minutesShort),
       ],
     );
   }
