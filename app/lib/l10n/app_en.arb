@@ -279,8 +279,6 @@
   "following": "Following",
   "unfollow": "Stop following",
   "followHint": "Follow {name} to see their recipes in Friends.",
-  "friendsNone": "You don't follow anyone yet. Follow the people whose recipes you want to see.",
-  "friendsOthers": "Other cooks",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
   "recipesNoFriends": "Recipes from the people you follow appear here. Find some cooks to follow.",
   "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",

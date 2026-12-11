@@ -196,8 +196,6 @@
   "following": "Segui già",
   "unfollow": "Smetti di seguire",
   "followHint": "Segui {name} per vedere le sue ricette in Amicizie.",
-  "friendsNone": "Non segui ancora nessuno. Segui le persone di cui vuoi vedere le ricette.",
-  "friendsOthers": "Altre persone che cucinano",
   "friendsNobodyElse": "Nel ricettario non c'è ancora nessun altro.",
   "recipesNoFriends": "Qui compaiono le ricette delle persone che segui. Trova qualcuno da seguire.",
   "noFriendRecipesSavoury": "Le persone che segui non hanno ancora scritto ricette salate.",

@@ -32,7 +32,13 @@ class FakeRepository extends Repository {
         avatarKey: 'whisk',
         avatarColor: 'basil',
         tasteTags: ['baking']),
-    Profile(id: 'u5', username: 'anna', displayName: 'Anna', avatarKey: 'spoon', avatarColor: 'tomato'),
+    Profile(
+        id: 'u5',
+        username: 'anna',
+        displayName: 'Anna',
+        avatarKey: 'spoon',
+        avatarColor: 'tomato',
+        tasteTags: ['sweet_tooth']),
   ];
 
   static RecipeCard _card(
