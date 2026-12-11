@@ -274,10 +274,12 @@ List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
 /// line of writing; the place to tap it is two lines tall (the empty line
 /// under the field too), for a finger and for screen readers alike.
 class ListFilter extends StatefulWidget {
-  const ListFilter({super.key, required this.controller, required this.onChanged, this.hint});
+  const ListFilter({super.key, required this.controller, this.onChanged, this.hint});
 
   final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+
+  /// Or listen to [controller].
+  final ValueChanged<String>? onChanged;
 
   /// What the empty line says; "Find by name" when not given.
   final String? hint;
@@ -295,11 +297,22 @@ class _ListFilterState extends State<ListFilter> {
     super.dispose();
   }
 
+  /// Focuses the field; already focused, brings the keyboard back (Android's
+  /// Back hides it and leaves the focus where it was).
+  void _tap() {
+    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
+    if (editable != null) {
+      editable.requestKeyboard();
+    } else {
+      _focus.requestFocus();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _focus.requestFocus,
+      onTap: _tap,
       // Screen readers tap the field itself, merged into the taller box.
       excludeFromSemantics: true,
       child: MergeSemantics(

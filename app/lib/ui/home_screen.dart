@@ -268,13 +268,16 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   /// The field under the title, when there are friends enough to search.
   List<Widget> _filterField(AppLocalizations l) => [
         if (_hasFriends == true && _canFilter)
-          ListFilter(
-            key: const ValueKey('friends-filter'),
-            controller: _filter,
-            hint: l.friendsFilterHint,
-            onChanged: (_) => setState(() {}),
-          ),
+          // Only the friends under it follow what I type (see [_friendsBlock]).
+          ListFilter(key: const ValueKey('friends-filter'), controller: _filter, hint: l.friendsFilterHint),
       ];
+
+  /// [children] redrawn as I type, and nothing else on the page.
+  Widget _friendsBlock(List<Widget> Function() children) => ValueListenableBuilder(
+        valueListenable: _filter,
+        builder: (context, _, __) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children()),
+      );
 
   /// The friends I'm looking for, or a note that nobody matches.
   List<Widget> _found(AppLocalizations l, {int? first}) {
@@ -361,11 +364,12 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
               ...noFriends
             else if (_hasFriends == null)
               const LoadingLine()
-            else ...[
-              ..._found(l, first: _phoneFriends),
-              // Its second line is the gap before the recipes.
-              if (_canFilter && !_filtering) _SeeAllFriends(count: _friends.length) else const Gap(),
-            ],
+            else
+              _friendsBlock(() => [
+                    ..._found(l, first: _phoneFriends),
+                    // Its second line is the gap before the recipes.
+                    if (_canFilter && !_filtering) _SeeAllFriends(count: _friends.length) else const Gap(),
+                  ]),
             ..._recipeList,
           ],
         ),
@@ -383,13 +387,14 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
           else if (_hasFriends == null)
             const LoadingLine()
           else
-            ..._found(l),
+            _friendsBlock(() => _found(l)),
         ],
       ),
       right: PageScroll(
         onNearEnd: _recipes.loadMore,
-        // Level with the first friend, under the title (3 lines).
-        children: [const Gap(3), ..._recipeList],
+        // Level with the first friend: under the title (3 lines), and the
+        // field to find them (2 more) when there is one.
+        children: [Gap(_hasFriends == true && _canFilter ? 5 : 3), ..._recipeList],
       ),
     );
   }

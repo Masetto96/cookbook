@@ -1,9 +1,11 @@
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
-import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/home_screen.dart' show KindChoice, PersonRow;
+import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,6 +146,48 @@ void main() {
     expect(tester.widget<EditableText>(_typing).controller.text, isEmpty);
     expect(find.byType(PersonRow), findsNWidgets(3));
   });
+
+  testWidgets('wide: with the field, the recipes stay level with the first friend', (tester) async {
+    await pumpNotebook(tester, size: _wide, location: '/friends');
+    double offset() => tester.getRect(find.byType(KindChoice)).top - tester.getRect(find.byType(PersonRow).first).top;
+    expect(_field, findsNothing);
+    final without = offset();
+
+    repo.follows.addAll(['u4', 'u5']);
+    followsChanged.value++;
+    await tester.pumpAndSettle();
+    expect(_field, findsOneWidget);
+    expect(offset(), closeTo(without, 0.5));
+  });
+
+  testWidgets('phone: the empty line brings the keyboard back after Back hid it', (tester) async {
+    repo.follows.addAll(['u4', 'u5']);
+    await pumpNotebook(tester, size: _phone, location: '/friends');
+    await _type(tester, 'giu');
+    expect(tester.testTextInput.isVisible, isTrue);
+    // Android's Back hides the keyboard; the field keeps its focus.
+    await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(tester.widget<EditableText>(_typing).focusNode.hasFocus, isTrue);
+
+    final box = tester.getRect(_field);
+    await tester.tapAt(Offset(box.center.dx, box.bottom - 4));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  for (final (name, size) in [('phone', _phone), ('wide', _wide)]) {
+    testWidgets('$name: typing redraws the friends, not the recipes', (tester) async {
+      repo.follows.addAll(['u4', 'u5']);
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final recipe = find.byType(RecipeRow).first;
+      final before = tester.widget<RecipeRow>(recipe);
+      await _type(tester, 'giu');
+      expect(_friendNames(tester), ['Giulia Rossi']);
+      expect(identical(tester.widget<RecipeRow>(recipe), before), isTrue, reason: 'the recipes were rebuilt');
+    });
+  }
 
   test('the words are in all four languages', () {
     const hints = {
