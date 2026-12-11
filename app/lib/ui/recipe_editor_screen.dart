@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/recipe_draft.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'leaving/unsaved_work.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -90,16 +91,43 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _loading = true;
   bool _saving = false;
 
+  /// The page as it opened (blank, or the recipe loaded), to tell whether
+  /// leaving would lose anything. Null while it loads. A recipe filled in
+  /// from an import counts as changed: leaving would lose the import.
+  String? _opened;
+
+  /// Saved: leaving loses nothing.
+  bool _saved = false;
+
   @override
   void initState() {
     super.initState();
+    UnsavedWork.watch(this, () => _hasUnsavedWork);
     _init();
   }
+
+  bool get _hasUnsavedWork => !_saved && _opened != null && _snapshot() != _opened;
+
+  /// Everything the page would save, in one string.
+  String _snapshot() => [
+        _title.text,
+        _ingredients.text,
+        _method.text,
+        _description.text,
+        _forkNote.text,
+        _kind,
+        _icon,
+        _iconColor,
+        _servings,
+        (_utensils.toList()..sort()).join(','),
+        _sourceUrl,
+      ].join('\u0000');
 
   Future<void> _init() async {
     final sourceId = widget.recipeId ?? widget.forkOf;
     if (sourceId == null) {
       setState(() => _loading = false);
+      _opened = _snapshot();
       final imported = widget.imported;
       if (imported != null) {
         // After the first frame: the kind field must exist to be filled.
@@ -139,11 +167,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+    _opened = _snapshot();
     if (mounted) setState(() => _loading = false);
   }
 
   @override
   void dispose() {
+    UnsavedWork.unwatch(this);
     for (final c in [_title, _ingredients, _method, _description, _forkNote]) {
       c.dispose();
     }
@@ -198,6 +228,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         sourceUrl: _sourceUrl,
       );
       notifyRecipesChanged();
+      _saved = true;
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
       if (widget.popWithId && widget.recipeId == null && context.canPop()) {

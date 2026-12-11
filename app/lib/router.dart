@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
+import 'ui/leaving/unsaved_work.dart';
 import 'ui/login_screen.dart';
 import 'ui/new_recipe_screen.dart';
 import 'ui/password_screen.dart';
@@ -82,6 +83,8 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           // ?from=<id>: "Make it my way", starting from that recipe.
           GoRoute(
             path: '/new',
+            // "Make it my way" writes here; asks before losing it.
+            onExit: (context, _) => UnsavedWork.mayLeave(context),
             // How to add a new recipe; with ?from=<id>, "Make it my way"
             // straight in the editor.
             pageBuilder: (_, s) => _page(
@@ -96,6 +99,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
               // (passed as extra); back returns to /new.
               GoRoute(
                 path: 'write',
+                onExit: (context, _) => UnsavedWork.mayLeave(context),
                 pageBuilder: (_, s) =>
                     _page(s, RecipeEditorScreen(imported: s.extra as ImportedDraft?, popWithId: true)),
               ),
@@ -107,6 +111,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           ),
           GoRoute(
             path: '/recipe/:id/edit',
+            onExit: (context, _) => UnsavedWork.mayLeave(context),
             pageBuilder: (_, s) => _page(s, RecipeEditorScreen(recipeId: s.pathParameters['id'])),
           ),
           GoRoute(

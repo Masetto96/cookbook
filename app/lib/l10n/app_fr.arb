@@ -247,5 +247,9 @@
   "passwordNotNow": "Pas maintenant",
   "passwordSaved": "Mot de passe enregistré.",
   "passwordSet": "Choisir un mot de passe",
-  "passwordChange": "Changer le mot de passe"
+  "passwordChange": "Changer le mot de passe",
+  "leaveEditorTitle": "Tu es en train d'écrire une recette : tu veux vraiment changer de page ?",
+  "leaveEditorBody": "Ce que tu as écrit sera perdu.",
+  "leaveEditorStay": "Continuer à écrire",
+  "leaveEditorLeave": "Quitter sans enregistrer"
 }
