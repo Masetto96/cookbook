@@ -446,13 +446,11 @@ void main() {
     }
   });
 
-  testWidgets('comment authors are large enough to tap', (tester) async {
-    await _openComments(tester, const Size(390, 844));
-    for (final name in ['Nonna Lia', 'Stefano']) {
-      final author = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text(name));
-      final tap = find.ancestor(of: author, matching: find.byType(PaperTap)).first;
-      expect(tester.getSize(tap).height, greaterThanOrEqualTo(48), reason: name);
-    }
+  testWidgets('everything on the recipe page is large enough to tap, comments folded or open', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/recipe/r1');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await _tapComment(tester, find.text('2 comments'));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
@@ -467,6 +465,20 @@ void main() {
       expect(tester.getSize(heading()).height, greaterThanOrEqualTo(48), reason: 'open');
     });
   }
+
+  testWidgets('the "Add a comment" line is large enough to tap, and tapping around it writes in it', (tester) async {
+    await _openComments(tester, const Size(390, 844));
+    final field = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.byType(EditableText));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    // Just above the line of writing, still inside the place to tap.
+    final line = tester.getRect(field);
+    await tester.tapAt(Offset(line.center.dx, line.top - 10));
+    await tester.pump();
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+  });
 }
 
 /// The recipe r1 with its two comments unfolded.

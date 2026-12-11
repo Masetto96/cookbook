@@ -641,11 +641,13 @@ class _CommentsSection extends StatefulWidget {
 
 class _CommentsSectionState extends State<_CommentsSection> {
   final _text = TextEditingController();
+  final _focus = FocusNode();
   bool _sending = false;
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -718,8 +720,25 @@ class _CommentsSectionState extends State<_CommentsSection> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            // One line of writing; the place to tap it is two lines tall, for
+            // a finger and for screen readers alike.
             Expanded(
-              child: RuledField(controller: _text, hint: l.addComment, maxLines: null, minLines: 1),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _focus.requestFocus,
+                // Screen readers tap the field itself, merged into the taller box.
+                excludeFromSemantics: true,
+                child: MergeSemantics(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: RuledField(
+                          controller: _text, focusNode: _focus, hint: l.addComment, maxLines: null, minLines: 1),
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(width: 4),
             IconButton(
