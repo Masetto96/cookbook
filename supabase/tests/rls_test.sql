@@ -180,6 +180,14 @@ select t.fails($$insert into public.cooked_it (recipe_id, user_id)
                  values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c')$$,
                'cannot mark cooked for someone else');
 
+-- A third member, neither the comment's author nor the recipe's, cannot touch it
+select t.login('00000000-0000-0000-0000-00000000000c');
+select t.affects_none($$delete from public.comments$$,
+                      'cannot delete a comment by someone else on someone else''s recipe');
+select t.affects_none($$update public.comments set body = 'changed'$$,
+                      'cannot edit a comment by someone else');
+select t.login('00000000-0000-0000-0000-00000000000b');
+
 -- Forks: the app saves a new recipe that names its original
 select t.ok((select count(*) = 0 from pg_proc where proname = 'fork_recipe'), 'fork_recipe dropped');
 select t.fails($$insert into public.recipes (title, parent_recipe_id)
