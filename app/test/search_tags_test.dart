@@ -43,7 +43,7 @@ void main() {
       expect(find.text('Pizza del venerdì'), findsOneWidget);
       // The nine recipe tags, none for profiles only.
       expect(find.widgetWithText(TextButton, 'Gluten-free'), findsOneWidget);
-      expect(find.text('Feeds a crowd'), findsNothing);
+      expect(find.text('Big tables'), findsNothing);
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
       await _tap(tester, 'Vegetarian');
@@ -53,7 +53,7 @@ void main() {
       expect(find.text('Pizza del venerdì'), findsNothing);
 
       // Another tag takes its place.
-      await _tap(tester, 'Fish & seafood');
+      await _tap(tester, 'Fish');
       expect(find.text('Branzino al forno'), findsOneWidget);
       expect(find.text('Pane di casa'), findsNothing);
 
@@ -65,7 +65,7 @@ void main() {
       expect(find.text('Branzino al forno'), findsOneWidget);
 
       // Tapping the chosen tag again shows everything.
-      await _tap(tester, 'Fish & seafood');
+      await _tap(tester, 'Fish');
       expect(find.text('Pizza del venerdì'), findsOneWidget);
       expect(find.text('Branzino al forno'), findsOneWidget);
     });

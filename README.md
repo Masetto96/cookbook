@@ -31,8 +31,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
   dashboard (table `recipe_reports`)
 - Tags, from one fixed list: on a recipe they say what kind of dish it is ("Vegetarian",
   "Quick"), ticked by its author; the Search tab filters by one. On a profile the same
-  tags are worded as tastes ("Veggie lover", "Weeknight cook"), with a few for people
-  only ("Feeds a crowd"). The database stores keys (`recipe_tag_keys()`,
+  tags are worded as tastes ("Vegetables", "Quick dinners"), with a few for people
+  only ("Big tables"). The database stores keys (`recipe_tag_keys()`,
   `taste_tag_keys()`); their names are in the app's translations.
 - Following: one-way, no approval. The Friends tab shows the latest recipes of the
   people you follow. "Find people" suggests cooks you don't follow yet: those with the

@@ -731,9 +731,9 @@ void main() {
       expect(find.text('Tags'), findsOneWidget);
       expect(toggled(tester, 'Vegetarian'), isFalse);
       // Profile-only tastes are not offered for a recipe.
-      expect(find.text('Feeds a crowd'), findsNothing);
+      expect(find.text('Big tables'), findsNothing);
 
-      await tapText(tester, find.widgetWithText(TextButton, 'Slow-cooked'));
+      await tapText(tester, find.widgetWithText(TextButton, 'Slow'));
       await tapText(tester, find.widgetWithText(TextButton, 'Meat'));
       await tapText(tester, find.widgetWithText(TextButton, 'Spicy'));
       await tapText(tester, find.widgetWithText(TextButton, 'Spicy')); // and off again

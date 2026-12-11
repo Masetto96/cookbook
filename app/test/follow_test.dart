@@ -289,7 +289,7 @@ void main() {
         // Marco: a recipe that is vegetarian and baking. Anna: a sweet tooth
         // like me, no recipe with my tags. Marco comes first.
         expect(inRow(suggested('u4'), find.text('recipes: 1 vegetarian, 1 baking')), findsOneWidget);
-        expect(inRow(suggested('u5'), find.text('like you: Sweet tooth')), findsOneWidget);
+        expect(inRow(suggested('u5'), find.text('like you: Sweets')), findsOneWidget);
         expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(suggested('u5')).dy));
       });
     }

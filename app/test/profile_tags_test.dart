@@ -29,7 +29,7 @@ void main() {
     testWidgets('$name: someone\'s page says how they cook, in words for a person', (tester) async {
       await pumpNotebook(tester, size: size, location: '/user/u4'); // Marco: baking
       expect(tester.takeException(), isNull);
-      expect(find.text('Baker'), findsOneWidget);
+      expect(find.text('Bread & baking'), findsOneWidget);
       expect(find.text('Baking'), findsNothing);
     });
 
@@ -46,7 +46,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('In the kitchen'), findsOneWidget);
       // All twelve, the profile-only ones too.
-      expect(find.widgetWithText(TextButton, 'Still learning'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Learning'), findsOneWidget);
       // Each word is big enough to tap. (The page's text fields are a rule
       // tall, so the whole-page guideline can't be asked here.)
       for (final e in find.descendant(of: find.byType(WordToggles), matching: find.byType(TextButton)).evaluate()) {
@@ -54,26 +54,26 @@ void main() {
         expect(e.size!.width, greaterThanOrEqualTo(44));
       }
 
-      await _tap(tester, find.widgetWithText(TextButton, 'Feeds a crowd'));
-      await _tap(tester, find.widgetWithText(TextButton, 'Veggie lover'));
-      await _tap(tester, find.widgetWithText(TextButton, 'Baker'));
-      await _tap(tester, find.widgetWithText(TextButton, 'Baker')); // and off again
+      await _tap(tester, find.widgetWithText(TextButton, 'Big tables'));
+      await _tap(tester, find.widgetWithText(TextButton, 'Vegetables'));
+      await _tap(tester, find.widgetWithText(TextButton, 'Bread & baking'));
+      await _tap(tester, find.widgetWithText(TextButton, 'Bread & baking')); // and off again
       expect(tester.takeException(), isNull);
 
       await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.myTastes, ['vegetarian', 'crowd']);
-      expect(find.text('Veggie lover · Feeds a crowd'), findsOneWidget);
+      expect(find.text('Vegetables · Big tables'), findsOneWidget);
     });
   }
 
   testWidgets('the editor starts from my tastes; cancelling keeps them', (tester) async {
     repo.myTastes = ['spicy'];
     await pumpNotebook(tester, location: '/me');
-    expect(find.text('Likes it hot'), findsOneWidget);
+    expect(find.text('Spicy'), findsOneWidget);
     await _tap(tester, find.widgetWithText(OutlinedButton, 'Edit profile'));
-    await _tap(tester, find.widgetWithText(TextButton, 'Sunday cook'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Slow cooking'));
     await _tap(tester, find.widgetWithText(OutlinedButton, 'Cancel'));
     expect(repo.myTastes, ['spicy']);
-    expect(find.text('Likes it hot'), findsOneWidget);
+    expect(find.text('Spicy'), findsOneWidget);
   });
 }

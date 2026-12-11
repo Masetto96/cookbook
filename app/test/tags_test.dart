@@ -81,7 +81,7 @@ void main() {
   test('the fake cookbook suggests cooks by my tastes, never the ones I follow', () async {
     final repo = FakeRepository()..myTastes = ['vegetarian', 'baking'];
     final cooks = await repo.suggestCooks();
-    // Marco (u4): r9 is vegetarian and baking; he is a Baker too. Nonna Lia
+    // Marco (u4): r9 is vegetarian and baking; bread and baking are his taste too. Nonna Lia
     // (u3, r2 vegetarian) and Giulia are followed. Anna has recipes, no match.
     expect(cooks.map((c) => c.person.id), ['u4', 'u5']);
     expect(cooks.first.matches, [('vegetarian', 1), ('baking', 1)]);

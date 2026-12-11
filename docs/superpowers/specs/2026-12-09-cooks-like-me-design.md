@@ -68,24 +68,28 @@ the most vegetarian recipes.
 
 ## Decisions
 
-### The list (proposal: Stefano to check)
+### The list
 
 Keys are stored; labels are translated in the app (it/en/es/fr).
 
 | Key | On a recipe | On a profile |
 |---|---|---|
-| `vegetarian` | Vegetarian | Veggie lover |
-| `vegan` | Vegan | Plant-based |
-| `gluten_free` | Gluten-free | Gluten-free cook |
-| `fish` | Fish & seafood | Fish & seafood fan |
-| `meat` | Meat | Meat lover |
-| `spicy` | Spicy | Likes it hot |
-| `quick` | Quick | Weeknight cook |
-| `slow` | Slow-cooked | Sunday cook |
-| `baking` | Baking | Baker |
-| `sweet_tooth` | – | Sweet tooth |
-| `crowd` | – | Feeds a crowd |
-| `learning` | – | Still learning |
+| `vegetarian` | Vegetarian | Vegetables |
+| `vegan` | Vegan | Vegan |
+| `gluten_free` | Gluten-free | Gluten-free |
+| `fish` | Fish | Fish |
+| `meat` | Meat | Meat |
+| `spicy` | Spicy | Spicy |
+| `quick` | Quick | Quick dinners |
+| `slow` | Slow | Slow cooking |
+| `baking` | Baking | Bread & baking |
+| `sweet_tooth` | – | Sweets |
+| `crowd` | – | Big tables |
+| `learning` | – | Learning |
+
+Plain words, as jotted in a notebook: the heading does the framing, not the
+tag (Stefano, 2026-12-11: the first list, "Veggie lover", "Likes it hot",
+sounded machine-written).
 
 Nine connected, three profile-only.
 
@@ -145,7 +149,7 @@ own, the list is the most active cooks.
     reason:
     - `matches` not empty: the top two, in recipe wording: "5 vegetarian,
       2 spicy recipes"
-    - else `shared_tags` not empty: in profile wording: "like you: Baker,
+    - else `shared_tags` not empty: in profile wording: "like you: Bread & baking,
       Sunday cook"
     - else nothing
   - When I have no tags: a pencil note above the list, "Pick your tastes on

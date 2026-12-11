@@ -15,7 +15,7 @@ String recipeTagName(AppLocalizations l, String key) => switch (key) {
       _ => key,
     };
 
-/// What a tag is called on a person's page ("Veggie lover"): a key from
+/// What a tag is called on a person's page ("Vegetables"): a key from
 /// [TasteTag.all]. An unknown key is shown as it is.
 String tasteTagName(AppLocalizations l, String key) => switch (key) {
       'vegetarian' => l.tasteVegetarian,
