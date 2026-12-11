@@ -21,7 +21,7 @@ String recipeAsText(AppLocalizations l, RecipeDetail recipe, {required int servi
 
   out
     ..writeln()
-    ..writeln(l.forPeople(servings));
+    ..writeln([l.forPeople(servings), if (card.totalMinutes case final m?) formatDuration(l, m)].join(' · '));
 
   if (recipe.ingredients.isNotEmpty) {
     out

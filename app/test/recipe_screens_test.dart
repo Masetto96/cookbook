@@ -19,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
-import 'shell_test.dart' show pumpNotebook;
+import 'shell_test.dart' show pumpNotebook, tab;
 
 String _asset(SvgPicture svg) => (svg.bytesLoader as SvgAssetLoader).assetName;
 
@@ -363,6 +363,105 @@ void main() {
       await tapText(tester, find.widgetWithText(TextButton, 'Make it my way'));
       await tapText(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(repo.saved.single.iconColor, 'tomato');
+    });
+  });
+
+  group('the time', () {
+    Finder box(String label) => find.descendant(
+        of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label),
+        matching: find.byType(EditableText));
+    String text(WidgetTester tester, String label) => tester.widget<EditableText>(box(label)).controller.text;
+
+    Future<void> save(WidgetTester tester) async {
+      final f = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the recipe page shows it with the servings, or nothing', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      expect(find.text('Savoury · 1 h 30 min'), findsOneWidget);
+      expect(find.text('For 4 people'), findsOneWidget);
+
+      await pumpNotebook(tester, location: '/recipe/r3');
+      expect(find.text('Savoury · For 4 people'), findsOneWidget);
+    });
+
+    testWidgets('editing a recipe shows its time and saves it', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2/edit');
+      expect((text(tester, 'Hours'), text(tester, 'Minutes')), ('1', '30'));
+      await save(tester);
+      expect(repo.saved.last.totalMinutes, 90);
+
+      await pumpNotebook(tester, location: '/recipe/r2/edit');
+      await tester.enterText(box('Hours'), '');
+      await tester.enterText(box('Minutes'), '45');
+      await save(tester);
+      expect(repo.saved.last.totalMinutes, 45);
+
+      await pumpNotebook(tester, location: '/recipe/r2/edit');
+      await tester.enterText(box('Hours'), '');
+      await tester.enterText(box('Minutes'), '');
+      await save(tester);
+      expect(repo.saved.last.totalMinutes, isNull, reason: 'empty boxes: no time');
+    });
+
+    testWidgets('a recipe without a time starts with empty boxes and saves none', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      expect((text(tester, 'Hours'), text(tester, 'Minutes')), ('', ''));
+      await save(tester);
+      expect(repo.saved.single.totalMinutes, isNull);
+    });
+
+    testWidgets('the boxes take digits only, minutes up to 59, hours up to a week', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r12/edit');
+      await tester.enterText(box('Minutes'), '5a');
+      expect(text(tester, 'Minutes'), '5');
+      await tester.enterText(box('Minutes'), '75');
+      expect(text(tester, 'Minutes'), '5', reason: 'over 59 is refused');
+      await tester.enterText(box('Hours'), '169');
+      expect(text(tester, 'Hours'), '', reason: 'over a week is refused');
+      await tester.enterText(box('Hours'), '168');
+      await save(tester);
+      expect(repo.saved.single.totalMinutes, maxTotalMinutes, reason: '168 h 5 min is cut to a week');
+    });
+
+    testWidgets('"Make it my way" starts with the original\'s time', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2');
+      final f = find.widgetWithText(TextButton, 'Make it my way');
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+      expect((text(tester, 'Hours'), text(tester, 'Minutes')), ('1', '30'));
+      await save(tester);
+      expect(repo.saved.single.totalMinutes, 90);
+    });
+
+    testWidgets('changing only the time asks before leaving', (tester) async {
+      await pumpNotebook(tester, location: '/recipe/r2/edit');
+      await tester.enterText(box('Minutes'), '45');
+      await tester.pump();
+      await tester.tap(tab('Friends'));
+      await tester.pumpAndSettle();
+      expect(find.text("You're writing a recipe. Leave this page?"), findsOneWidget);
+    });
+
+    testWidgets('an imported draft fills in its time', (tester) async {
+      final router = await pumpNotebook(tester, location: '/mine');
+      router.push('/new/write',
+          extra: const ImportedDraft(RecipeDraft(
+            title: 'Pane',
+            kind: 'savoury',
+            servings: 8,
+            totalMinutes: 75,
+            description: '',
+            ingredients: ['500 g farina'],
+            steps: ['Impasta.'],
+            utensils: [],
+          )));
+      await tester.pumpAndSettle();
+      expect((text(tester, 'Hours'), text(tester, 'Minutes')), ('1', '15'));
     });
   });
 

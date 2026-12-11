@@ -70,6 +70,11 @@
   "forPeople": "{count, plural, =1{Para 1 persona} other{Para {count} personas}}",
   "fewerPeople": "Menos personas",
   "morePeople": "Más personas",
+  "time": "Tiempo",
+  "timeHours": "Horas",
+  "timeMinutes": "Minutos",
+  "hoursShort": "h",
+  "minutesShort": "min",
   "ingredientsHint": "200 g de harina\n2 huevos\nsal al gusto",
   "ingredientsHelper": "Un ingrediente por línea.",
   "ingredientsRequired": "Escribe al menos un ingrediente.",
@@ -175,6 +180,7 @@
   "aboutKofi": "Invítame a un café",
   "tabFriends": "Amistades",
   "findPeople": "Buscar personas",
+  "friendsSeeAll": "Ver las {count} personas",
   "follow": "Seguir",
   "following": "Siguiendo",
   "unfollow": "Dejar de seguir",
@@ -246,5 +252,9 @@
   "passwordNotNow": "Ahora no",
   "passwordSaved": "Contraseña guardada.",
   "passwordSet": "Poner una contraseña",
-  "passwordChange": "Cambiar la contraseña"
+  "passwordChange": "Cambiar la contraseña",
+  "leaveEditorTitle": "Estás escribiendo una receta: ¿de verdad quieres cambiar de página?",
+  "leaveEditorBody": "Se perderá lo que has escrito.",
+  "leaveEditorStay": "Seguir escribiendo",
+  "leaveEditorLeave": "Salir sin guardar"
 }

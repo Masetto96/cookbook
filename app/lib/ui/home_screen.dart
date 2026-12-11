@@ -214,8 +214,9 @@ class _MyPageLine extends StatelessWidget {
 
 /// The "Friends" tab. On a spread, the people I follow on the left
 /// page (each opens their page), and their latest recipes on the right, all
-/// of them or only the savoury or sweet ones. On a phone, a row of their
-/// drawings above that list. "Find people" is on the title line; following
+/// of them or only the savoury or sweet ones. On a phone, the first three of
+/// them (drawing and name) above that list, then "See all" when there are
+/// more. "Find people" is on the title line; following
 /// nobody, a note under it also says where to find people.
 class FriendsRecipesScreen extends StatefulWidget {
   const FriendsRecipesScreen({super.key});
@@ -318,7 +319,15 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
           onRefresh: _refresh,
           children: [
             PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
-            if (_hasFriends == false) ...noFriends else ...[_FriendsRow(friends: _friends), const Gap()],
+            if (_hasFriends == false)
+              ...noFriends
+            else if (_hasFriends == null)
+              const LoadingLine()
+            else ...[
+              for (final p in _friends.take(_phoneFriends)) PersonRow(key: ValueKey('friend-${p.id}'), person: p),
+              // Its second line is the gap before the recipes.
+              if (_friends.length > _phoneFriends) _SeeAllFriends(count: _friends.length) else const Gap(),
+            ],
             ..._recipeList,
           ],
         ),
@@ -347,47 +356,42 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   }
 }
 
-/// The drawings of the people I follow, side by side (each opens their
-/// page). Two lines tall; scrolls sideways when long.
-class _FriendsRow extends StatelessWidget {
-  const _FriendsRow({required this.friends});
+/// On a phone, how many of the people I follow Friends lists above their
+/// recipes; the rest are behind "See all".
+const _phoneFriends = 3;
 
-  final List<PersonResult> friends;
+/// "See all 5 people ›" in pencil, under the first friends on a phone: opens
+/// the list of everyone I follow (and everyone else).
+class _SeeAllFriends extends StatelessWidget {
+  const _SeeAllFriends({required this.count});
+
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: Rules.lines(2),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        // The first drawing lines up with the writing.
-        padding: EdgeInsets.zero,
-        children: [
-          for (final p in friends)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Center(
-                child: Tooltip(
-                  message: p.displayName,
-                  excludeFromSemantics: true,
-                  child: Semantics(
-                    button: true,
-                    label: p.displayName,
-                    excludeSemantics: true,
-                    child: InkWell(
-                      key: ValueKey('friend-${p.id}'),
-                      onTap: () => context.push('/user/${p.id}'),
-                      customBorder: const CircleBorder(),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: Center(child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 38)),
-                      ),
-                    ),
-                  ),
-                ),
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final words = l.friendsSeeAll(count);
+    // Two lines tall, to be easy to tap: the words on the first line, in
+    // line with the names above (past the 36 px drawing and its 10 px gap).
+    return PaperTap(
+      onTap: () => context.push('/people'),
+      semanticLabel: words,
+      child: SizedBox(
+        height: Rules.lines(2),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 46),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Baseline(
+              baseline: Rules.baseline,
+              baselineType: TextBaseline.alphabetic,
+              child: ExcludeSemantics(
+                child: Text('$words ›', maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

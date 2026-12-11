@@ -17,7 +17,7 @@ Recipe by Nonna Lia
 
 Thick, with a ladle of the chickpea water.
 
-For 4 people
+For 4 people · 1 h 30 min
 
 *Ingredients*
 - 200 g ceci secchi
@@ -44,7 +44,7 @@ For 4 people
   test('scaled to the people on the page', () async {
     final recipe = await FakeRepository().recipe('r2');
     final text = recipeAsText(en, recipe, servings: 8);
-    expect(text, contains('For 8 people'));
+    expect(text, contains('For 8 people · 1 h 30 min'));
     expect(text, contains('- 400 g ceci secchi'));
     expect(text, contains('- 4 spicchi'));
     expect(text, contains('- olio, sale q.b.'));

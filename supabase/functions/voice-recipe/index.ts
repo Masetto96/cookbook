@@ -5,7 +5,7 @@
 // Without a language, Whisper detects it and the model keeps the speaker's.
 //
 // Audio -> Whisper (transcript) -> a chat model (JSON schema) -> { title,
-// kind, servings, description, ingredients, steps, utensils, transcript }.
+// kind, servings, total_minutes, description, ingredients, steps, utensils, transcript }.
 // The recipe icon is not guessed: the user picks it.
 //
 // Provider: DeepInfra if the DEEPINFRA_API_KEY secret is set, else Groq if

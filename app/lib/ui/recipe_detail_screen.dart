@@ -161,14 +161,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _Header(recipe: recipe, compact: !wide),
       if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      if (card.description?.isNotEmpty == true || card.sourceUrl != null) const Gap(),
+      // No empty line before the actions: the row of drawings is centred in
+      // the two lines it takes, which leaves air enough above it.
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
         servings: servings,
+        totalMinutes: card.totalMinutes,
         onServings: (s) => setState(() => _servings = s),
       ),
-      const Gap(),
+      // No empty line: the − + buttons are taller than a line and leave
+      // one blank line under the servings already.
       SectionHeading(l.ingredients),
       for (final ing in recipe.ingredients) _IngredientLine(scaleIngredientLine(ing.line, card.servings, servings)),
       if (card.utensils.isNotEmpty) ...[
@@ -491,36 +494,49 @@ class _AuthorRow extends StatelessWidget {
   }
 }
 
-/// "Savoury · For 4 people  − +": the kind and the servings scaler.
+/// "Savoury · For 4 people  − +": the kind and the servings scaler. With a
+/// time, "Savoury · 1 h 30 min" and "For 4 people  − +" side by side; on a
+/// narrow page the servings drop to the next line, each on a rule, so neither
+/// is cut in two and the buttons stay with the people they change.
 class _ServingsLine extends StatelessWidget {
-  const _ServingsLine({required this.kind, required this.servings, required this.onServings});
+  const _ServingsLine({required this.kind, required this.servings, this.totalMinutes, required this.onServings});
 
   final String kind;
   final int servings;
+  final int? totalMinutes;
   final ValueChanged<int> onServings;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
+    final style = n.small.copyWith(fontSize: 15, height: 1.3);
     final kindName = kind == RecipeKind.sweet ? l.kindSweet : l.kindSavoury;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    Widget scaler(String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Flexible(child: Text(text, style: style)),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: l.fewerPeople,
+              onPressed: servings > 1 ? () => onServings(servings - 1) : null,
+              icon: const Icon(Icons.remove, size: 18),
+            ),
+            IconButton(
+              tooltip: l.morePeople,
+              onPressed: servings < 100 ? () => onServings(servings + 1) : null,
+              icon: const Icon(Icons.add, size: 18),
+            ),
+          ],
+        );
+    final minutes = totalMinutes;
+    if (minutes == null) return scaler('$kindName · ${l.forPeople(servings)}');
+    return Wrap(
+      spacing: 24,
       children: [
-        Flexible(
-          child: Text('$kindName · ${l.forPeople(servings)}', style: n.small.copyWith(fontSize: 15, height: 1.3)),
-        ),
-        const SizedBox(width: 6),
-        IconButton(
-          tooltip: l.fewerPeople,
-          onPressed: servings > 1 ? () => onServings(servings - 1) : null,
-          icon: const Icon(Icons.remove, size: 18),
-        ),
-        IconButton(
-          tooltip: l.morePeople,
-          onPressed: servings < 100 ? () => onServings(servings + 1) : null,
-          icon: const Icon(Icons.add, size: 18),
-        ),
+        OnRules(child: Text('$kindName · ${formatDuration(l, minutes)}', style: style)),
+        OnRules(child: scaler(l.forPeople(servings))),
       ],
     );
   }

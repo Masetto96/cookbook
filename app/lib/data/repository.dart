@@ -24,6 +24,9 @@ class Repository {
 
   String get myId => _db.auth.currentUser!.id;
 
+  // Note: in the Dart client .order() sorts descending unless asked
+  // otherwise, so every .order() here names its direction.
+
   List<Map<String, dynamic>> _rows(dynamic data) =>
       (data as List).cast<Map<String, dynamic>>();
 
@@ -129,9 +132,12 @@ class Repository {
         .from('recipe_ingredients')
         .select()
         .eq('recipe_id', id)
-        .order('position');
-    final Future<List<Map<String, dynamic>>> stepsF =
-        _db.from('recipe_steps').select().eq('recipe_id', id).order('position');
+        .order('position', ascending: true);
+    final Future<List<Map<String, dynamic>>> stepsF = _db
+        .from('recipe_steps')
+        .select()
+        .eq('recipe_id', id)
+        .order('position', ascending: true);
     final Future<List<Map<String, dynamic>>> forksF = _db
         .from('recipe_cards')
         .select()
@@ -178,6 +184,7 @@ class Repository {
     String? description,
     required String kind,
     required int servings,
+    int? totalMinutes,
     String? icon,
     String? iconColor,
     String? parentRecipeId,
@@ -192,6 +199,7 @@ class Repository {
       'description': description,
       'kind': kind,
       'servings': servings,
+      'total_minutes': totalMinutes,
       'utensils': utensils,
       'icon': icon,
       'icon_color': iconColor,
@@ -241,7 +249,7 @@ class Repository {
         .select(
             'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
-        .order('created_at');
+        .order('created_at', ascending: false);
     return _rows(data).map(Comment.fromMap).toList();
   }
 

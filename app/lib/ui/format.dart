@@ -1,3 +1,14 @@
+import '../l10n/app_localizations.dart';
+
+/// A recipe's time in the reader's language: "45 min", "2 h", "1 h 30 min".
+String formatDuration(AppLocalizations l, int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  return [
+    if (h > 0) '$h ${l.hoursShort}',
+    if (m > 0 || h == 0) '$m ${l.minutesShort}',
+  ].join(' ');
+}
+
 /// Rescales the leading amount of a free-text ingredient line.
 /// Returns [line] unchanged when there is no leading number,
 /// or when baseServings == servings.

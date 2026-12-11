@@ -54,6 +54,17 @@ void main() {
     expect(RecipeDraft.fromJson({'servings': 2.6}).servings, 3);
   });
 
+  test('a time of 1 minute to a week, else none', () {
+    expect(RecipeDraft.fromJson({'total_minutes': 45}).totalMinutes, 45);
+    expect(RecipeDraft.fromJson({'total_minutes': 89.6}).totalMinutes, 90);
+    expect(RecipeDraft.fromJson({'total_minutes': 10080}).totalMinutes, 10080);
+    expect(RecipeDraft.fromJson({'total_minutes': 10081}).totalMinutes, isNull);
+    expect(RecipeDraft.fromJson({'total_minutes': 0}).totalMinutes, isNull);
+    expect(RecipeDraft.fromJson({'total_minutes': null}).totalMinutes, isNull);
+    expect(RecipeDraft.fromJson({'total_minutes': '45'}).totalMinutes, isNull);
+    expect(RecipeDraft.fromJson({}).totalMinutes, isNull);
+  });
+
   test('a draft from a link carries its source', () {
     expect(RecipeDraft.fromJson({'source_url': 'https://x.it/a'}).sourceUrl, 'https://x.it/a');
     expect(RecipeDraft.fromJson({'source_url': ''}).sourceUrl, isNull);

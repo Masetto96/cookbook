@@ -122,6 +122,26 @@
   },
   "fewerPeople": "Fewer people",
   "morePeople": "More people",
+  "time": "Time",
+  "@time": {
+    "description": "Label of the total time (preparation and cooking together) in the recipe editor."
+  },
+  "timeHours": "Hours",
+  "@timeHours": {
+    "description": "Screen-reader name of the hours box of the recipe time."
+  },
+  "timeMinutes": "Minutes",
+  "@timeMinutes": {
+    "description": "Screen-reader name of the minutes box of the recipe time."
+  },
+  "hoursShort": "h",
+  "@hoursShort": {
+    "description": "Short unit after a number of hours, as in '1 h 30 min'."
+  },
+  "minutesShort": "min",
+  "@minutesShort": {
+    "description": "Short unit after a number of minutes, as in '1 h 30 min'."
+  },
   "ingredientsHint": "200 g flour\n2 eggs\nsalt to taste",
   "ingredientsHelper": "One ingredient per line.",
   "ingredientsRequired": "Write at least one ingredient.",
@@ -258,6 +278,14 @@
   "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",
   "findPeople": "Find people",
+  "friendsSeeAll": "See all {count} people",
+  "@friendsSeeAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",
@@ -364,5 +392,21 @@
   "passwordNotNow": "Not now",
   "passwordSaved": "Password saved.",
   "passwordSet": "Set a password",
-  "passwordChange": "Change password"
+  "passwordChange": "Change password",
+  "leaveEditorTitle": "You're writing a recipe. Leave this page?",
+  "@leaveEditorTitle": {
+    "description": "Asked before leaving the recipe editor with unsaved changes (another tab, back, closing the notebook)."
+  },
+  "leaveEditorBody": "What you've written will be lost.",
+  "@leaveEditorBody": {
+    "description": "Under leaveEditorTitle: what leaving costs."
+  },
+  "leaveEditorStay": "Keep writing",
+  "@leaveEditorStay": {
+    "description": "Button: stay in the editor."
+  },
+  "leaveEditorLeave": "Leave without saving",
+  "@leaveEditorLeave": {
+    "description": "Button: leave the editor and lose the changes."
+  }
 }

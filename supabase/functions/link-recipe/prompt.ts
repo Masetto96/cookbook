@@ -15,6 +15,7 @@ Rules:
 - description: always "".
 - kind: "sweet" for desserts, cakes, biscuits, jams and sweet drinks; otherwise "savoury".
 - servings: the number of people or portions given; if not given, 4.
+- total_minutes: how long the whole recipe takes, in minutes, only if the content states it (if it gives preparation and cooking times separately, add them up); otherwise 0.
 - utensils: only from the allowed keys, and only those clearly needed (e.g. "oven" if something is baked). If unsure, leave it out. Keys: oven (forno), stove (fornelli), pot (pentola), pan (padella), baking_tin (teglia, stampo), mixer (planetaria, sbattitore elettrico), blender (frullatore), whisk (frusta), rolling_pin (mattarello), scale (bilancia).
 - is_recipe: false if the content is not a recipe (no ingredients and no method). Then leave the other fields empty, servings 4.`;
 
@@ -35,6 +36,7 @@ Rules:
 - description: a short sentence the writer put about the dish (who made it, when it is made), in their words; otherwise "". Not the ingredients or the method.
 - kind: "sweet" for desserts, cakes, biscuits, jams and sweet drinks; otherwise "savoury".
 - servings: the number of people or portions given; if not given, 4.
+- total_minutes: how long the whole recipe takes, in minutes, only if the content states it (if it gives preparation and cooking times separately, add them up); otherwise 0.
 - utensils: only from the allowed keys, and only those clearly needed (e.g. "oven" if something is baked). If unsure, leave it out. Keys: oven (forno), stove (fornelli), pot (pentola), pan (padella), baking_tin (teglia, stampo), mixer (planetaria, sbattitore elettrico), blender (frullatore), whisk (frusta), rolling_pin (mattarello), scale (bilancia).
 - is_recipe: false if the document is not a recipe (no ingredients and no method). Then leave the other fields empty, servings 4.
 - If the document holds several recipes, take only the first one.`;

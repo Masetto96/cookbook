@@ -105,6 +105,7 @@ Regole:
 - description: una sola frase breve, solo se chi parla ha detto qualcosa sul piatto (origine, occasione, sapore); altrimenti "".
 - kind: "sweet" per dolci, torte, biscotti, marmellate e bevande dolci; altrimenti "savoury".
 - servings: il numero di persone o porzioni detto; se non è stato detto, 4.
+- total_minutes: quanto tempo richiede in tutto la ricetta, in minuti, solo se chi parla l'ha detto (se ha detto separatamente preparazione e cottura, sommale); altrimenti 0.
 - utensils: solo tra le chiavi ammesse, e solo quelle chiaramente necessarie per quanto detto (es. "oven" se qualcosa va in forno). Nel dubbio, lascialo fuori. Chiavi: ${utensilList("it")}.
 - is_recipe: false se la trascrizione non è qualcuno che descrive una ricetta (silenzio, rumore, discorsi che non c'entrano). In quel caso lascia vuoti gli altri campi, servings 4.`;
 }
@@ -123,6 +124,7 @@ Rules:
 - description: one short sentence only if the speaker said something about the dish itself (origin, occasion, taste); otherwise "".
 - kind: "sweet" for desserts, cakes, biscuits, jams and sweet drinks; otherwise "savoury".
 - servings: the number of people or portions the speaker said; if not said, 4.
+- total_minutes: how long the whole recipe takes, in minutes, only if the speaker said so (if they gave preparation and cooking times separately, add them up); otherwise 0.
 - utensils: only from the allowed keys, and only those clearly needed by what was said (e.g. "oven" if something is baked). If unsure, leave it out. Keys: ${utensilList("en")}.
 - is_recipe: false if the transcript is not someone describing a recipe (silence, noise, unrelated talk). Then leave the other fields empty, servings 4.`;
 }
@@ -140,6 +142,7 @@ Reglas:
 - description: una sola frase corta, solo si quien habla ha dicho algo sobre el plato (origen, ocasión, sabor); si no, "".
 - kind: "sweet" para postres, pasteles, galletas, mermeladas y bebidas dulces; si no, "savoury".
 - servings: el número de personas o raciones que se ha dicho; si no se ha dicho, 4.
+- total_minutes: cuánto tarda la receta en total, en minutos, solo si quien habla lo ha dicho (si ha dicho por separado la preparación y la cocción, súmalas); si no, 0.
 - utensils: solo entre las claves permitidas, y solo las claramente necesarias según lo dicho (p. ej. "oven" si algo va al horno). Si dudas, déjalo fuera. Claves: ${utensilList("es")}.
 - is_recipe: false si la transcripción no es alguien describiendo una receta (silencio, ruido, conversación sin relación). En ese caso deja vacíos los demás campos, servings 4.`;
 }
@@ -157,6 +160,7 @@ Règles :
 - description : une seule phrase courte, seulement si la personne a dit quelque chose sur le plat (origine, occasion, goût) ; sinon "".
 - kind : "sweet" pour les desserts, gâteaux, biscuits, confitures et boissons sucrées ; sinon "savoury".
 - servings : le nombre de personnes ou de portions dit ; s'il n'a pas été dit, 4.
+- total_minutes : combien de temps prend la recette en tout, en minutes, seulement si la personne l'a dit (si elle a donné séparément la préparation et la cuisson, additionne-les) ; sinon 0.
 - utensils : uniquement parmi les clés autorisées, et seulement celles clairement nécessaires d'après ce qui a été dit (p. ex. "oven" si quelque chose cuit au four). En cas de doute, laisse-le de côté. Clés : ${utensilList("fr")}.
 - is_recipe : false si la transcription n'est pas quelqu'un qui décrit une recette (silence, bruit, conversation sans rapport). Dans ce cas, laisse les autres champs vides, servings 4.`;
 }

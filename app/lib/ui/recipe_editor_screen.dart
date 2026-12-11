@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../data/models.dart';
 import '../data/recipe_draft.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'leaving/unsaved_work.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -69,6 +71,10 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   final _description = TextEditingController();
   final _forkNote = TextEditingController();
 
+  /// The time, preparation and cooking together; both empty = not given.
+  final _hours = TextEditingController();
+  final _minutes = TextEditingController();
+
   final _kindField = GlobalKey<FormFieldState<String>>();
   final _utensils = <String>{};
 
@@ -90,16 +96,44 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _loading = true;
   bool _saving = false;
 
+  /// The page as it opened (blank, or the recipe loaded), to tell whether
+  /// leaving would lose anything. Null while it loads. A recipe filled in
+  /// from an import counts as changed: leaving would lose the import.
+  String? _opened;
+
+  /// Saved: leaving loses nothing.
+  bool _saved = false;
+
   @override
   void initState() {
     super.initState();
+    UnsavedWork.watch(this, () => _hasUnsavedWork);
     _init();
   }
+
+  bool get _hasUnsavedWork => !_saved && _opened != null && _snapshot() != _opened;
+
+  /// Everything the page would save, in one string.
+  String _snapshot() => [
+        _title.text,
+        _ingredients.text,
+        _method.text,
+        _description.text,
+        _forkNote.text,
+        _kind,
+        _icon,
+        _iconColor,
+        _servings,
+        _totalMinutes,
+        (_utensils.toList()..sort()).join(','),
+        _sourceUrl,
+      ].join('\u0000');
 
   Future<void> _init() async {
     final sourceId = widget.recipeId ?? widget.forkOf;
     if (sourceId == null) {
       setState(() => _loading = false);
+      _opened = _snapshot();
       final imported = widget.imported;
       if (imported != null) {
         // After the first frame: the kind field must exist to be filled.
@@ -131,6 +165,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _icon = c.icon;
       _iconColor = c.iconColor;
       _servings = c.servings;
+      _setTime(c.totalMinutes);
       _isFork = widget.forkOf != null || c.parentRecipeId != null;
       _sourceUrl = c.sourceUrl;
       _utensils.addAll(c.utensils);
@@ -139,15 +174,30 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+    _opened = _snapshot();
     if (mounted) setState(() => _loading = false);
   }
 
   @override
   void dispose() {
-    for (final c in [_title, _ingredients, _method, _description, _forkNote]) {
+    UnsavedWork.unwatch(this);
+    for (final c in [_title, _ingredients, _method, _description, _forkNote, _hours, _minutes]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Shows [minutes] in the hours and minutes boxes (45 → "", "45").
+  void _setTime(int? minutes) {
+    final h = minutes == null ? 0 : minutes ~/ 60, m = minutes == null ? 0 : minutes % 60;
+    _hours.text = h > 0 ? '$h' : '';
+    _minutes.text = m > 0 ? '$m' : '';
+  }
+
+  /// The boxes in minutes, or null when they are empty (or both 0).
+  int? get _totalMinutes {
+    final total = (int.tryParse(_hours.text) ?? 0) * 60 + (int.tryParse(_minutes.text) ?? 0);
+    return total == 0 ? null : total.clamp(1, maxTotalMinutes);
   }
 
   /// Replaces the page with [draft], including its source: a recording
@@ -164,6 +214,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       if (draft.steps.isNotEmpty) _method.text = draft.steps.join('\n\n');
       _kind = draft.kind;
       _servings = draft.servings;
+      if (draft.totalMinutes != null) _setTime(draft.totalMinutes);
       _utensils
         ..clear()
         ..addAll(draft.utensils.where(Utensil.all.contains));
@@ -185,6 +236,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         description: optional(_description),
         kind: _kind!,
         servings: _servings,
+        totalMinutes: _totalMinutes,
         icon: _icon,
         iconColor: _iconColor,
         parentRecipeId: widget.recipeId == null ? widget.forkOf : null,
@@ -198,6 +250,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
         sourceUrl: _sourceUrl,
       );
       notifyRecipesChanged();
+      _saved = true;
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
       if (widget.popWithId && widget.recipeId == null && context.canPop()) {
@@ -463,9 +516,46 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     ]);
   }
 
-  /// Savoury or sweet (required, with nothing chosen for a new recipe) and
-  /// the servings on one line. Each sits on the rules by itself, so on a
-  /// narrow page the servings drop to the next line and still stand on a rule.
+  /// "Time [1] h [30] min": two small blanks on the line, digits only. The
+  /// hours stop at a week, the minutes at 59.
+  Widget _timeRow(AppLocalizations l) {
+    final n = context.notebook;
+    final s = n.body.copyWith(height: 1.3);
+    Widget box(TextEditingController c, String label, int max) => SizedBox(
+          width: 36,
+          child: Semantics(
+            label: label,
+            child: TextField(
+              controller: c,
+              style: s,
+              strutStyle: strutFor(s),
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                TextInputFormatter.withFunction(
+                    (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
+              ],
+              decoration: RuledInputBorder.decoration(style: s, notebook: n),
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(l.time, style: s),
+      const SizedBox(width: 10),
+      box(_hours, l.timeHours, maxTotalMinutes ~/ 60),
+      const SizedBox(width: 4),
+      Text(l.hoursShort, style: s),
+      const SizedBox(width: 10),
+      box(_minutes, l.timeMinutes, 59),
+      const SizedBox(width: 4),
+      Text(l.minutesShort, style: s),
+    ]);
+  }
+
+  /// Savoury or sweet (required, with nothing chosen for a new recipe), the
+  /// servings and the time on one line. Each sits on the rules by itself, so
+  /// on a narrow page they drop to the next line and still stand on a rule.
   Widget _kindAndServings(AppLocalizations l) {
     final n = context.notebook;
     return FormField<String>(
@@ -489,6 +579,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                 ),
               ),
               OnRules(child: _servingsRow(l)),
+              OnRules(child: _timeRow(l)),
             ],
           ),
           if (field.hasError) Lines(field.errorText!, style: n.small.copyWith(color: n.error)),
