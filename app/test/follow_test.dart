@@ -7,7 +7,7 @@ import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
-import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
+import 'package:cookbook/ui/widgets/paper.dart' show PageTitle, PaperTap;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -414,5 +414,47 @@ void main() {
       expect(find.text('Make it my way'), findsOneWidget);
       expect(find.byTooltip('Favorite'), findsOneWidget);
     });
+
+    testWidgets("$name: a comment's author opens their profile", (tester) async {
+      final router = await _openComments(tester, size);
+      await _tapComment(tester, find.text('Nonna Lia'));
+      expect(_top(router), '/user/u3');
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  testWidgets('my own comment opens my profile', (tester) async {
+    final router = await _openComments(tester, const Size(390, 844));
+    await _tapComment(tester, find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text('Stefano')));
+    expect(_top(router), '/user/u1');
+  });
+
+  testWidgets("tapping a comment's text stays on the recipe", (tester) async {
+    final router = await _openComments(tester, const Size(390, 844));
+    await _tapComment(tester, find.text('Brava! I add a drop of Marsala to the coffee.'));
+    expect(_top(router), '/recipe/r1');
+  });
+
+  testWidgets('comment authors are large enough to tap', (tester) async {
+    await _openComments(tester, const Size(390, 844));
+    for (final name in ['Nonna Lia', 'Stefano']) {
+      final author = find.descendant(of: find.byKey(const ValueKey('comments')), matching: find.text(name));
+      final tap = find.ancestor(of: author, matching: find.byType(PaperTap)).first;
+      expect(tester.getSize(tap).height, greaterThanOrEqualTo(48), reason: name);
+    }
+  });
+}
+
+/// The recipe r1 with its two comments unfolded.
+Future<GoRouter> _openComments(WidgetTester tester, Size size) async {
+  final router = await pumpNotebook(tester, size: size, location: '/recipe/r1');
+  await _tapComment(tester, find.text('2 comments'));
+  return router;
+}
+
+Future<void> _tapComment(WidgetTester tester, Finder f) async {
+  expect(f, findsOneWidget);
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
 }

@@ -295,7 +295,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      // A touch closer to the line above than to the servings below; the
+      // row's height stays the same, so nothing under it moves.
+      padding: const EdgeInsets.only(top: 0, bottom: 8),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 6,
@@ -666,16 +668,33 @@ class _CommentsSectionState extends State<_CommentsSection> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 10, top: 2),
-                child: CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
-              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Lines(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
-                    Lines(c.body),
+                    // Who wrote it, opening their profile; the words below don't.
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PaperTap(
+                        onTap: () => context.push('/user/${c.authorId}'),
+                        // 48 px tall, to tap with a finger.
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CookAvatar(avatarKey: c.authorAvatarKey, colorKey: c.authorAvatarColor, size: 26),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(c.authorDisplayName, style: n.bodyStrong.copyWith(fontSize: 15)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(padding: const EdgeInsets.only(left: 34), child: Lines(c.body)),
                   ],
                 ),
               ),
