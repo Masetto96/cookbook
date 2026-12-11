@@ -18,12 +18,16 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned to a commit: a tag can be moved to other code, a commit cannot.
+      # Dependabot proposes the updates (.github/dependabot.yml).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: 3.50.1
           channel: stable
+          # flutter-action's cache steps call actions/cache by tag. Accepted here for
+          # speed: this job has no secrets, a read-only token and publishes nothing.
           cache: true
 
       - run: flutter pub get
