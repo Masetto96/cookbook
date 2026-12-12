@@ -177,6 +177,8 @@
   "avatarDrawing": "Dibujo",
   "avatarInk": "Tinta",
   "avatarPreview": "Tu dibujo",
+  "avatarChange": "Cambiar dibujo",
+  "avatarDone": "Listo",
   "avatarSpoon": "Cuchara de madera",
   "avatarWhisk": "Varillas",
   "avatarMoka": "Cafetera moka",
@@ -302,5 +304,11 @@
   "leaveEditorTitle": "Estás escribiendo una receta: ¿de verdad quieres cambiar de página?",
   "leaveEditorBody": "Se perderá lo que has escrito.",
   "leaveEditorStay": "Seguir escribiendo",
-  "leaveEditorLeave": "Salir sin guardar"
+  "leaveEditorLeave": "Salir sin guardar",
+  "translateAction": "Traducir al español",
+  "translating": "Traduciendo…",
+  "translatedFrom": "{language, select, en{Traducida del inglés} it{Traducida del italiano} es{Traducida del español} fr{Traducida del francés} other{Traducida}}",
+  "showOriginal": "ver el original",
+  "translationSameLanguage": "Esta receta ya está en español.",
+  "translationUnavailable": "La traducción no está disponible ahora. Vuelve a intentarlo más tarde."
 }

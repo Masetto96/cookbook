@@ -99,6 +99,31 @@ void main() {
     }
   });
 
+  // A step's number beside its text, as on the recipe page: with the phone's
+  // text enlarged, the first line used to sit low enough to be pulled up to
+  // the rule above in the one-line number, but not in the wrapped text.
+  testWidgets('enlarged text: a wrapped text stands on the same rule as a one-line one beside it', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_app(const SizedBox(
+      width: 200,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 60, child: Lines('1.', style: _style)),
+          Expanded(child: Lines('Beat the yolks with the sugar until pale and fluffy', style: _style)),
+        ],
+      ),
+    )));
+    final paragraphs = tester.renderObjectList<RenderParagraph>(find.byType(RichText)).toList();
+    expect(paragraphs[0].size.height, lessThan(Rules.pitch * 1.5), reason: 'the number takes one line');
+    expect(paragraphs[1].size.height, greaterThan(Rules.pitch * 2), reason: 'the text wraps');
+    final baselines = [
+      for (final p in paragraphs) p.localToGlobal(Offset.zero).dy + p.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+    ];
+    expect(baselines[1], closeTo(baselines[0], 0.01), reason: 'both on the same rule');
+  });
+
   testWidgets('a control after a one-line field stays on its line', (tester) async {
     await tester.pumpWidget(_app(RuledField(
       controller: TextEditingController(text: 'secret'),

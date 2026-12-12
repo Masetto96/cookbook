@@ -50,6 +50,20 @@ For 4 people · 1 h 30 min
     expect(text, contains('- olio, sale q.b.'));
   });
 
+  test('scaled, the bracketed original amount is left out', () async {
+    final r = await FakeRepository().recipe('r2');
+    final recipe = RecipeDetail(
+      card: r.card,
+      ingredients: const [Ingredient('120 g (1 cup) flour')],
+      steps: const [],
+      forks: const [],
+      isFavorite: false,
+    );
+    final servings = r.card.servings;
+    expect(recipeAsText(en, recipe, servings: servings * 2), contains('- 240 g flour'));
+    expect(recipeAsText(en, recipe, servings: servings), contains('- 120 g (1 cup) flour'));
+  });
+
   test('the source as a whole link, what changed, nothing empty', () {
     const card = RecipeCard(
       id: 'x',

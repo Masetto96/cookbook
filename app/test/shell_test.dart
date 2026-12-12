@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cookbook/data/models.dart';
@@ -9,6 +10,10 @@ import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/cook_avatar.dart';
+import 'package:cookbook/ui/widgets/skeleton.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,8 +22,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 
-/// The app on fake data, at [size], starting at [location].
-Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440, 900), String location = '/'}) async {
+/// The app on fake data, at [size], starting at [location], in [locale].
+Future<GoRouter> pumpNotebook(
+  WidgetTester tester, {
+  Size size = const Size(1440, 900),
+  String location = '/',
+  Locale locale = const Locale('en'),
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -29,8 +39,15 @@ Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440,
       theme: buildNotebookTheme(Brightness.light),
       darkTheme: buildNotebookTheme(Brightness.dark),
       themeMode: themeMode.value,
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: locale,
+      // The app's delegates (app.dart): material_ui's own Material
+      // localizations cover every language; the generated list's don't.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
     ),
@@ -50,9 +67,12 @@ Finder tab(String label) => find.byWidgetPredicate(
 bool isSelected(WidgetTester tester, Finder f) => tester.widget<Semantics>(f).properties.selected == true;
 
 void main() {
+  late FakeRepository repo;
+
   setUp(() {
-    Repository.instance = FakeRepository();
+    Repository.instance = repo = FakeRepository();
     myProfile.value = null;
+    myProfileFailed.value = false;
     themeMode.value = ThemeMode.light;
     SharedPreferences.setMockInitialValues({});
   });
@@ -361,5 +381,108 @@ void main() {
     final controller = ThemeModeController()..value = ThemeMode.dark;
     await controller.load();
     expect(controller.value, ThemeMode.system);
+  });
+
+  // While my profile loads, my tab is a faint skeleton; screen readers still hear "My recipes".
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    Finder inMine(Finder f) => find.descendant(of: tab('My recipes'), matching: f);
+
+    testWidgets('$name: while my profile loads, my tab is a skeleton that says My recipes', (tester) async {
+      repo.holdMyProfile = Completer();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(tab('My recipes'), findsOneWidget);
+      expect(find.text('My recipes'), findsNothing);
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+      expect(inMine(find.byType(SkeletonDot)), findsOneWidget);
+
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+    });
+
+    testWidgets('$name: when my profile cannot load, my tab says My recipes', (tester) async {
+      repo.failMyProfile = true;
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+      if (name == 'phone') expect(inMine(find.byIcon(Icons.menu_book_outlined)), findsOneWidget);
+
+      // A later reload that works clears the failure.
+      repo.failMyProfile = false;
+      await reloadMyProfile();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(myProfileFailed.value, isFalse);
+    });
+
+    testWidgets('$name: when my profile takes too long, my tab says My recipes until it comes', (tester) async {
+      repo.holdMyProfile = Completer();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+
+      // It still shows my name if it arrives late.
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(myProfileFailed.value, isFalse);
+    });
+
+    testWidgets('$name: my tab opens /mine while it is a skeleton', (tester) async {
+      repo.holdMyProfile = Completer();
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      await tester.tap(tab('My recipes'));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
+      expect(isSelected(tester, tab('My recipes')), isTrue);
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('$name: a blank stored name reads My recipes, with my drawing', (tester) async {
+      repo.myDisplayName = '   ';
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(inMine(find.byType(CookAvatar)), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+    });
+  }
+
+  testWidgets('small phone, text at 2x, while my profile loads: nothing overflows', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    repo.holdMyProfile = Completer();
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: tab('My recipes'), matching: find.byType(SkeletonBar)), findsOneWidget);
+    expect(tester.getRect(tab('My recipes')).right, lessThanOrEqualTo(320));
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('my page title is a skeleton while my profile loads', (tester) async {
+    repo.holdMyProfile = Completer();
+    final handle = tester.ensureSemantics();
+    await pumpNotebook(tester, location: '/mine');
+    expect(find.text('My recipes'), findsNothing);
+    expect(find.byType(SkeletonBar), findsNWidgets(2)); // my tab and my title
+    expect(find.byType(SkeletonDot), findsNWidgets(2));
+    // Screen readers hear a heading called "My recipes".
+    expect(
+      find.bySemanticsLabel('My recipes').evaluate().any((e) =>
+          tester.getSemantics(find.byWidget(e.widget)).flagsCollection.isHeader),
+      isTrue,
+    );
+
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Stefano'), findsWidgets);
+    expect(find.byType(SkeletonBar), findsNothing);
+    handle.dispose();
   });
 }

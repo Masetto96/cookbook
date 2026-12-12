@@ -291,8 +291,20 @@ select t.ok((select username = 'merda' and display_name = 'Cook' from public.pro
               where id = '00000000-0000-0000-0000-00000000000e'),
             'banned e-mail name and username fall back to "Cook"');
 
+-- A sign-up name of only spaces counts as no name.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000f', 'spaces@example.com', '{"display_name":"   "}');
+select t.ok((select display_name = 'spaces' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000f'),
+            'a sign-up name of only spaces falls back to the e-mail name');
+
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
+
+select t.fails($$update public.profiles set display_name = '   '
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'a name of only spaces is refused');
+select t.fails($$update public.profiles set display_name = 'Al' || repeat(' ', 100)
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'a name padded past 60 characters is refused');
 
 -- The later drawings (migration 20261211000013) can be picked like the first five.
 update public.profiles set avatar_key = 'rolling_pin'
@@ -1100,6 +1112,32 @@ select t.ok((select array_agg(id order by n) from (select id, row_number() over 
 select t.ok((select count(*) > 0 and bool_and(kind = 'sweet')
                from public.following_recipes('sweet', 50, 0, 'newest')),
             'kind filter with a sort');
+
+-- Recipe translations: members read, only the service role writes ----------------
+reset role;
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
+values ('10000000-0000-0000-0000-000000000002', 'it', 'abc', 'en', 'Un ragù');
+select t.ok(true, 'service role saves a translation');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 1 from public.recipe_translations), 'members read translations');
+select t.fails($$insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+                 values ('10000000-0000-0000-0000-000000000002', 'en', 'x', 'it')$$,
+               'members cannot add translations');
+select t.fails($$update public.recipe_translations set description = 'x'$$,
+               'members cannot change translations');
+select t.fails($$delete from public.recipe_translations$$, 'members cannot delete translations');
+reset role;
+select t.fails($$insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+                 values ('10000000-0000-0000-0000-000000000002', 'de', 'x', 'it')$$,
+               'only the four languages');
+insert into public.recipes (id, title, author_id)
+values ('10000000-0000-0000-0000-0000000000f1', 'Throwaway', '00000000-0000-0000-0000-00000000000a');
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+values ('10000000-0000-0000-0000-0000000000f1', 'fr', 'x', 'it');
+delete from public.recipes where id = '10000000-0000-0000-0000-0000000000f1';
+select t.ok((select count(*) = 0 from public.recipe_translations
+              where recipe_id = '10000000-0000-0000-0000-0000000000f1'), 'translations go with the recipe');
 
 -- Anonymous ----------------------------------------------------------------------
 reset role;

@@ -268,6 +268,8 @@
   "avatarDrawing": "Drawing",
   "avatarInk": "Ink",
   "avatarPreview": "Your drawing",
+  "avatarChange": "Change drawing",
+  "avatarDone": "Done",
   "avatarSpoon": "Wooden spoon",
   "avatarWhisk": "Whisk",
   "avatarMoka": "Moka pot",
@@ -461,6 +463,35 @@
   "leaveEditorLeave": "Leave without saving",
   "@leaveEditorLeave": {
     "description": "Button: leave the editor and lose the changes."
+  },
+  "translateAction": "Translate into English",
+  "@translateAction": {
+    "description": "Button on a recipe in another language: translate it."
+  },
+  "translating": "Translating…",
+  "@translating": {
+    "description": "Shown while the translation loads."
+  },
+  "translatedFrom": "{language, select, en{Translated from English} it{Translated from Italian} es{Translated from Spanish} fr{Translated from French} other{Translated}}",
+  "@translatedFrom": {
+    "description": "Under a translated recipe: the language it was translated from.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "showOriginal": "show the original",
+  "@showOriginal": {
+    "description": "Link next to the translated note: go back to the original text."
+  },
+  "translationSameLanguage": "This recipe is already in English.",
+  "@translationSameLanguage": {
+    "description": "Message: the recipe is already in the reader's language."
+  },
+  "translationUnavailable": "Translation isn't available right now. Try again later.",
+  "@translationUnavailable": {
+    "description": "Message: the translation failed or the service is down."
   },
   "@suggestMatches": {
     "placeholders": {

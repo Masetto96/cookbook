@@ -18,8 +18,10 @@ import 'widgets/paper.dart';
 import 'widgets/tag_words.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
-/// their recipes on the right. Your own (opened from My recipes) also lets
-/// you change your page, the app's language, and sign out. Changes are written on the page itself, not in a dialog.
+/// their recipes on the right. Your own (opened from My recipes, which
+/// already lists your recipes) has your settings on the right instead: the
+/// app's language, your password, signing out. Changes to your page are
+/// written on both pages, not in a dialog.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.userId});
 
@@ -73,7 +75,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final repo = Repository.instance;
       final (profile, recipes, following) = await (
         repo.profile(widget.userId),
-        repo.recipesBy(widget.userId),
+        // My recipes are on the My recipes tab: not listed again here.
+        _isMe ? Future.value(const <RecipeCard>[]) : repo.recipesBy(widget.userId),
         _isMe ? Future.value(false) : repo.isFollowing(widget.userId),
       ).wait;
       if (!mounted) return;
@@ -113,20 +116,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
-    final left = _editing
-        ? [
-            _ProfileEditor(
-              profile: profile,
-              onDone: (saved) {
-                setState(() => _editing = false);
-                if (saved) {
-                  reloadMyProfile();
-                  _load();
-                }
-              },
-            ),
-          ]
-        : _about(profile);
+    if (_editing) {
+      return _ProfileEditor(
+        profile: profile,
+        onDone: (saved) {
+          setState(() => _editing = false);
+          if (saved) {
+            reloadMyProfile();
+            _load();
+          }
+        },
+      );
+    }
+
+    final left = _about(profile);
+    if (_isMe) {
+      final settings = _settings(profile);
+      return NotebookPages(
+        left: PageScroll(onRefresh: _load, children: left),
+        right: PageScroll(children: [const Gap(3), ...settings]),
+        phone: PageScroll(onRefresh: _load, children: [...left, const Gap(2), ...settings]),
+      );
+    }
 
     final all = _recipes ?? const <RecipeCard>[];
     final recipes = [
@@ -136,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ...recipeLines(
         context,
         filterRecipes(all, _filter.text),
-        emptyText: all.isNotEmpty ? l.noFilterResults : (_isMe ? l.noOwnRecipes : l.noRecipes),
+        emptyText: all.isNotEmpty ? l.noFilterResults : l.noRecipes,
         showAuthor: false,
         onReturn: _load,
       ),
@@ -200,49 +211,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: Text(l.editProfile),
           ),
         ),
-        const Gap(2),
-        SectionHeading(l.language),
-        WordChoice<String>(
-          options: [for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, languageName(loc.languageCode))],
-          selected: profile.preferredLocale,
-          onSelected: _setLanguage,
-        ),
-        const Gap(),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Transform.translate(
-            offset: const Offset(-10, 0),
-            child: FutureBuilder<bool>(
-              future: _hasPassword,
-              builder: (context, snap) => TextButton.icon(
-                onPressed: () async {
-                  await context.push('/password');
-                  if (mounted) setState(() => _hasPassword = _askHasPassword());
-                },
-                icon: const Icon(Icons.key_outlined, size: 18),
-                label: Text(snap.data == true ? l.passwordChange : l.passwordSet),
-              ),
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Transform.translate(
-            offset: const Offset(-10, 0),
-            child: TextButton.icon(
-              onPressed: () => Supabase.instance.client.auth.signOut(),
-              icon: const Icon(Icons.logout, size: 18),
-              label: Text(l.signOut),
-            ),
-          ),
-        ),
       ],
+    ];
+  }
+
+  /// My settings: the app's language, my password, signing out.
+  List<Widget> _settings(Profile profile) {
+    final l = AppLocalizations.of(context);
+    return [
+      SectionHeading(l.language),
+      WordChoice<String>(
+        options: [
+          for (final loc in AppLocalizations.supportedLocales) (loc.languageCode, languageName(loc.languageCode))
+        ],
+        selected: profile.preferredLocale,
+        onSelected: _setLanguage,
+      ),
+      const Gap(),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Transform.translate(
+          offset: const Offset(-10, 0),
+          child: FutureBuilder<bool>(
+            future: _hasPassword,
+            builder: (context, snap) => TextButton.icon(
+              onPressed: () async {
+                await context.push('/password');
+                if (mounted) setState(() => _hasPassword = _askHasPassword());
+              },
+              icon: const Icon(Icons.key_outlined, size: 18),
+              label: Text(snap.data == true ? l.passwordChange : l.passwordSet),
+            ),
+          ),
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Transform.translate(
+          offset: const Offset(-10, 0),
+          child: TextButton.icon(
+            onPressed: () => Supabase.instance.client.auth.signOut(),
+            icon: const Icon(Icons.logout, size: 18),
+            label: Text(l.signOut),
+          ),
+        ),
+      ),
     ];
   }
 }
 
 /// Your drawing and ink, name, a few words about you and how you like to
-/// cook, written on the page.
+/// cook, written on the page. On a spread, the words and Save on the left
+/// page, the drawings and inks on the right; the preview on the left follows
+/// every pick. On a phone, Change drawing brings the drawings up in a sheet.
 class _ProfileEditor extends StatefulWidget {
   const _ProfileEditor({required this.profile, required this.onDone});
 
@@ -256,6 +277,9 @@ class _ProfileEditor extends StatefulWidget {
 }
 
 class _ProfileEditorState extends State<_ProfileEditor> {
+  /// The drawings on the right page: bigger than in the sheet, there is room.
+  static const _bigChoice = 72.0;
+
   late final _name = TextEditingController(text: widget.profile.displayName);
   late final _bio = TextEditingController(text: widget.profile.bio ?? '');
   late String _avatarKey = widget.profile.avatarKey;
@@ -263,6 +287,9 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   late final _tastes = {...widget.profile.tasteTags};
   bool _saving = false;
   String? _error;
+
+  /// Whether the phone's sheet of drawings is up.
+  bool _sheetOpen = false;
 
   @override
   void dispose() {
@@ -302,64 +329,193 @@ class _ProfileEditorState extends State<_ProfileEditor> {
     }
   }
 
+  Map<String, String> _inkNames(AppLocalizations l) => {
+        'ink': l.inkInk,
+        'tomato': l.inkTomato,
+        'basil': l.inkBasil,
+        'saffron': l.inkSaffron,
+        'plum': l.inkPlum,
+        'olive': l.inkOlive,
+      };
+
+  /// The drawings and inks, starting from what is picked so far.
+  Widget _picker(AppLocalizations l, {required bool preview, double choiceSize = 52}) => AvatarPicker(
+        initialKey: _avatarKey,
+        initialColor: _avatarColor,
+        onChanged: (key, color) => setState(() {
+          _avatarKey = key;
+          _avatarColor = color;
+        }),
+        drawingLabel: l.avatarDrawing,
+        colorLabel: l.avatarInk,
+        previewLabel: l.avatarPreview,
+        drawingNames: {for (final k in avatarKeys) k: avatarLabel(l, k)},
+        colorNames: _inkNames(l),
+        showPreview: preview,
+        choiceSize: choiceSize,
+      );
+
+  /// The drawing as picked so far, read out as it changes. A key this app
+  /// doesn't know is drawn as the fallback, and read out as that too (but
+  /// kept as it is, so Save doesn't overwrite it).
+  Widget _preview(AppLocalizations l) => Semantics(
+        liveRegion: true,
+        label: '${l.avatarPreview}: ${avatarLabel(l, knownAvatarKey(_avatarKey))}, '
+            '${_inkNames(l)[knownAvatarColor(_avatarColor)]}',
+        child: CookAvatar(avatarKey: _avatarKey, colorKey: _avatarColor, size: 96),
+      );
+
+  /// On a phone: the drawings and inks in a sheet from the bottom. Each pick
+  /// shows on the page at once; Cancel on the page still undoes it.
+  Future<void> _pickDrawing() async {
+    final l = AppLocalizations.of(context);
+    _sheetOpen = true;
+    await showModalBottomSheet<void>(
+      context: context,
+      // Above the notebook: the shell paints its spine over its own pages.
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (sheet) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _picker(l, preview: true),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(onPressed: () => Navigator.pop(sheet), child: Text(l.avatarDone)),
+            ),
+          ],
+        ),
+      ),
+    );
+    _sheetOpen = false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final wide = NotebookLayout.isWide(context);
+
+    // Turned into a spread with the sheet up: the right page has the drawings
+    // now. Two pickers at once would each keep their own pick and undo the
+    // other's, so the sheet goes.
+    if (wide && _sheetOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_sheetOpen) return;
+        _sheetOpen = false;
+        Navigator.of(context, rootNavigator: true).pop();
+      });
+    }
+
+    final words = [
+      PageTitle(l.editProfile),
+      SizedBox(
+        height: Rules.lines(4),
+        child: Row(
+          children: [
+            if (wide)
+              _preview(l)
+            else ...[
+              GestureDetector(excludeFromSemantics: true, onTap: _pickDrawing, child: _preview(l)),
+              const SizedBox(width: 16),
+              Flexible(
+                child: OutlinedButton(onPressed: _pickDrawing, child: Text(l.avatarChange)),
+              ),
+            ],
+          ],
+        ),
+      ),
+      RuledField(
+        controller: _name,
+        label: l.displayName,
+        textCapitalization: TextCapitalization.words,
+      ),
+      const Gap(),
+      RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
+      const Gap(),
+      SectionHeading(l.tastes),
+      PencilNote(l.tastesHelper),
+      WordToggles(
+        options: [for (final t in TasteTag.all) (t, tasteTagName(l, t))],
+        selected: _tastes,
+        onToggle: (t) => setState(() => _tastes.contains(t) ? _tastes.remove(t) : _tastes.add(t)),
+      ),
+    ];
+
+    final buttons = Wrap(
+      spacing: 12,
+      runSpacing: 12,
       children: [
-        PageTitle(l.editProfile),
-        OnRules(
-          child: AvatarPicker(
-            initialKey: _avatarKey,
-            initialColor: _avatarColor,
-            onChanged: (key, color) {
-              _avatarKey = key;
-              _avatarColor = color;
-            },
-            drawingLabel: l.avatarDrawing,
-            colorLabel: l.avatarInk,
-            previewLabel: l.avatarPreview,
-            drawingNames: {for (final k in avatarKeys) k: avatarLabel(l, k)},
-            colorNames: {
-              'ink': l.inkInk,
-              'tomato': l.inkTomato,
-              'basil': l.inkBasil,
-              'saffron': l.inkSaffron,
-              'plum': l.inkPlum,
-              'olive': l.inkOlive,
-            },
-          ),
-        ),
-        const Gap(),
-        RuledField(
-          controller: _name,
-          label: l.displayName,
-          textCapitalization: TextCapitalization.words,
-        ),
-        const Gap(),
-        RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
-        const Gap(),
-        SectionHeading(l.tastes),
-        PencilNote(l.tastesHelper),
-        WordToggles(
-          options: [for (final t in TasteTag.all) (t, tasteTagName(l, t))],
-          selected: _tastes,
-          onToggle: (t) => setState(() => _tastes.contains(t) ? _tastes.remove(t) : _tastes.add(t)),
-        ),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
+        OutlinedButton(onPressed: _saving ? null : () => widget.onDone(false), child: Text(l.cancel)),
+      ],
+    );
+
+    return NotebookPages(
+      left: PageScroll(children: [
+        ...words,
         if (_error != null) ErrorLines(_error!),
         const Gap(),
-        OnRules(
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
-              OutlinedButton(onPressed: _saving ? null : () => widget.onDone(false), child: Text(l.cancel)),
+        OnRules(child: buttons),
+      ]),
+      right: PageScroll(children: [
+        const Gap(3),
+        OnRules(child: _picker(l, preview: false, choiceSize: _bigChoice)),
+      ]),
+      // On a phone the page is longer than the screen: Save and Cancel (and
+      // what went wrong) stay pinned at its foot, above the tabs.
+      phone: Column(
+        children: [
+          Expanded(child: PageScroll(children: words)),
+          _SaveBar(error: _error, buttons: buttons),
+        ],
+      ),
+    );
+  }
+}
+
+/// A phone's Save and Cancel, pinned at the foot of the page over the
+/// writing that scrolls under it, with what went wrong above them.
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.error, required this.buttons});
+
+  final String? error;
+  final Widget buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    final layout = NotebookLayout.maybeOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: n.paper,
+        border: Border(top: BorderSide(color: n.rule)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(layout?.textLeft ?? 54, 10, layout?.textRight ?? 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Plain text: there are no rules here for ErrorLines to sit on.
+            if (error != null) ...[
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(error!, style: n.body.copyWith(color: n.error)),
+              ),
+              const SizedBox(height: 8),
             ],
-          ),
+            buttons,
+          ],
         ),
-      ],
+      ),
     );
   }
 }
