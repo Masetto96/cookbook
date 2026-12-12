@@ -9,8 +9,8 @@ Rules:
 - Use ONLY what the content says. Never invent ingredients, quantities, times, temperatures or steps.
 - Write in the content's language. Do not translate.
 - title: short, a few words, the name of the dish.
-- ingredients: copy them faithfully, one per item, with quantities and units as written (e.g. "200 g farina", "3 uova", "sale q.b."). Use digits.
-- steps: REWRITE the method in your own words as short, plain steps, in order. Keep every quantity, time and temperature exactly. Never copy the author's sentences; don't add tips or commentary.
+- ingredients: copy them faithfully, one per item. Use digits. Convert cups, fl oz, oz, lb, sticks of butter and °F to metric: g for solids, ml for liquids, °C. Write the metric amount and unit first and the original in brackets right after the unit (e.g. "120 g (1 cup) flour", "240 ml (1 cup) milk", "113 g (1 stick) butter", "180 °C (350 °F)"). Leave amounts already in metric, spoons, pieces and "q.b."-style amounts exactly as written (e.g. "200 g farina", "3 uova", "2 tbsp sugar", "sale q.b.").
+- steps: REWRITE the method in your own words as short, plain steps, in order. Keep every quantity and time exactly; convert °F temperatures to °C the same way (e.g. "180 °C (350 °F)"). Never copy the author's sentences; don't add tips or commentary.
 - Leave out the author's story, introductions, ads, tips sections, comments, hashtags and calls to follow or subscribe.
 - description: always "".
 - kind: "sweet" for desserts, cakes, biscuits, jams and sweet drinks; otherwise "savoury".
