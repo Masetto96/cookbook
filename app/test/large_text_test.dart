@@ -50,10 +50,14 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
       expect(tester.takeException(), isNull);
       _readable(tester, find.byType(RecipeRow).first, 'a recipe');
+
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+      expect(tester.takeException(), isNull);
       _readable(tester, find.byType(PersonRow).first, 'a friend');
+      _readable(tester, find.byType(PersonRow).last, 'a suggested cook');
 
       await pumpNotebook(tester, size: const Size(390, 844), location: '/people');
       expect(tester.takeException(), isNull);

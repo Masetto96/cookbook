@@ -325,7 +325,6 @@
   "aboutGithub": "Code on GitHub",
   "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",
-  "findPeople": "Find people",
   "friendsSeeAll": "See all {count} people",
   "@friendsSeeAll": {
     "placeholders": {
@@ -348,9 +347,7 @@
   "unfollow": "Stop following",
   "followHint": "Follow {name} to see their recipes in Friends.",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
-  "recipesNoFriends": "Recipes from the people you follow appear here. Find some cooks to follow.",
-  "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",
-  "noFriendRecipesSweet": "No sweet recipes from your friends yet.",
+  "friendsNobodyYet": "Follow a few cooks to see their recipes under Recipes.",
   "noFriendRecipes": "The people you follow haven't written any recipes yet.",
   "latestFromEveryone": "Latest from everyone",
   "closeNotebook": "Close the notebook",

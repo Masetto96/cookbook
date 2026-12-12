@@ -4,7 +4,6 @@ import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
-import 'package:cookbook/ui/home_screen.dart';
 import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
@@ -272,25 +271,6 @@ void main() {
     });
   }
 
-  testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
-    final handle = tester.ensureSemantics();
-    final link = find.bySemanticsLabel('Find people');
-    // (Wider than usual: the test font's letters are wide squares.)
-    await pumpNotebook(tester, size: const Size(1920, 1000), location: '/friends');
-    expect(find.text('Find people ›'), findsOneWidget);
-    expect(link, findsOneWidget);
-
-    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
-    expect(tester.takeException(), isNull);
-    expect(find.text('Find people ›'), findsNothing);
-    expect(link, findsOneWidget);
-    expect(tester.getRect(link).right, lessThanOrEqualTo(320));
-    await tester.tap(link);
-    await tester.pumpAndSettle();
-    expect(find.byType(PeopleScreen), findsOneWidget);
-    handle.dispose();
-  });
-
   testWidgets('a small phone with a long name: nothing overflows', (tester) async {
     await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
     expect(tester.takeException(), isNull);
@@ -345,11 +325,11 @@ void main() {
   });
 
   testWidgets('wide: a two-page spread; phone: one page', (tester) async {
-    await pumpNotebook(tester, location: '/friends');
+    await pumpNotebook(tester, location: '/mine');
     expect(find.text('Savoury'), findsOneWidget);
     expect(find.text('Sweet'), findsOneWidget);
 
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
     // One list, with the switch.
     expect(find.text('All'), findsOneWidget);
   });
