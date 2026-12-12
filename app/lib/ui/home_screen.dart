@@ -6,13 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
+import 'cook_suggestions.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
-import 'widgets/dialogs.dart';
-import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 import 'widgets/skeleton.dart';
 import 'widgets/tag_words.dart';
@@ -223,12 +222,11 @@ class _MyPageLine extends StatelessWidget {
   }
 }
 
-/// The "Friends" tab. On a spread, the people I follow on the left
-/// page (each opens their page), and their latest recipes on the right, all
-/// of them or only the savoury or sweet ones. On a phone, the first three of
-/// them (drawing and name) above that list, then "See all" when there are
-/// more. "Find people" is on the title line; following
-/// nobody, a note under it also says where to find people. Past three
+/// The "Friends" tab: the people I follow (each opens their page), and
+/// "Cooks you might like" with "Everyone ›" after them. On a spread, my
+/// friends on the left page and the suggestions on the right; on a phone,
+/// the first three friends (drawing and name), "See all" when there are
+/// more, then the suggestions. Following nobody, a note says so. Past three
 /// friends, a field under the title finds them by name (all the matches,
 /// on a phone too).
 class FriendsRecipesScreen extends StatefulWidget {
@@ -239,8 +237,6 @@ class FriendsRecipesScreen extends StatefulWidget {
 }
 
 class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
-  final _recipes = RecipePager(following: true);
-
   /// The people I follow; empty until known (or when they can't be loaded).
   List<PersonResult> _friends = const [];
 
@@ -250,26 +246,22 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   /// What I typed to find a friend by name.
   final _filter = TextEditingController();
 
+  /// To reload the suggestions along with the friends.
+  final _suggestions = GlobalKey<CookSuggestionsState>();
+
   @override
   void initState() {
     super.initState();
-    _recipes.addListener(_changed);
-    recipesChanged.addListener(_reload);
-    followsChanged.addListener(_reload);
+    followsChanged.addListener(_loadFriends);
     _loadFriends();
-    scheduleMicrotask(_recipes.loadMore);
   }
 
   @override
   void dispose() {
-    recipesChanged.removeListener(_reload);
-    followsChanged.removeListener(_reload);
-    _recipes.dispose();
+    followsChanged.removeListener(_loadFriends);
     _filter.dispose();
     super.dispose();
   }
-
-  void _changed() => setState(() {});
 
   /// Past three friends: the field to find them by name.
   bool get _canFilter => _friends.length > _phoneFriends;
@@ -322,67 +314,39 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     }
   }
 
-  void _reload() {
-    _loadFriends();
-    _recipes.reset();
-  }
+  /// Pull to refresh: the friends and the suggestions.
+  Future<void> _refresh() => Future.wait([_loadFriends(), _suggestions.currentState?.reload() ?? Future.value()]);
 
-  Future<void> _refresh() => Future.wait([_loadFriends(), _recipes.reset()]);
-
-  /// The All / Savoury / Sweet switch, then the recipes of that kind.
-  List<Widget> get _recipeList {
-    final l = AppLocalizations.of(context);
-    if (_hasFriends == false) return const [];
-    final kind = _recipes.kind;
-    return [
-      KindChoice(
-        kind: kind,
-        onChanged: (k) {
-          _recipes.kind = k;
-          _recipes.reset();
-        },
-      ),
-      const Gap(),
-      ...recipeLines(
-        context,
-        _recipes.items,
-        emptyText: switch (kind) {
-          RecipeKind.savoury => l.noFriendRecipesSavoury,
-          RecipeKind.sweet => l.noFriendRecipesSweet,
-          _ => l.noFriendRecipes,
-        },
-        loading: _recipes.loading || _hasFriends == null,
-        error: _recipes.error,
-      ),
-    ];
-  }
+  /// Nobody followed yet: where the friends would be.
+  Widget _nobodyYet(AppLocalizations l) => PencilNote(l.friendsNobodyYet);
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final noFriends = [PencilNote(l.recipesNoFriends), const _FindPeopleButton()];
 
     if (!NotebookLayout.isWide(context)) {
       return NotebookPages(
         left: const SizedBox(),
         right: const SizedBox(),
         phone: PageScroll(
-          onNearEnd: _recipes.loadMore,
           onRefresh: _refresh,
           children: [
-            PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
+            PageTitle(l.tabFriends),
             ..._filterField(l),
             if (_hasFriends == false)
-              ...noFriends
+              _nobodyYet(l)
             else if (_hasFriends == null)
               const LoadingLine()
             else
               _friendsBlock(() => [
                     ..._found(l, first: _phoneFriends),
-                    // Its second line is the gap before the recipes.
-                    if (_canFilter && !_filtering) _SeeAllFriends(count: _friends.length) else const Gap(),
+                    // Its second line is the gap before the suggestions.
+                    if (_canFilter && !_filtering)
+                      PeopleLink(words: l.friendsSeeAll(_friends.length))
+                    else
+                      const Gap(),
                   ]),
-            ..._recipeList,
+            CookSuggestions(key: _suggestions),
           ],
         ),
       );
@@ -392,128 +356,28 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
       left: PageScroll(
         onRefresh: _refresh,
         children: [
-          PageTitle(l.tabFriends, trailing: const _FindPeopleLink()),
+          PageTitle(l.tabFriends),
           ..._filterField(l),
           if (_hasFriends == false)
-            ...noFriends
+            _nobodyYet(l)
           else if (_hasFriends == null)
             const LoadingLine()
           else
             _friendsBlock(() => _found(l)),
         ],
       ),
-      right: PageScroll(
-        onNearEnd: _recipes.loadMore,
-        // Level with the first friend: under the title (3 lines), and the
-        // field to find them (2 more) when there is one.
-        children: [Gap(_hasFriends == true && _canFilter ? 5 : 3), ..._recipeList],
-      ),
+      // Its title level with Friends'.
+      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions)]),
     );
   }
 }
 
-/// On a phone, how many of the people I follow Friends lists above their
-/// recipes; the rest are behind "See all".
+/// On a phone, how many of the people I follow Friends lists; the rest are
+/// behind "See all".
 const _phoneFriends = 3;
 
-/// "See all 5 people ›" in pencil, under the first friends on a phone: opens
-/// the list of everyone I follow (and everyone else).
-class _SeeAllFriends extends StatelessWidget {
-  const _SeeAllFriends({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    final words = l.friendsSeeAll(count);
-    // Two lines tall, to be easy to tap: the words on the first line, in
-    // line with the names above (past the 36 px drawing and its 10 px gap).
-    return PaperTap(
-      onTap: () => context.push('/people'),
-      semanticLabel: words,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 46),
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: OnRules(
-              child: ExcludeSemantics(
-                child: Text('$words ›', maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Find people ›" in pencil, on the Friends title line: opens the list of
-/// everyone in the cookbook, to follow them. Where the line is too short for
-/// the words (a small phone, large text), the drawing and "›" alone.
-class _FindPeopleLink extends StatelessWidget {
-  const _FindPeopleLink();
-
-  // TextButton.icon's own padding either side, and between drawing and words.
-  static const double _padding = 12 + 16, _drawing = 22, _between = 8;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    final words = '${l.findPeople} ›';
-    final painter = TextPainter(
-      text: TextSpan(text: words, style: n.small),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final wordsWidth = painter.width;
-    painter.dispose();
-    return LayoutBuilder(builder: (context, box) {
-      final roomy = box.maxWidth >= _padding + _drawing + _between + wordsWidth;
-      final link = TextButton.icon(
-        onPressed: () => context.push('/people'),
-        style: TextButton.styleFrom(
-          foregroundColor: n.pencil,
-          textStyle: n.small,
-          padding: roomy ? null : const EdgeInsets.symmetric(horizontal: 8),
-          minimumSize: roomy ? null : const Size(48, 48),
-        ),
-        icon: HugIcon(hugging: false, size: _drawing, color: n.pencil),
-        label: Text(roomy ? words : '›', semanticsLabel: l.findPeople),
-      );
-      return roomy ? link : Tooltip(message: l.findPeople, excludeFromSemantics: true, child: link);
-    });
-  }
-}
-
-/// Following nobody: the big button under the note, to the list of everyone
-/// in the cookbook.
-class _FindPeopleButton extends StatelessWidget {
-  const _FindPeopleButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: () => context.push('/people'),
-        icon: const HugIcon(hugging: false, size: 28),
-        label: Text(l.findPeople),
-      ),
-    );
-  }
-}
-
-/// Opened from the Friends tab. Cooks I might like (left page): the people I
-/// don't follow yet, those who cook the way I say I like first, each with
-/// the reason. Then everyone in the cookbook (right page; below on a phone),
-/// each with a follow button.
+/// Opened from "Everyone ›" on the Friends tab: everyone in the cookbook,
+/// alphabetical, each with a follow button.
 class PeopleScreen extends StatefulWidget {
   const PeopleScreen({super.key});
 
@@ -525,31 +389,22 @@ class _PeopleScreenState extends State<PeopleScreen> {
   List<PersonResult>? _people;
   Object? _error;
 
-  /// Not reloaded when I follow someone: a suggestion stays where it is,
-  /// hugging, instead of jumping away under my finger.
-  List<CookSuggestion>? _suggestions;
-  Object? _suggestError;
-
   @override
   void initState() {
     super.initState();
-    followsChanged.addListener(_loadPeople);
+    followsChanged.addListener(_load);
     recipesChanged.addListener(_load);
-    myProfile.addListener(_loadSuggestions); // my tastes may have changed
     _load();
   }
 
   @override
   void dispose() {
-    followsChanged.removeListener(_loadPeople);
+    followsChanged.removeListener(_load);
     recipesChanged.removeListener(_load);
-    myProfile.removeListener(_loadSuggestions);
     super.dispose();
   }
 
-  Future<void> _load() => Future.wait([_loadPeople(), _loadSuggestions()]);
-
-  Future<void> _loadPeople() async {
+  Future<void> _load() async {
     try {
       final people = await Repository.instance.listPeople();
       if (mounted) {
@@ -563,111 +418,24 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
-  Future<void> _loadSuggestions() async {
-    try {
-      final suggestions = await Repository.instance.suggestCooks();
-      if (mounted) {
-        setState(() {
-          _suggestions = suggestions;
-          _suggestError = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _suggestError = e);
-    }
-  }
-
-  Widget _followButton(PersonResult p, bool following) => FollowButton(
-        following: following,
-        name: p.displayName,
-        compact: true,
-        onChanged: (follow) async {
-          try {
-            await setFollowing(p.id, follow);
-          } catch (e) {
-            if (mounted) showError(context, e);
-            rethrow;
-          }
-        },
-      );
-
-  /// Why someone is suggested: their recipes with my tags (the two most
-  /// common), else the tastes we share, else nothing.
-  String? _reason(AppLocalizations l, CookSuggestion s) {
-    if (s.matches.isNotEmpty) {
-      return l.suggestMatches(
-          [for (final (tag, n) in s.matches.take(2)) '$n ${recipeTagName(l, tag).toLowerCase()}'].join(', '));
-    }
-    if (s.sharedTags.isNotEmpty) {
-      return l.suggestShared([for (final t in s.sharedTags) tasteTagName(l, t)].join(', '));
-    }
-    return null;
-  }
-
-  List<Widget> _suggested(AppLocalizations l) {
-    final n = context.notebook;
-    final suggestions = _suggestions;
-    if (suggestions == null) return [_suggestError != null ? PencilNote(l.genericError) : const LoadingLine()];
-    if (suggestions.isEmpty) return [PencilNote(l.suggestNobody)];
-    // Whether I follow them now, as the list of everyone knows it.
-    final following = {
-      for (final p in _people ?? const <PersonResult>[])
-        if (p.following) p.id
-    };
-    return [
-      for (final s in suggestions)
-        Column(
-          key: ValueKey('suggest-${s.person.id}'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PersonRow(person: s.person, trailing: _followButton(s.person, following.contains(s.person.id))),
-            if (_reason(l, s) case final reason?)
-              Padding(
-                // Under the name, past the drawing.
-                padding: const EdgeInsets.only(left: 46),
-                child: Lines(reason, style: n.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-        ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final people = _people;
-
-    final suggested = [
-      PageTitle(l.cooksYouMightLike),
-      ValueListenableBuilder(
-        valueListenable: myProfile,
-        builder: (context, me, _) {
-          if (me == null || me.tasteTags.isNotEmpty) return const SizedBox();
-          return PaperTap(
-            onTap: () => context.push('/me'),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: Rules.lines(2)),
-              child: PencilNote('${l.suggestNoTastes} ›'),
-            ),
-          );
-        },
-      ),
-      ..._suggested(l),
-    ];
     final everyone = [
-      SectionHeading(l.everyone),
+      PageTitle(l.everyone),
       if (people == null)
         _error != null ? PencilNote(l.genericError) : const LoadingLine()
       else if (people.isEmpty)
         PencilNote(l.friendsNobodyElse)
       else
-        for (final p in people) PersonRow(key: ValueKey(p.id), person: p, trailing: _followButton(p, p.following)),
+        for (final p in people)
+          PersonRow(key: ValueKey(p.id), person: p, trailing: PersonFollowButton(person: p, following: p.following)),
     ];
-
     return NotebookPages(
-      left: PageScroll(onRefresh: _load, children: suggested),
-      right: PageScroll(children: [const Gap(3), ...everyone]),
-      phone: PageScroll(onRefresh: _load, children: [...suggested, const Gap(), ...everyone]),
+      left: PageScroll(onRefresh: _load, children: everyone),
+      right: const SizedBox(),
+      phone: PageScroll(onRefresh: _load, children: everyone),
     );
   }
 }
@@ -876,99 +644,6 @@ class PersonRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The "Favorites" tab. On a spread, savoury on the left, sweet on the right.
-class FavoritesScreen extends StatefulWidget {
-  const FavoritesScreen({super.key});
-
-  @override
-  State<FavoritesScreen> createState() => _FavoritesScreenState();
-}
-
-class _FavoritesScreenState extends State<FavoritesScreen> {
-  List<RecipeCard>? _favorites;
-  Object? _error;
-  final _filter = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    recipesChanged.addListener(_load);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    recipesChanged.removeListener(_load);
-    _filter.dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final favorites = await Repository.instance.favoriteRecipes();
-      if (!mounted) return;
-      setState(() => _favorites = favorites);
-      // A short list has no filter line: nothing may stay hidden behind it.
-      if (favorites.length < kFilterFrom) _filter.clear();
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final all = _favorites ?? const <RecipeCard>[];
-    final loading = _favorites == null && _error == null;
-    final shown = filterRecipes(all, _filter.text);
-    final nothingFound = all.isNotEmpty && shown.isEmpty;
-    final filtering = all.length >= kFilterFrom;
-    final title = [
-      PageTitle(l.tabSaved),
-      if (filtering)
-        ListFilter(key: const ValueKey('list-filter'), controller: _filter, onChanged: (_) => setState(() {})),
-    ];
-
-    List<Widget> list(Iterable<RecipeCard> recipes, String empty) =>
-        recipeLines(context, recipes.toList(), emptyText: empty, loading: loading, error: _error, onReturn: _load);
-
-    if (!NotebookLayout.isWide(context)) {
-      return NotebookPages(
-        left: const SizedBox(),
-        right: const SizedBox(),
-        phone: PageScroll(
-          onRefresh: _load,
-          children: [...title, ...list(shown, nothingFound ? l.noFilterResults : l.noFavorites)],
-        ),
-      );
-    }
-
-    final savoury = shown.where((r) => r.kind != RecipeKind.sweet);
-    final sweet = shown.where((r) => r.kind == RecipeKind.sweet);
-    return NotebookPages(
-      left: PageScroll(children: [
-        ...title,
-        if (all.isEmpty && !loading)
-          PencilNote(l.noFavorites)
-        else if (nothingFound)
-          PencilNote(l.noFilterResults)
-        else ...[
-          SectionHeading(l.kindSavoury),
-          ...list(savoury, '–'),
-        ],
-      ]),
-      right: PageScroll(children: [
-        // Level with the left page, whose filter takes two more lines.
-        Gap(filtering ? 5 : 3),
-        if ((all.isNotEmpty || loading) && !nothingFound) ...[
-          SectionHeading(l.kindSweet),
-          ...list(sweet, '–'),
-        ],
-      ]),
     );
   }
 }

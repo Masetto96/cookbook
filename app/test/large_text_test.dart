@@ -50,10 +50,14 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
       expect(tester.takeException(), isNull);
       _readable(tester, find.byType(RecipeRow).first, 'a recipe');
+
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+      expect(tester.takeException(), isNull);
       _readable(tester, find.byType(PersonRow).first, 'a friend');
+      _readable(tester, find.byType(PersonRow).last, 'a suggested cook');
 
       await pumpNotebook(tester, size: const Size(390, 844), location: '/people');
       expect(tester.takeException(), isNull);
@@ -84,7 +88,7 @@ void main() {
 
   // Every page, on a phone, with the text twice as big: nothing runs off it.
   for (final location in [
-    '/friends', '/search', '/mine', '/favorites', '/people', '/about', '/me', '/user/u2', //
+    '/friends', '/search', '/mine', '/recipes', '/people', '/about', '/me', '/user/u2', //
     '/new', '/new/write', '/recipe/r1', '/recipe/r2',
   ]) {
     testWidgets('phone, text at 2x: $location fits', (tester) async {
@@ -99,6 +103,24 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
+    });
+  }
+
+  // The Recipes tab in its other states, with the text twice as big.
+  for (final (name, fallback, favorites) in [('following nobody', true, false), ('Favorites', false, true)]) {
+    testWidgets('phone, text at 2x: /recipes, $name fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      if (fallback) (Repository.instance as FakeRepository).follows.clear();
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
+      if (favorites) {
+        await tester.tap(find.text('Favorites'));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   }
 }

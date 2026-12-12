@@ -5,7 +5,6 @@ import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
-import 'package:cookbook/ui/home_screen.dart';
 import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
@@ -86,7 +85,7 @@ void main() {
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
       // My recipes goes by my name once my profile loads.
-      const labels = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?'];
+      const labels = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -136,7 +135,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(cover, findsOneWidget);
 
-    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites'];
+    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes'];
     for (final label in labels) {
       expect(tab(label), findsOneWidget, reason: label);
       expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -228,7 +227,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/about');
     expect(find.text('Tell us what you think'), findsOneWidget);
-    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites']) {
+    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes']) {
       expect(isSelected(tester, tab(l)), isFalse, reason: l);
     }
     await tester.tap(tab('Friends'));
@@ -253,7 +252,7 @@ void main() {
     testWidgets('$name: screen readers can press every tab and margin button', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpNotebook(tester, size: size, location: '/friends');
-      const names = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
+      const names = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
       for (final l in names) {
         final data = tester.getSemantics(tab(l)).getSemanticsData();
         expect(data.hasAction(SemanticsAction.tap), isTrue, reason: l);
@@ -284,32 +283,13 @@ void main() {
         return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
       }
 
-      // Search, mine, friends, favorites, new; What is this? is in the margin.
+      // Search, mine, friends, recipes, new; What is this? is in the margin.
       for (var i = 0; i < 5; i++) {
         expect(contrast(n.onTabs[i], n.phoneTabs[i]), greaterThanOrEqualTo(4.5), reason: 'tab $i');
       }
       expect(contrast(n.ink, n.paper), greaterThanOrEqualTo(4.5), reason: 'the open tab');
     });
   }
-
-  testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
-    final handle = tester.ensureSemantics();
-    final link = find.bySemanticsLabel('Find people');
-    // (Wider than usual: the test font's letters are wide squares.)
-    await pumpNotebook(tester, size: const Size(1920, 1000), location: '/friends');
-    expect(find.text('Find people ›'), findsOneWidget);
-    expect(link, findsOneWidget);
-
-    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
-    expect(tester.takeException(), isNull);
-    expect(find.text('Find people ›'), findsNothing);
-    expect(link, findsOneWidget);
-    expect(tester.getRect(link).right, lessThanOrEqualTo(320));
-    await tester.tap(link);
-    await tester.pumpAndSettle();
-    expect(find.byType(PeopleScreen), findsOneWidget);
-    handle.dispose();
-  });
 
   testWidgets('a small phone with a long name: nothing overflows', (tester) async {
     await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
@@ -365,11 +345,11 @@ void main() {
   });
 
   testWidgets('wide: a two-page spread; phone: one page', (tester) async {
-    await pumpNotebook(tester, location: '/friends');
+    await pumpNotebook(tester, location: '/mine');
     expect(find.text('Savoury'), findsOneWidget);
     expect(find.text('Sweet'), findsOneWidget);
 
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
     // One list, with the switch.
     expect(find.text('All'), findsOneWidget);
   });

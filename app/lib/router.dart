@@ -16,6 +16,7 @@ import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
 import 'ui/recipe_detail_screen.dart';
 import 'ui/recipe_editor_screen.dart';
+import 'ui/recipes_screen.dart';
 
 /// Re-evaluates redirects whenever the user signs in or out.
 class _AuthRefresh extends ChangeNotifier {
@@ -66,12 +67,12 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const SizedBox.shrink())),
           GoRoute(path: '/mine', pageBuilder: (_, s) => _page(s, const MyRecipesScreen())),
           GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsRecipesScreen())),
-          // Where the friends' recipes used to be: old links still find them.
-          GoRoute(path: '/recipes', redirect: (_, __) => '/friends'),
+          GoRoute(path: '/recipes', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
           // Whom I follow and everyone else, opened from Friends.
           GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
-          GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
+          // Where the favorites used to be: old links still find them.
+          GoRoute(path: '/favorites', redirect: (_, __) => '/recipes'),
           GoRoute(
             path: '/password',
             pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1', next: s.uri.queryParameters['next'])),

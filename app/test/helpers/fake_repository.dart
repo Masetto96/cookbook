@@ -389,11 +389,40 @@ class FakeRepository extends Repository {
   @override
   Future<List<RecipeCard>> favoriteRecipes() async => [for (final c in cards) if (favorites.contains(c.id)) c];
 
+  /// What [followingRecipes] was asked for as `sort`, call by call.
+  final askedSorts = <String?>[];
+
   @override
-  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async => [
+  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0, String? sort}) async {
+    askedSorts.add(sort);
+    if (sort == null) {
+      return [
         for (final c in await recipes(kind: kind, page: page))
           if (follows.contains(c.authorId)) c
       ];
+    }
+    if (page > 0) return [];
+    final friends = _friendsHaveRecipes;
+    final found = [
+      for (final c in cards)
+        if ((kind == null || c.kind == kind) && (friends ? follows.contains(c.authorId) : c.authorId != myId)) c
+    ];
+    if (sort == RecipeSort.forYou) {
+      int score(RecipeCard c) => c.tags.where(myTastes.contains).length;
+      // List.sort is not stable: rank by score, then by place in the list.
+      final place = {for (final (i, c) in found.indexed) c.id: i};
+      found.sort((a, b) {
+        final byScore = score(b).compareTo(score(a));
+        return byScore != 0 ? byScore : place[a.id]!.compareTo(place[b.id]!);
+      });
+    }
+    return found;
+  }
+
+  bool get _friendsHaveRecipes => cards.any((c) => follows.contains(c.authorId));
+
+  @override
+  Future<bool> friendsHaveRecipes() async => _friendsHaveRecipes;
 
   @override
   Future<List<PersonResult>> listPeople() async => [

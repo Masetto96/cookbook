@@ -5,10 +5,11 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/home_screen.dart' show PersonRow;
 import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
+import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
-import 'package:cookbook/ui/widgets/paper.dart' show PageTitle, PaperTap, Rules;
+import 'package:cookbook/ui/widgets/paper.dart' show PaperTap, Rules;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,12 +17,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 import 'shell_test.dart' show pumpNotebook;
-
-/// "Find people", on the title line ("Find people ›", or "›" by the drawing
-/// where the line is short) or as a big button.
-final _findPeople = find.byWidgetPredicate(
-  (w) => w is Text && ((w.data?.contains('Find people') ?? false) || w.semanticsLabel == 'Find people'),
-);
 
 /// Where [text]'s words stand on the screen.
 double _baseline(WidgetTester tester, Finder text) {
@@ -58,48 +53,178 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('phone: Friends lists only the recipes of the people I follow, under their names', (tester) async {
-    final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
-    expect(tester.takeException(), isNull);
-    expect(find.text('Branzino al forno'), findsOneWidget); // Giulia
-    expect(find.text('Pasta e ceci della nonna'), findsOneWidget); // Nonna Lia
-    expect(find.text('Pizza del venerdì'), findsNothing); // Marco: not followed
-    expect(find.text('Ragù del giovedì'), findsNothing); // mine
+  Finder suggested(String id) => find.byKey(ValueKey('suggest-$id'));
+  Finder inRow(Finder row, Finder what) => find.descendant(of: row, matching: what);
 
-    // My friends, drawing and name, each opening their page; nobody else.
-    // Only two, so no "See all".
-    expect(find.widgetWithText(PersonRow, 'Giulia Rossi'), findsOneWidget);
-    expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
-    expect(find.text('Marco Bianchi'), findsNothing);
-    expect(find.textContaining('See all'), findsNothing);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: Friends lists my friends and cooks I might like, no recipes', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(PersonRow, 'Giulia Rossi'), findsOneWidget);
+      expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
+      expect(find.text('Cooks you might like'), findsOneWidget);
+      expect(suggested('u4'), findsOneWidget); // Marco
+      expect(suggested('u5'), findsOneWidget); // Anna
+      expect(suggested('u2'), findsNothing); // Giulia: followed
+      expect(find.text('Tiramisù della zia Carla'), findsNothing);
+      expect(find.text('Branzino al forno'), findsNothing);
+      expect(find.textContaining('Savoury'), findsNothing);
+      expect(find.text('Find people'), findsNothing);
+      expect(find.text('Everyone ›'), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-    // "Find people" is on the title line, above my friends.
-    expect(_findPeople, findsOneWidget);
-    expect(tester.getRect(_findPeople).bottom,
-        lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
+      await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
+      await tester.pumpAndSettle();
+      expect(_top(router), '/user/u2');
+    });
 
-    await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
-    await tester.pumpAndSettle();
-    expect(_top(router), '/user/u2');
-    expect(find.text('Giulia Rossi'), findsWidgets);
+    testWidgets('$name: Everyone › opens the list of everyone', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      final link = find.text('Everyone ›');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(_top(router), '/people');
+      expect(find.text('Everyone'), findsOneWidget);
+      expect(find.text('Cooks you might like'), findsNothing);
+      expect(find.byType(PersonRow), findsNWidgets(4)); // everyone but me
+      expect(_button('Follow: Marco Bianchi'), findsOneWidget);
+      expect(_toggled(tester, _button('Follow: Giulia Rossi')), isTrue);
+      expect(_button('Follow: Anna'), findsOneWidget);
+      expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+      // Following from there; the friends are one more on Friends.
+      await tester.tap(_button('Follow: Marco Bianchi'));
+      await tester.pumpAndSettle();
+      expect(repo.follows, contains('u4'));
+      expect(_toggled(tester, _button('Follow: Marco Bianchi')), isTrue);
+    });
+
+    testWidgets('$name: with my tastes, each suggestion says why', (tester) async {
+      repo.myTastes = ['vegetarian', 'baking', 'sweet_tooth'];
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Pick your tastes'), findsNothing);
+
+      // Marco: a recipe that is vegetarian and baking. Anna: a sweet tooth
+      // like me, no recipe with my tags. Marco comes first.
+      expect(inRow(suggested('u4'), find.text('recipes: 1 vegetarian, 1 baking')), findsOneWidget);
+      expect(inRow(suggested('u5'), find.text('like you: Sweets')), findsOneWidget);
+      expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(suggested('u5')).dy));
+    });
+
+    testWidgets('$name: a follow from a suggestion adds a friend and the suggestion stays, hugging', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      expect(find.byType(PersonRow), findsNWidgets(4)); // 2 friends, 2 suggested
+      final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+      await tester.ensureVisible(follow);
+      await tester.tap(follow);
+      await tester.pumpAndSettle();
+      expect(repo.follows, contains('u4'));
+      expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+      expect(suggested('u4'), findsOneWidget);
+      expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+      expect(find.byType(PersonRow), findsNWidgets(5));
+
+      // The no-tastes note opens my page.
+      final note = find.textContaining('Pick your tastes on your page');
+      await tester.ensureVisible(note);
+      await tester.tap(note);
+      await tester.pumpAndSettle();
+      expect(_top(router), '/me');
+    });
+
+    testWidgets('$name: without tastes, no reason line; a suggestion opens their page', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      expect(find.textContaining('recipes:'), findsNothing);
+      expect(find.textContaining('like you:'), findsNothing);
+      await tester.tap(inRow(suggested('u5'), find.text('Anna')));
+      await tester.pumpAndSettle();
+      expect(_top(router), '/user/u5');
+    });
+
+    testWidgets('$name: nobody left to suggest', (tester) async {
+      repo.follows.addAll(['u4', 'u5']);
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(find.text('Nobody to suggest yet.'), findsOneWidget);
+      expect(suggested('u4'), findsNothing);
+    });
+
+    testWidgets('$name: following on /people and coming back, the suggestion hugs', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      final link = find.text('Everyone ›');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(_top(router), '/people');
+      await tester.tap(_button('Follow: Marco Bianchi'));
+      await tester.pumpAndSettle();
+      expect(repo.follows, contains('u4'));
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(_top(router), '/friends');
+      expect(suggested('u4'), findsOneWidget);
+      expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+    });
+
+    testWidgets('$name: pull to refresh reloads the suggestions: a followed one is gone', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+      await tester.ensureVisible(follow);
+      await tester.tap(follow);
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsOneWidget); // stays, hugging
+      expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+
+      // On a spread the suggestions are on the right page.
+      final page = find.ancestor(of: find.text('Cooks you might like'), matching: find.byType(Scrollable)).first;
+      await tester.drag(page, const Offset(0, 3000)); // to the top
+      await tester.pumpAndSettle();
+      await tester.fling(page, const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsNothing);
+      expect(suggested('u5'), findsOneWidget);
+      expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+    });
+  }
+
+  test('the words are in all four languages', () {
+    const words = {
+      'en': 'Follow a few cooks to see their recipes under Recipes.',
+      'it': 'Segui qualche cuoc* per vederne le ricette sotto Ricette.',
+      'es': 'Sigue a algunas personas que cocinan para ver sus recetas en Recetas.',
+      'fr': 'Suis quelques cuisinier·ères pour voir leurs recettes sous Recettes.',
+    };
+    for (final MapEntry(key: code, value: w) in words.entries) {
+      expect(lookupAppLocalizations(Locale(code)).friendsNobodyYet, w, reason: code);
+    }
   });
 
-  testWidgets('phone: past three friends, Friends lists three and "See all" opens the rest', (tester) async {
+  testWidgets('wide: suggestions on the right page', (tester) async {
+    await pumpNotebook(tester, size: const Size(1440, 900), location: '/friends');
+    expect(tester.getTopLeft(find.text('Cooks you might like')).dx, greaterThan(1440 / 2 - 100)); // the right page starts a little left of the middle
+    expect(tester.getTopLeft(find.text('Giulia Rossi')).dx, lessThan(1440 / 2 - 100));
+  });
+
+  testWidgets('phone: past three friends, Friends lists three, "See all" opens the rest, suggestions follow',
+      (tester) async {
     repo.follows.addAll(['u4', 'u5']); // four people
     final router = await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
     expect(tester.takeException(), isNull);
     expect(find.byType(PersonRow), findsNWidgets(3));
     final seeAll = find.text('See all 4 people ›');
     expect(seeAll, findsOneWidget);
-    // Under the last friend, its words in line with their names, above the recipes.
+    // Under the last friend, its words in line with their names, above the suggestions.
     final last = tester.getRect(find.byType(PersonRow).last);
     expect(tester.getRect(seeAll).top, greaterThanOrEqualTo(last.bottom));
     expect(
         tester.getRect(seeAll).left,
         closeTo(tester.getRect(find.descendant(of: find.byType(PersonRow), matching: find.text('Giulia Rossi'))).left,
             0.5));
-    expect(tester.getRect(seeAll).bottom, lessThan(tester.getRect(find.text('Savoury')).top));
+    expect(tester.getRect(seeAll).bottom, lessThanOrEqualTo(tester.getRect(find.text('Cooks you might like')).top));
     expect(_button('See all 4 people'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
@@ -108,74 +233,20 @@ void main() {
     expect(_top(router), '/people');
   });
 
-  testWidgets('wide: Friends lists my friends on the left, their recipes on the right', (tester) async {
-    final router = await pumpNotebook(tester, size: const Size(1440, 900), location: '/friends');
-    expect(tester.takeException(), isNull);
-
-    // Left page: the people I follow, nobody else; a way to find more is on
-    // the title line, above them, and not under the list.
-    expect(find.widgetWithText(PersonRow, 'Giulia Rossi'), findsOneWidget);
-    expect(find.widgetWithText(PersonRow, 'Nonna Lia'), findsOneWidget);
-    expect(find.text('Marco Bianchi'), findsNothing);
-    expect(_findPeople, findsOneWidget);
-    final titleWords = find.descendant(of: find.byType(PageTitle), matching: find.text('Friends'));
-    expect(_baseline(tester, _findPeople), closeTo(_baseline(tester, titleWords), 0.5), reason: 'on the title line');
-    expect(tester.getRect(_findPeople).left, greaterThan(tester.getRect(titleWords).right));
-    expect(tester.getRect(_findPeople).bottom,
-        lessThan(tester.getRect(find.widgetWithText(PersonRow, 'Giulia Rossi')).top));
-
-    // Right page: all their recipes, savoury and sweet together; no one else's.
-    expect(find.text('Branzino al forno'), findsOneWidget); // Giulia, savoury
-    expect(find.text('Crostata di albicocche'), findsOneWidget); // Nonna Lia, sweet
-    expect(find.text('Pizza del venerdì'), findsNothing); // Marco: not followed
-    expect(find.text('Ragù del giovedì'), findsNothing); // mine
-
-    // Only the sweet ones, then only the savoury ones, then all again.
-    await tester.tap(find.widgetWithText(TextButton, 'Sweet'));
-    await tester.pumpAndSettle();
-    expect(find.text('Crostata di albicocche'), findsOneWidget);
-    expect(find.text('Branzino al forno'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'Savoury'));
-    await tester.pumpAndSettle();
-    expect(find.text('Branzino al forno'), findsOneWidget);
-    expect(find.text('Crostata di albicocche'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'All'));
-    await tester.pumpAndSettle();
-    expect(find.text('Branzino al forno'), findsOneWidget);
-    expect(find.text('Crostata di albicocche'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-
-    // A friend opens their page.
-    await tester.tap(find.widgetWithText(PersonRow, 'Giulia Rossi'));
-    await tester.pumpAndSettle();
-    expect(_top(router), '/user/u2');
-  });
-
-  testWidgets('Friends opens the list of people to follow', (tester) async {
-    final router = await pumpNotebook(tester, location: '/friends');
-    await tester.tap(find.ancestor(of: _findPeople, matching: find.byType(TextButton)));
-    await tester.pumpAndSettle();
-    expect(_top(router), '/people');
-    // Suggested, and among everyone.
-    expect(_button('Follow: Marco Bianchi'), findsNWidgets(2));
-  });
-
-  testWidgets('following nobody, Friends says where to find people', (tester) async {
+  testWidgets('following nobody: the note, then the suggestions', (tester) async {
     repo.follows.clear();
-    final router = await pumpNotebook(tester, location: '/friends');
-    expect(find.textContaining('Recipes from the people you follow appear here'), findsOneWidget);
-    expect(find.text('Savoury'), findsNothing);
-
-    // On the title line, and a big button under the note.
-    expect(find.ancestor(of: _findPeople, matching: find.byType(TextButton)), findsNWidgets(2));
-    await tester.tap(find.ancestor(of: _findPeople, matching: find.byType(TextButton)).last);
-    await tester.pumpAndSettle();
-    expect(_top(router), '/people');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    final note = find.text('Follow a few cooks to see their recipes under Recipes.');
+    expect(note, findsOneWidget);
+    expect(find.text('Find people'), findsNothing);
+    expect(find.textContaining('Find people'), findsNothing);
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(tester.getRect(find.text('Cooks you might like')).top));
   });
 
-  testWidgets('an old link to Recipes opens Friends\' recipes', (tester) async {
+  testWidgets('/recipes opens the Recipes tab', (tester) async {
     final router = await pumpNotebook(tester, location: '/recipes');
-    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/recipes');
+    expect(find.byType(RecipesScreen), findsOneWidget);
     expect(find.text('Branzino al forno'), findsOneWidget);
   });
 
@@ -212,104 +283,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(kindUnder('Ragù del giovedì'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  group('People', () {
-    // A person is listed twice when suggested: among the suggestions and
-    // among everyone.
-    Finder suggested(String id) => find.byKey(ValueKey('suggest-$id'));
-    Finder inRow(Finder row, Finder what) => find.descendant(of: row, matching: what);
-
-    for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
-      testWidgets('$name: cooks I might like, then everyone, each with a follow button', (tester) async {
-        final router = await pumpNotebook(tester, size: size, location: '/people');
-        expect(tester.takeException(), isNull);
-
-        // The people I don't follow yet who have recipes; no reasons, since
-        // I have picked no tastes: a note says where to pick them.
-        expect(find.text('Cooks you might like'), findsOneWidget);
-        expect(suggested('u4'), findsOneWidget); // Marco
-        expect(suggested('u5'), findsOneWidget); // Anna
-        expect(suggested('u2'), findsNothing); // Giulia: followed
-        expect(find.textContaining('recipes:'), findsNothing);
-        expect(find.textContaining('like you:'), findsNothing);
-        final note = find.textContaining('Pick your tastes on your page');
-        expect(note, findsOneWidget);
-
-        // Everyone but me, alphabetical, the ones I follow hugging.
-        final all = find.text('Everyone');
-        expect(all, findsOneWidget);
-        expect(find.text('Other cooks'), findsNothing);
-        expect(find.widgetWithText(PersonRow, 'Stefano'), findsNothing);
-        expect(find.byType(PersonRow), findsNWidgets(6)); // 2 suggested + 4
-        final giulia = _button('Follow: Giulia Rossi');
-        expect(giulia, findsOneWidget);
-        expect(_toggled(tester, giulia), isTrue);
-        expect(_button('Follow: Nonna Lia'), findsOneWidget);
-        expect(_button('Follow: Anna'), findsNWidgets(2));
-        if (name == 'phone') {
-          expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(all).dy));
-          expect(tester.getTopLeft(giulia).dy, greaterThan(tester.getTopLeft(all).dy));
-        }
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-
-        // Following from the suggestions keeps the row, hugging, and the
-        // same person among everyone hugs too.
-        final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
-        await tester.ensureVisible(follow);
-        await tester.tap(follow);
-        await tester.pumpAndSettle();
-        expect(repo.follows, contains('u4'));
-        expect(suggested('u4'), findsOneWidget);
-        final marco = _button('Follow: Marco Bianchi');
-        expect(marco, findsNWidgets(2));
-        expect(_toggled(tester, marco.first), isTrue);
-        expect(_toggled(tester, marco.last), isTrue);
-
-        // And back, from the list of everyone.
-        await tester.ensureVisible(marco.last);
-        await tester.tap(marco.last);
-        await tester.pumpAndSettle();
-        expect(repo.follows, isNot(contains('u4')));
-        expect(marco, findsNWidgets(2));
-        expect(_toggled(tester, marco.first), isFalse);
-        expect(_toggled(tester, marco.last), isFalse);
-
-        // The note opens my page.
-        await tester.ensureVisible(note);
-        await tester.tap(note);
-        await tester.pumpAndSettle();
-        expect(_top(router), '/me');
-      });
-
-      testWidgets('$name: with my tastes, each suggestion says why', (tester) async {
-        repo.myTastes = ['vegetarian', 'baking', 'sweet_tooth'];
-        await pumpNotebook(tester, size: size, location: '/people');
-        expect(tester.takeException(), isNull);
-        expect(find.textContaining('Pick your tastes'), findsNothing);
-
-        // Marco: a recipe that is vegetarian and baking. Anna: a sweet tooth
-        // like me, no recipe with my tags. Marco comes first.
-        expect(inRow(suggested('u4'), find.text('recipes: 1 vegetarian, 1 baking')), findsOneWidget);
-        expect(inRow(suggested('u5'), find.text('like you: Sweets')), findsOneWidget);
-        expect(tester.getTopLeft(suggested('u4')).dy, lessThan(tester.getTopLeft(suggested('u5')).dy));
-      });
-    }
-
-    testWidgets('nobody left to suggest', (tester) async {
-      repo.follows.addAll(['u4', 'u5']);
-      await pumpNotebook(tester, location: '/people');
-      expect(find.text('Nobody to suggest yet.'), findsOneWidget);
-      expect(find.byType(PersonRow), findsNWidgets(4));
-    });
-
-    testWidgets('a suggestion opens their page', (tester) async {
-      final router = await pumpNotebook(tester, location: '/people');
-      await tester.tap(inRow(suggested('u5'), find.text('Anna')));
-      await tester.pumpAndSettle();
-      expect(_top(router), '/user/u5');
-    });
   });
 
   testWidgets('someone\'s page: Follow, then they hug; and back', (tester) async {
