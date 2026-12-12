@@ -67,7 +67,6 @@ void main() {
     myProfile.value = null;
     themeMode.value = ThemeMode.light;
     SharedPreferences.setMockInitialValues({});
-    recipesSort.value = RecipeSort.forYou;
   });
 
   testWidgets('wide: Favorites opens on Savoury, Sweet shows only sweet', (tester) async {
@@ -113,7 +112,7 @@ void main() {
     await recipesSort.load();
     final again = FakeRepository();
     Repository.instance = again;
-    await pumpNotebook(tester, location: '/recipes');
+    await pumpNotebook(tester, location: '/recipes', keepSort: true);
     expect(again.askedSorts.first, 'newest');
     expect(again.askedSorts, everyElement('newest'));
   });
@@ -121,7 +120,7 @@ void main() {
   testWidgets('a remembered Newest is asked for from the very first call', (tester) async {
     SharedPreferences.setMockInitialValues({'recipes_sort': 'newest'});
     await recipesSort.load();
-    await pumpNotebook(tester, location: '/recipes');
+    await pumpNotebook(tester, location: '/recipes', keepSort: true);
     expect(repo.askedSorts.first, 'newest');
     expect(_chosen(tester, 'Newest'), isTrue);
   });

@@ -297,9 +297,14 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     return [for (final p in found) PersonRow(key: ValueKey('friend-${p.id}'), person: p)];
   }
 
+  /// Counts the asks, so that only the latest answer is kept.
+  int _friendsAsked = 0;
+
   Future<void> _loadFriends() async {
+    final asked = ++_friendsAsked;
     try {
       final people = await Repository.instance.listPeople();
+      if (asked != _friendsAsked) return;
       final friends = people.where((p) => p.following).toList();
       if (mounted) {
         setState(() {
@@ -311,7 +316,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
       }
     } catch (e) {
       // The list shows its own error; assume friends so it is shown.
-      if (mounted) setState(() => _hasFriends = true);
+      if (mounted && asked == _friendsAsked) setState(() => _hasFriends = true);
     }
   }
 

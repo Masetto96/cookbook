@@ -8,6 +8,7 @@ import 'package:cookbook/router.dart';
 import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
+import 'package:cookbook/ui/recipes_screen.dart' show recipesSort;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/cook_avatar.dart';
@@ -28,7 +29,10 @@ Future<GoRouter> pumpNotebook(
   Size size = const Size(1440, 900),
   String location = '/',
   Locale locale = const Locale('en'),
+  // Keep the remembered order of friends' recipes as it is (else For you).
+  bool keepSort = false,
 }) async {
+  if (!keepSort) recipesSort.value = RecipeSort.forYou;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

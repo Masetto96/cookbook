@@ -25,7 +25,7 @@ class RecipeSortController extends ValueNotifier<String> {
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(prefsKey) == RecipeSort.newest) value = RecipeSort.newest;
+      value = prefs.getString(prefsKey) == RecipeSort.newest ? RecipeSort.newest : RecipeSort.forYou;
     } catch (e) {
       debugPrint('Could not read the order of recipes: $e');
     }

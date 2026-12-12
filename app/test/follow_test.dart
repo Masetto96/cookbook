@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PictureRecorder;
 
+import 'package:cookbook/data/models.dart' show PersonResult;
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
@@ -42,6 +44,21 @@ Widget _app(Widget child, {bool still = false}) => MaterialApp(
         child: Scaffold(body: Center(child: child)),
       ),
     );
+
+/// A repository whose answers about people can be held back.
+class _HeldPeople extends FakeRepository {
+  /// When set, the next [listPeople] waits for it.
+  Completer<void>? hold;
+
+  @override
+  Future<List<PersonResult>> listPeople() async {
+    final answer = await super.listPeople(); // as of now
+    final wait = hold;
+    hold = null;
+    if (wait != null) await wait.future;
+    return answer;
+  }
+}
 
 void main() {
   late FakeRepository repo;
@@ -205,6 +222,30 @@ void main() {
       expect(suggested('u4'), findsOneWidget, reason: '$size');
       expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue, reason: '$size');
     }
+  });
+
+  testWidgets('two overlapping loads of my friends: the newer answer stands', (tester) async {
+    final held = _HeldPeople();
+    Repository.instance = held;
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(find.byKey(const ValueKey('friend-u4')), findsNothing);
+
+    // An older load, held back with the follows as they were...
+    final older = Completer<void>();
+    held.hold = older;
+    followsChanged.value++;
+    await tester.pump();
+    // ...then I follow Marco, and the newer load answers at once.
+    held.follows.add('u4');
+    followsChanged.value++;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+
+    // The older answer comes late and must not take him away again.
+    older.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+    expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
   });
 
   test('the words are in all four languages', () {
