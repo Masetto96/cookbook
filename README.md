@@ -149,6 +149,19 @@ supabase secrets set DEEPINFRA_API_KEY=...
 Nothing they receive (audio, pages, text, screenshots, PDFs) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
+Translating a recipe into another language runs in a third function, `translate-recipe`,
+which uses [DeepL API Free](https://www.deepl.com/pro-api) (500,000 characters a month;
+when it runs out, translation pauses until next month). Make a key there, then:
+
+```bash
+supabase functions deploy translate-recipe
+supabase secrets set DEEPL_API_KEY=...
+```
+
+Recipe texts (description, ingredients, steps, fork note) go to DeepL, whose free terms let
+it keep them for a while to improve its translator. Translations are saved in
+`recipe_translations` and reused until the recipe changes.
+
 Feedback (About page) and recipe reports are emailed to you through
 [Resend](https://resend.com) (free plan). Make an API key there, then add two secrets
 in the Supabase SQL editor; they are kept in Vault, not in the repo:
@@ -177,7 +190,8 @@ allow. Never put the `service_role` key in the app.
   deploys nothing.
 - **To release**, merge `develop` into `main`. Edge functions are not deployed by the
   integration: if `supabase/functions/` changed, deploy each changed function by hand
-  (`supabase functions deploy link-recipe`, `supabase functions deploy voice-recipe`; a
+  (`supabase functions deploy link-recipe`, `supabase functions deploy voice-recipe`,
+  `supabase functions deploy translate-recipe`; a
   change in `_shared/` means both), right after the merge so the web app and the
   functions go out together.
 

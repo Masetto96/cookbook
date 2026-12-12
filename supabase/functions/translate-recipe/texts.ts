@@ -46,7 +46,7 @@ export function unflatten(s: SourceTexts, translated: string[]): SourceTexts {
   const next = (): string => {
     const original = originals[i];
     const t = translated[i++];
-    return t !== undefined && sameNumbers(original, t) ? t : original;
+    return t !== undefined && t.trim() !== "" && sameNumbers(original, t) ? t : original;
   };
   const description = filled(s.description) ? next() : null;
   const fork_note = filled(s.fork_note) ? next() : null;
@@ -60,7 +60,7 @@ export function majorityLanguage(texts: string[], detected: string[]): Lang | nu
   const weight = new Map<string, number>();
   texts.forEach((t, i) => {
     const d = detected[i];
-    if (d === undefined) return;
+    if (d === undefined || d.trim() === "") return;
     const lang = d.toLowerCase().split("-")[0];
     weight.set(lang, (weight.get(lang) ?? 0) + t.length);
   });

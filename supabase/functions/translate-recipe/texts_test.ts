@@ -43,3 +43,13 @@ Deno.test("parseLang", () => {
   assertEquals(parseLang("de"), null);
   assert(parseLang(5) === null);
 });
+
+Deno.test("unflatten keeps the original when the translation is empty", () => {
+  assertEquals(unflatten(base, ["  ", ""]), { ...base, fork_note: null });
+});
+
+Deno.test("majorityLanguage ignores empty detected values", () => {
+  const texts = ["A long line that DeepL did not label at all.", "sale"];
+  assertEquals(majorityLanguage(texts, ["", "IT"]), "it");
+  assertEquals(majorityLanguage(texts, ["", ""]), null);
+});
