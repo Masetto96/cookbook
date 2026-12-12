@@ -4,70 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
-import 'home_screen.dart' show PersonRow;
+import 'people_widgets.dart';
 import 'recipe_list.dart' show LoadingLine, PencilNote;
 import 'session.dart';
 import 'tag_names.dart';
 import 'theme.dart';
-import 'widgets/dialogs.dart';
-import 'widgets/hug_icon.dart' show FollowButton;
 import 'widgets/paper.dart';
-
-/// The follow button at the end of a person's row.
-class PersonFollowButton extends StatelessWidget {
-  const PersonFollowButton({super.key, required this.person, required this.following});
-
-  final PersonResult person;
-  final bool following;
-
-  @override
-  Widget build(BuildContext context) => FollowButton(
-        following: following,
-        name: person.displayName,
-        compact: true,
-        onChanged: (follow) async {
-          try {
-            await setFollowing(person.id, follow);
-          } catch (e) {
-            if (context.mounted) showError(context, e);
-            rethrow;
-          }
-        },
-      );
-}
-
-/// "See all 5 people ›" or "Everyone ›" in pencil, under a list of people:
-/// opens the list of everyone (and a way to follow them).
-class PeopleLink extends StatelessWidget {
-  const PeopleLink({super.key, required this.words});
-
-  final String words;
-
-  @override
-  Widget build(BuildContext context) {
-    final n = context.notebook;
-    // Two lines tall, to be easy to tap: the words on the first line, in
-    // line with the names above (past the 36 px drawing and its 10 px gap).
-    return PaperTap(
-      onTap: () => context.push('/people'),
-      semanticLabel: words,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 46),
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: OnRules(
-              child: ExcludeSemantics(
-                child: Text('$words ›', maxLines: 1, overflow: TextOverflow.ellipsis, style: n.small),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// "Cooks you might like": the people I don't follow yet, those who cook
 /// the way I say I like first, each with the reason and a follow button; a

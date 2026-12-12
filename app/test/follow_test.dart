@@ -3,7 +3,7 @@ import 'dart:ui' show PictureRecorder;
 
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
-import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
 import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
 import 'package:cookbook/ui/session.dart';

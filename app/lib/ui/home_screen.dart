@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'cook_suggestions.dart';
+import 'people_widgets.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'tag_names.dart';
@@ -584,65 +585,6 @@ class _SearchScreenState extends State<SearchScreen> {
       right: PageScroll(
         onNearEnd: _recipes.loadMore,
         children: [const Gap(3), ...recipes],
-      ),
-    );
-  }
-}
-
-/// Someone found by the search, written like an entry in an address book:
-/// their drawing, name, a dotted leader, how many recipes.
-class PersonRow extends StatelessWidget {
-  const PersonRow({super.key, required this.person, this.trailing});
-
-  final PersonResult person;
-
-  /// After the count (a follow button).
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    final p = person;
-    return PaperTap(
-      onTap: () => context.push('/user/${p.id}'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 36),
-            ),
-            const SizedBox(width: 10),
-            // The name on the second line; with larger text, on as many whole
-            // lines as it needs.
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: Rules.pitch),
-                child: OnRules(
-                  child: DottedLeaderRow(
-                    leading: Text(
-                      p.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: n.bodyStrong,
-                    ),
-                    trailing: Text(
-                      l.recipeCount(p.recipeCount),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: n.small,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (trailing != null)
-              Padding(padding: const EdgeInsets.only(left: 8, top: 10), child: trailing),
-          ],
-        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
-import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
