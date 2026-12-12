@@ -422,6 +422,22 @@ void main() {
       expect(myProfileFailed.value, isFalse);
     });
 
+    testWidgets('$name: when my profile takes too long, my tab says My recipes until it comes', (tester) async {
+      repo.holdMyProfile = Completer();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+
+      // It still shows my name if it arrives late.
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(myProfileFailed.value, isFalse);
+    });
+
     testWidgets('$name: my tab opens /mine while it is a skeleton', (tester) async {
       repo.holdMyProfile = Completer();
       final router = await pumpNotebook(tester, size: size, location: '/friends');
@@ -430,6 +446,8 @@ void main() {
       expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
       expect(isSelected(tester, tab('My recipes')), isTrue);
       expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('$name: a blank stored name reads My recipes, with my drawing', (tester) async {
@@ -449,6 +467,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.descendant(of: tab('My recipes'), matching: find.byType(SkeletonBar)), findsOneWidget);
     expect(tester.getRect(tab('My recipes')).right, lessThanOrEqualTo(320));
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('my page title is a skeleton while my profile loads', (tester) async {

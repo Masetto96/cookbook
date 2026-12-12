@@ -5,13 +5,17 @@
 -- The app's profile editor already trims and refuses an empty name, so apps
 -- from before this are not affected.
 
-update public.profiles set display_name = username
+-- A blank name becomes the username, or "Cook" where the username trips the
+-- word filter (as in handle_new_user; the filter would refuse the update).
+update public.profiles
+   set display_name = case when public.find_banned_word(username) is null then username else 'Cook' end
  where char_length(btrim(display_name)) = 0;
 
+-- Still at most 60 characters, spaces included.
 alter table public.profiles
   drop constraint profiles_display_name_check,
   add constraint profiles_display_name_check
-    check (char_length(btrim(display_name)) between 1 and 60);
+    check (char_length(display_name) <= 60 and char_length(btrim(display_name)) >= 1);
 
 create or replace function public.handle_new_user()
 returns trigger

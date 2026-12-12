@@ -303,6 +303,8 @@ select t.login('00000000-0000-0000-0000-00000000000a');
 
 select t.fails($$update public.profiles set display_name = '   '
                   where id = '00000000-0000-0000-0000-00000000000a'$$, 'a name of only spaces is refused');
+select t.fails($$update public.profiles set display_name = 'Al' || repeat(' ', 100)
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'a name padded past 60 characters is refused');
 
 -- The later drawings (migration 20261211000013) can be picked like the first five.
 update public.profiles set avatar_key = 'rolling_pin'
