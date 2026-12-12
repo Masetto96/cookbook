@@ -114,8 +114,8 @@ returns setof public.recipe_cards
 
 - Replaces the Favorites tab: the same place in the tabs, the label
   **"Recipes"** in four languages (it "Ricette", es "Recetas", fr
-  "Recettes"). It sits next to "My recipes"; Stefano is aware and keeps the
-  name for now.
+  "Recettes"). No clash with my own tab: that one shows my drawing and my
+  name, and reads "My recipes" only for a moment while my profile loads.
 - Route `/recipes`. Today `/recipes` redirects to `/friends`; that redirect
   goes and `/recipes` becomes the real route. `/favorites` redirects to it,
   so old links and bookmarks still work.
