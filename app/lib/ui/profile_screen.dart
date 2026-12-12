@@ -446,27 +446,76 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         selected: _tastes,
         onToggle: (t) => setState(() => _tastes.contains(t) ? _tastes.remove(t) : _tastes.add(t)),
       ),
-      if (_error != null) ErrorLines(_error!),
-      const Gap(),
-      OnRules(
-        child: Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
-            OutlinedButton(onPressed: _saving ? null : () => widget.onDone(false), child: Text(l.cancel)),
-          ],
-        ),
-      ),
     ];
 
+    final buttons = Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
+        OutlinedButton(onPressed: _saving ? null : () => widget.onDone(false), child: Text(l.cancel)),
+      ],
+    );
+
     return NotebookPages(
-      left: PageScroll(children: words),
+      left: PageScroll(children: [
+        ...words,
+        if (_error != null) ErrorLines(_error!),
+        const Gap(),
+        OnRules(child: buttons),
+      ]),
       right: PageScroll(children: [
         const Gap(3),
         OnRules(child: _picker(l, preview: false, choiceSize: _bigChoice)),
       ]),
-      phone: PageScroll(children: words),
+      // On a phone the page is longer than the screen: Save and Cancel (and
+      // what went wrong) stay pinned at its foot, above the tabs.
+      phone: Column(
+        children: [
+          Expanded(child: PageScroll(children: words)),
+          _SaveBar(error: _error, buttons: buttons),
+        ],
+      ),
+    );
+  }
+}
+
+/// A phone's Save and Cancel, pinned at the foot of the page over the
+/// writing that scrolls under it, with what went wrong above them.
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.error, required this.buttons});
+
+  final String? error;
+  final Widget buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = context.notebook;
+    final layout = NotebookLayout.maybeOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: n.paper,
+        border: Border(top: BorderSide(color: n.rule)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(layout?.textLeft ?? 54, 10, layout?.textRight ?? 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Plain text: there are no rules here for ErrorLines to sit on.
+            if (error != null) ...[
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(error!, style: n.body.copyWith(color: n.error)),
+              ),
+              const SizedBox(height: 8),
+            ],
+            buttons,
+          ],
+        ),
+      ),
     );
   }
 }

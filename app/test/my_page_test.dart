@@ -218,6 +218,34 @@ void main() {
       expect(tester.widget<Semantics>(_option('Lemon')).properties.selected, isFalse);
     });
 
+    testWidgets('Save and Cancel stay above the tabs while the page scrolls', (tester) async {
+      await pumpNotebook(tester, size: _phone, location: '/me');
+      await _tap(tester, _edit);
+      final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
+      final before = tester.getRect(_save);
+      expect(before.bottom, lessThan(_phone.height - 50), reason: 'on screen, above the tabs');
+      expect(tester.getRect(cancel).bottom, lessThan(_phone.height - 50));
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_save), before);
+      // The last taste word scrolls up clear of the buttons.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.widgetWithText(TextButton, 'Learning')).bottom, lessThanOrEqualTo(before.top));
+    });
+
+    testWidgets('a name left empty says so next to Save', (tester) async {
+      await pumpNotebook(tester, size: _phone, location: '/me');
+      await _tap(tester, _edit);
+      await tester.enterText(find.widgetWithText(TextField, 'Stefano'), '');
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      final required = tester.getRect(find.text('Required'));
+      expect(required.bottom, lessThanOrEqualTo(tester.getRect(_save).top));
+      expect(required.top, greaterThan(0));
+    });
+
     testWidgets('turning into a spread with the sheet up puts it away; the picks stay in step', (tester) async {
       await pumpNotebook(tester, size: _phone, location: '/me');
       await _tap(tester, _edit);
