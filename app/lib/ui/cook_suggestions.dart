@@ -15,7 +15,10 @@ import 'widgets/paper.dart';
 /// the way I say I like first, each with the reason and a follow button; a
 /// note to pick my tastes when I have none; "Everyone ›" at the end.
 class CookSuggestions extends StatefulWidget {
-  const CookSuggestions({super.key});
+  const CookSuggestions({super.key, required this.following});
+
+  /// Who I follow now (the ids), for the follow buttons.
+  final Set<String> following;
 
   @override
   State<CookSuggestions> createState() => CookSuggestionsState();
@@ -28,24 +31,18 @@ class CookSuggestionsState extends State<CookSuggestions> {
   List<CookSuggestion>? _suggestions;
   Object? _error;
 
-  /// Who I follow now, as the list of everyone knows it.
-  Set<String> _following = const {};
-
   @override
   void initState() {
     super.initState();
     recipesChanged.addListener(_loadSuggestions);
     myProfile.addListener(_loadSuggestions); // my tastes may have changed
-    followsChanged.addListener(_loadFollowing);
     _loadSuggestions();
-    _loadFollowing();
   }
 
   @override
   void dispose() {
     recipesChanged.removeListener(_loadSuggestions);
     myProfile.removeListener(_loadSuggestions);
-    followsChanged.removeListener(_loadFollowing);
     super.dispose();
   }
 
@@ -63,17 +60,8 @@ class CookSuggestionsState extends State<CookSuggestions> {
     }
   }
 
-  Future<void> _loadFollowing() async {
-    try {
-      final people = await Repository.instance.listPeople();
-      if (mounted) setState(() => _following = {for (final p in people) if (p.following) p.id});
-    } catch (_) {
-      // The follow buttons show not following; the suggestions show their own error.
-    }
-  }
-
-  /// Reloads the suggestions and who I follow: a followed suggestion goes.
-  Future<void> reload() => Future.wait([_loadSuggestions(), _loadFollowing()]);
+  /// Reloads the suggestions: a followed one goes.
+  Future<void> reload() => _loadSuggestions();
 
   /// Why someone is suggested: their recipes with my tags (the two most
   /// common), else the tastes we share, else nothing.
@@ -101,7 +89,7 @@ class CookSuggestionsState extends State<CookSuggestions> {
           children: [
             PersonRow(
                 person: s.person,
-                trailing: PersonFollowButton(person: s.person, following: _following.contains(s.person.id))),
+                trailing: PersonFollowButton(person: s.person, following: widget.following.contains(s.person.id))),
             if (_reason(l, s) case final reason?)
               Padding(
                 // Under the name, past the drawing.

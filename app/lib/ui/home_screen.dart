@@ -315,6 +315,9 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     }
   }
 
+  /// Whom I follow, for the follow buttons of the suggestions.
+  Set<String> get _followingIds => {for (final p in _friends) p.id};
+
   /// Pull to refresh: the friends and the suggestions.
   Future<void> _refresh() => Future.wait([_loadFriends(), _suggestions.currentState?.reload() ?? Future.value()]);
 
@@ -347,7 +350,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
                     else
                       const Gap(),
                   ]),
-            CookSuggestions(key: _suggestions),
+            CookSuggestions(key: _suggestions, following: _followingIds),
           ],
         ),
       );
@@ -368,7 +371,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         ],
       ),
       // Its title level with Friends'.
-      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions)]),
+      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions, following: _followingIds)]),
     );
   }
 }

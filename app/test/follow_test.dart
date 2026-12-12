@@ -191,6 +191,22 @@ void main() {
     });
   }
 
+  testWidgets('turning the phone to wide and back: a followed suggestion still hugs', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+    await tester.ensureVisible(follow);
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+
+    for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsOneWidget, reason: '$size');
+      expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue, reason: '$size');
+    }
+  });
+
   test('the words are in all four languages', () {
     const words = {
       'en': 'Follow a few cooks to see their recipes under Recipes.',
