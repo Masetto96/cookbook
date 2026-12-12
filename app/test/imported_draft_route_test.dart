@@ -102,4 +102,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(path(router), '/new');
   });
+
+  testWidgets('signing out forgets the import', (tester) async {
+    keepImport(id, imported);
+    var signedIn = true;
+    final router = await pumpNotebook(tester, location: '/new', signedIn: () => signedIn);
+    signedIn = false;
+    router.refresh();
+    await tester.pumpAndSettle();
+    expect(path(router), '/login');
+    expect(keptImport(id), isNull, reason: 'the next person in this tab must not find it');
+  });
 }

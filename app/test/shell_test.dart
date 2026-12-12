@@ -23,17 +23,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 
-/// The app on fake data, at [size], starting at [location], in [locale].
+/// The app on fake data, at [size], starting at [location], in [locale];
+/// signed in unless [signedIn] says otherwise.
 Future<GoRouter> pumpNotebook(
   WidgetTester tester, {
   Size size = const Size(1440, 900),
   String location = '/',
   Locale locale = const Locale('en'),
+  bool Function()? signedIn,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final router = buildRouter(signedIn: () => true, refresh: ValueNotifier(0), initialLocation: location);
+  final router = buildRouter(signedIn: signedIn ?? () => true, refresh: ValueNotifier(0), initialLocation: location);
   await tester.pumpWidget(ListenableBuilder(
     listenable: themeMode,
     builder: (context, _) => MaterialApp.router(

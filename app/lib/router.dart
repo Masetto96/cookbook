@@ -55,7 +55,12 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
     refreshListenable: refresh ?? _AuthRefresh(),
     redirect: (context, state) {
       final atLogin = state.matchedLocation == '/login';
-      if (!isSignedIn()) return atLogin ? null : '/login';
+      if (!isSignedIn()) {
+        // Signed out, by hand or not: an import kept for a reload must not
+        // fill the editor of whoever signs in next in this tab.
+        forgetImport();
+        return atLogin ? null : '/login';
+      }
       if (atLogin) return '/';
       return null;
     },
