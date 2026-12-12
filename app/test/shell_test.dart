@@ -31,6 +31,8 @@ Future<GoRouter> pumpNotebook(
   String location = '/',
   Locale locale = const Locale('en'),
   bool Function()? signedIn,
+  // What makes the router look at its redirects again; by default nothing.
+  Listenable? refresh,
   // Keep the remembered order of friends' recipes as it is (else For you).
   bool keepSort = false,
 }) async {
@@ -38,7 +40,7 @@ Future<GoRouter> pumpNotebook(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final router = buildRouter(signedIn: signedIn ?? () => true, refresh: ValueNotifier(0), initialLocation: location);
+  final router = buildRouter(signedIn: signedIn ?? () => true, refresh: refresh ?? ValueNotifier(0), initialLocation: location);
   await tester.pumpWidget(ListenableBuilder(
     listenable: themeMode,
     builder: (context, _) => MaterialApp.router(

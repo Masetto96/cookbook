@@ -20,12 +20,25 @@ import 'ui/recipe_detail_screen.dart';
 import 'ui/recipe_editor_screen.dart';
 import 'ui/recipes_screen.dart';
 
-/// Re-evaluates redirects whenever the user signs in or out.
-class _AuthRefresh extends ChangeNotifier {
-  _AuthRefresh() {
-    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
+/// Re-evaluates redirects when the user signs in or out, and only then.
+///
+/// Supabase also reports token refreshes (about hourly) and user updates,
+/// which change nothing for the redirects. go_router's refresh would still
+/// push a pushed page again, and its onExit would ask "Leave?" in the
+/// middle of writing a recipe.
+class SignInChanges extends ChangeNotifier {
+  SignInChanges(Stream<Object?> authEvents, this._signedIn) : _was = _signedIn() {
+    _sub = authEvents.listen((_) {
+      final now = _signedIn();
+      if (now == _was) return;
+      _was = now;
+      notifyListeners();
+    });
   }
-  late final StreamSubscription<AuthState> _sub;
+
+  final bool Function() _signedIn;
+  bool _was;
+  late final StreamSubscription<Object?> _sub;
 
   @override
   void dispose() {
@@ -53,7 +66,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
   final isSignedIn = signedIn ?? () => Supabase.instance.client.auth.currentSession != null;
   return GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: refresh ?? _AuthRefresh(),
+    refreshListenable: refresh ?? SignInChanges(Supabase.instance.client.auth.onAuthStateChange, isSignedIn),
     redirect: (context, state) {
       final atLogin = state.matchedLocation == '/login';
       if (!isSignedIn()) {
