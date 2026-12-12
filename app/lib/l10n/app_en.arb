@@ -34,7 +34,6 @@
   "appTitle": "Cookbook",
   "email": "Email",
   "loginIntro": "Type your email and password. No password? We'll email you a code.",
-  "loginSendCode": "Send me a code",
   "loginCodeSent": "We sent a code to {email}. It can take a minute: look in spam too.",
   "@loginCodeSent": {
     "placeholders": {
@@ -230,7 +229,6 @@
   "editProfile": "Edit profile",
   "language": "Language",
   "searchStart": "Type a name, a dish or an ingredient.",
-  "voiceAction": "Record by voice",
   "voiceTitle": "Record a recipe",
   "voiceLanguageNote": "Speak in English: the recipe will be written in English. To record in another language, change the language on your page.",
   "voiceIntro": "Tell the recipe as you would tell a friend: its name, how many people it serves, the ingredients, then the steps.",
@@ -316,8 +314,6 @@
   "themeLight": "Light pages",
   "back": "Back",
   "titleHint": "Name of the dish",
-  "noSavouryYet": "No savoury recipes yet.",
-  "noSweetYet": "No sweet recipes yet.",
   "feedbackHeading": "Tell us what you think",
   "feedbackWho": "Only the person who made the app reads it.",
   "feedbackHint": "What works, what doesn't, what you'd like…",
