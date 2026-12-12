@@ -102,6 +102,13 @@ void main() {
     pager.dispose();
   });
 
+  test('without a sort, the pager asks the repository for none', () async {
+    final pager = RecipePager(following: true);
+    await pager.loadMore();
+    expect(repo.askedSorts.last, isNull);
+    pager.dispose();
+  });
+
   test('the fake: everyone but me when no friend has a recipe, For you by my tastes', () async {
     repo.follows.clear();
     final all = await repo.followingRecipes(sort: 'newest');

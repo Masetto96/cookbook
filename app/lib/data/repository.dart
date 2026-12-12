@@ -97,7 +97,7 @@ class Repository {
   }
 
   /// Whether anyone I follow has a recipe.
-  Future<bool> friendsHaveRecipes() async => await _db.rpc('friends_have_recipes') as bool;
+  Future<bool> friendsHaveRecipes() async => await _db.rpc('friends_have_recipes') == true;
 
   /// People I don't follow yet whom I might like (at most 10): those with
   /// the most recipes carrying my tags first, then those who share my tastes.
