@@ -92,10 +92,12 @@ class RenderOnRules extends RenderShiftedBox {
     double dy;
     if (b != null) {
       dy = (Rules.baseline - b) % _p;
-      // A button or a row of them (up to ~1.8 lines tall) is pulled up so
-      // its label stands on the nearer rule, hanging a little into the
-      // lines around it, instead of taking an extra line.
-      if (dy > _p / 2 && h <= _p * 1.8 && dy - _p >= -10) dy -= _p;
+      // A button or a row of them is pulled up so its label stands on the
+      // nearer rule, hanging a little into the lines around it, instead of
+      // taking an extra line. So is enlarged text, whose first baseline sits
+      // low in its line. Judged on the first line, not the whole height, so
+      // a wrapped text stands on the same rule as a one-line one beside it.
+      if (dy > _p / 2 && b <= _p * 1.8 && dy - _p >= -10) dy -= _p;
     } else {
       dy = (_roundUp(h) - h) / 2;
     }
