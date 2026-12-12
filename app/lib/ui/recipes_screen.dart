@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,7 +52,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
     recipesChanged.addListener(_loadFavorites);
     recipesChanged.addListener(_reloadFriends);
     followsChanged.addListener(_reloadFriends);
-    myProfile.addListener(_reloadFriends); // my tastes may have changed
+    _tastes = myProfile.value?.tasteTags ?? const [];
+    myProfile.addListener(_profileChanged);
     _loadFavorites();
     _sortRead = _readSort();
     unawaited(_sortRead.then((_) {
@@ -66,13 +68,23 @@ class _RecipesScreenState extends State<RecipesScreen> {
     recipesChanged.removeListener(_loadFavorites);
     recipesChanged.removeListener(_reloadFriends);
     followsChanged.removeListener(_reloadFriends);
-    myProfile.removeListener(_reloadFriends);
+    myProfile.removeListener(_profileChanged);
     _recipes.dispose();
     _filter.dispose();
     super.dispose();
   }
 
   void _changed() => setState(() {});
+
+  /// My taste tags as last seen: only a change of them reorders For you.
+  late List<String> _tastes;
+
+  void _profileChanged() {
+    final tastes = myProfile.value?.tasteTags ?? const <String>[];
+    if (listEquals(tastes, _tastes)) return;
+    _tastes = tastes;
+    if (_recipes.sort == RecipeSort.forYou) _reloadFriends();
+  }
 
   Future<void> _readSort() async {
     try {
@@ -118,9 +130,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
       final have = await Repository.instance.friendsHaveRecipes();
       if (mounted && asked == _haveAsked) setState(() => _friendsHave = have);
     } catch (e) {
-      // The list shows its own error; assume friends so no note is shown.
+      // Keep what was known (nothing yet: no claim, so no note).
       debugPrint('Could not tell whether friends have recipes: $e');
-      if (mounted && asked == _haveAsked) setState(() => _friendsHave = true);
     }
   }
 
@@ -193,6 +204,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
         emptyText: nobodyElse ? l.nobodyElseCooks : l.noFriendRecipes,
         loading: _recipes.loading || !_recipes.started,
         error: _recipes.error,
+        onReturn: _loadFavorites, // a favorite may have been added there
       ),
     ];
   }

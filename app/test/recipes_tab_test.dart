@@ -150,6 +150,35 @@ void main() {
     expect(_friendTitles(tester).toSet(), {'Tiramisù della zia Carla', 'Branzino al forno', 'Giardiniera'});
   });
 
+  testWidgets('favoriting a friend\'s recipe puts it in Favorites on coming back', (tester) async {
+    final router = await pumpNotebook(tester, location: '/recipes');
+    expect(repo.favorites, isNot(contains('r7')));
+    await tester.tap(find.text('Branzino al forno'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favorite'));
+    await tester.pumpAndSettle();
+    expect(repo.favorites, contains('r7'));
+    router.pop();
+    await tester.pumpAndSettle();
+    final middle = tester.view.physicalSize.width / 2 - 100;
+    final onLeft = find.byWidgetPredicate((w) => w is RecipeRow && w.recipe.id == 'r7');
+    expect([for (var i = 0; i < onLeft.evaluate().length; i++) tester.getTopLeft(onLeft.at(i)).dx < middle], contains(true));
+  });
+
+  testWidgets('a new name does not restart the list; new tastes do', (tester) async {
+    await pumpNotebook(tester, location: '/recipes');
+    myProfile.value = await repo.profile('u1');
+    await tester.pumpAndSettle();
+    final asked = repo.askedSorts.length;
+    myProfile.value = const Profile(id: 'u1', username: 'stefano', displayName: 'Stefano S.');
+    await tester.pumpAndSettle();
+    expect(repo.askedSorts, hasLength(asked));
+    repo.myTastes = ['fish'];
+    myProfile.value = await repo.profile('u1');
+    await tester.pumpAndSettle();
+    expect(repo.askedSorts.length, greaterThan(asked));
+  });
+
   testWidgets('new tastes reorder For you', (tester) async {
     await pumpNotebook(tester, location: '/recipes');
     expect(_friendTitles(tester).first, isNot('Branzino al forno'));
