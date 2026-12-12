@@ -12,15 +12,46 @@ import 'recipe_list.dart';
 import 'session.dart';
 import 'widgets/paper.dart';
 
+/// The order of the friends' recipes on the Recipes tab: [RecipeSort.forYou]
+/// until the person chooses another; that choice is remembered on this device.
+/// Read once at the start, so the tab opens in the right order at once.
+class RecipeSortController extends ValueNotifier<String> {
+  RecipeSortController() : super(RecipeSort.forYou);
+
+  /// Where the chosen order is remembered.
+  static const prefsKey = 'recipes_sort';
+
+  /// Reads the remembered choice, if any.
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(prefsKey) == RecipeSort.newest) value = RecipeSort.newest;
+    } catch (e) {
+      debugPrint('Could not read the order of recipes: $e');
+    }
+  }
+
+  /// Switches to [sort] and remembers it.
+  Future<void> choose(String sort) async {
+    value = sort;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefsKey, sort);
+    } catch (e) {
+      debugPrint('Could not remember the order of recipes: $e');
+    }
+  }
+}
+
+/// The app-wide order of the friends' recipes.
+final recipesSort = RecipeSortController();
+
 /// The "Recipes" tab: my favorites (savoury or sweet) and what my friends
 /// cook (the recipes that suit me first, or the newest). On a spread,
 /// favorites on the left and friends on the right; on a phone, one of the
 /// two at a time, opening on the friends'.
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
-
-  /// Where the chosen order of the friends' recipes is remembered.
-  static const sortKey = 'recipes_sort';
 
   @override
   State<RecipesScreen> createState() => _RecipesScreenState();
@@ -37,13 +68,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
   /// On a phone: whether the favorites are shown instead of the friends'.
   bool _phoneFavorites = false;
 
-  final _recipes = RecipePager(following: true, sort: RecipeSort.forYou);
+  final _recipes = RecipePager(following: true, sort: recipesSort.value);
 
   /// Whether anyone I follow has written a recipe; null until known.
   bool? _friendsHave;
-
-  /// The remembered order has been read (the friends' list starts after it).
-  late final Future<void> _sortRead;
 
   @override
   void initState() {
@@ -55,12 +83,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
     _tastes = myProfile.value?.tasteTags ?? const [];
     myProfile.addListener(_profileChanged);
     _loadFavorites();
-    _sortRead = _readSort();
-    unawaited(_sortRead.then((_) {
-      if (!mounted) return;
-      _loadFriendsHave();
-      _recipes.loadMore();
-    }));
+    _loadFriendsHave();
+    _recipes.loadMore();
   }
 
   @override
@@ -86,24 +110,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
     if (_recipes.sort == RecipeSort.forYou) _reloadFriends();
   }
 
-  Future<void> _readSort() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(RecipesScreen.sortKey) == RecipeSort.newest) _recipes.sort = RecipeSort.newest;
-    } catch (e) {
-      debugPrint('Could not read the order of recipes: $e');
-    }
-  }
-
   Future<void> _chooseSort(String sort) async {
     _recipes.sort = sort;
     unawaited(_recipes.reset());
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(RecipesScreen.sortKey, sort);
-    } catch (e) {
-      debugPrint('Could not remember the order of recipes: $e');
-    }
+    await recipesSort.choose(sort);
   }
 
   Future<void> _loadFavorites() async {
@@ -137,8 +147,6 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   /// The friends' list again, from the top (follows, tastes or recipes changed).
   Future<void> _reloadFriends() async {
-    await _sortRead;
-    if (!mounted) return;
     unawaited(_loadFriendsHave());
     await _recipes.reset();
   }

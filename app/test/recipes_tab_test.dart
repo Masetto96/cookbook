@@ -2,7 +2,7 @@ import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/recipe_list.dart' show ListFilter, RecipeRow;
-import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
+import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen, recipesSort;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/paper.dart' show SectionHeading;
@@ -67,6 +67,7 @@ void main() {
     myProfile.value = null;
     themeMode.value = ThemeMode.light;
     SharedPreferences.setMockInitialValues({});
+    recipesSort.value = RecipeSort.forYou;
   });
 
   testWidgets('wide: Favorites opens on Savoury, Sweet shows only sweet', (tester) async {
@@ -109,11 +110,21 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('recipes_sort'), 'newest');
 
     await tester.pumpWidget(const SizedBox());
+    recipesSort.value = RecipeSort.forYou; // as after a restart
+    await recipesSort.load();
     final again = FakeRepository();
     Repository.instance = again;
     await pumpNotebook(tester, location: '/recipes');
     expect(again.askedSorts.first, 'newest');
     expect(again.askedSorts, everyElement('newest'));
+  });
+
+  testWidgets('a remembered Newest is asked for from the very first call', (tester) async {
+    SharedPreferences.setMockInitialValues({'recipes_sort': 'newest'});
+    await recipesSort.load();
+    await pumpNotebook(tester, location: '/recipes');
+    expect(repo.askedSorts.first, 'newest');
+    expect(_chosen(tester, 'Newest'), isTrue);
   });
 
   testWidgets('switching order starts the list again', (tester) async {
