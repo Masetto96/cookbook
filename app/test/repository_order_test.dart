@@ -42,14 +42,12 @@ const _card = {
 http.Response _json(Object body, http.Request req) =>
     http.Response(jsonEncode(body), 200, request: req, headers: {'content-type': 'application/json'});
 
-/// What the app sent to rpc/following_recipes.
-final rpcBodies = <Map<String, dynamic>>[];
-
 /// Answers like PostgREST: sorts rows by the `order` parameter (column.asc or
-/// column.desc), so the test sees what the app would see.
-http.Client _postgrest() => MockClient((req) async {
+/// column.desc), so the test sees what the app would see. What the app sent
+/// to rpc/following_recipes is added to [rpcBodies].
+http.Client _postgrest([List<Map<String, dynamic>>? rpcBodies]) => MockClient((req) async {
       if (req.url.path.endsWith('/rpc/following_recipes')) {
-        rpcBodies.add(jsonDecode(req.body) as Map<String, dynamic>);
+        rpcBodies?.add(jsonDecode(req.body) as Map<String, dynamic>);
         return _json(<Object>[], req);
       }
       final table = req.url.pathSegments.last;
@@ -66,8 +64,8 @@ http.Client _postgrest() => MockClient((req) async {
       return _json(rows, req);
     });
 
-Future<Repository> _repository() async {
-  final client = SupabaseClient('http://localhost', 'anon', httpClient: _postgrest());
+Future<Repository> _repository([List<Map<String, dynamic>>? rpcBodies]) async {
+  final client = SupabaseClient('http://localhost', 'anon', httpClient: _postgrest(rpcBodies));
   await client.auth.setInitialSession(jsonEncode({
     'access_token': 'token',
     'token_type': 'bearer',
@@ -95,8 +93,8 @@ void main() {
   });
 
   test('following_recipes gets the sort, and without one the old body', () async {
-    rpcBodies.clear();
-    final repo = await _repository();
+    final rpcBodies = <Map<String, dynamic>>[];
+    final repo = await _repository(rpcBodies);
     await repo.followingRecipes(sort: RecipeSort.forYou);
     await repo.followingRecipes();
     expect(rpcBodies[0], {'kind': null, 'page_size': 20, 'page': 0, 'sort': 'for_you'});

@@ -1,15 +1,17 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PictureRecorder;
 
+import 'package:cookbook/data/models.dart' show PersonResult;
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
-import 'package:cookbook/ui/home_screen.dart' show PersonRow;
+import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
 import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
 import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
-import 'package:cookbook/ui/widgets/paper.dart' show PaperTap, Rules;
+import 'package:cookbook/ui/widgets/paper.dart' show PaperTap, RuledPaper, Rules;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +44,21 @@ Widget _app(Widget child, {bool still = false}) => MaterialApp(
         child: Scaffold(body: Center(child: child)),
       ),
     );
+
+/// A repository whose answers about people can be held back.
+class _HeldPeople extends FakeRepository {
+  /// When set, the next [listPeople] waits for it.
+  Completer<void>? hold;
+
+  @override
+  Future<List<PersonResult>> listPeople() async {
+    final answer = await super.listPeople(); // as of now
+    final wait = hold;
+    hold = null;
+    if (wait != null) await wait.future;
+    return answer;
+  }
+}
 
 void main() {
   late FakeRepository repo;
@@ -96,7 +113,7 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-      // Following from there; the friends are one more on Friends.
+      // Following from there.
       await tester.tap(_button('Follow: Marco Bianchi'));
       await tester.pumpAndSettle();
       expect(repo.follows, contains('u4'));
@@ -191,6 +208,46 @@ void main() {
     });
   }
 
+  testWidgets('turning the phone to wide and back: a followed suggestion still hugs', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+    await tester.ensureVisible(follow);
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+
+    for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsOneWidget, reason: '$size');
+      expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue, reason: '$size');
+    }
+  });
+
+  testWidgets('two overlapping loads of my friends: the newer answer stands', (tester) async {
+    final held = _HeldPeople();
+    Repository.instance = held;
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    expect(find.byKey(const ValueKey('friend-u4')), findsNothing);
+
+    // An older load, held back with the follows as they were...
+    final older = Completer<void>();
+    held.hold = older;
+    followsChanged.value++;
+    await tester.pump();
+    // ...then I follow Marco, and the newer load answers at once.
+    held.follows.add('u4');
+    followsChanged.value++;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+
+    // The older answer comes late and must not take him away again.
+    older.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+    expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+  });
+
   test('the words are in all four languages', () {
     const words = {
       'en': 'Follow a few cooks to see their recipes under Recipes.',
@@ -203,10 +260,21 @@ void main() {
     }
   });
 
-  testWidgets('wide: suggestions on the right page', (tester) async {
+  testWidgets('wide: suggestions on the right page, their title level with Friends\'', (tester) async {
     await pumpNotebook(tester, size: const Size(1440, 900), location: '/friends');
-    expect(tester.getTopLeft(find.text('Cooks you might like')).dx, greaterThan(1440 / 2 - 100)); // the right page starts a little left of the middle
+    final suggestions = tester.getTopLeft(find.text('Cooks you might like'));
+    final friends = tester.getTopLeft(find.descendant(of: find.byType(RuledPaper).first, matching: find.text('Friends')));
+    expect(suggestions.dx, greaterThan(1440 / 2 - 100)); // the right page starts a little left of the middle
     expect(tester.getTopLeft(find.text('Giulia Rossi')).dx, lessThan(1440 / 2 - 100));
+    expect(suggestions.dy, friends.dy);
+  });
+
+  testWidgets('someone I do not follow: their page says where their recipes will be', (tester) async {
+    await pumpNotebook(tester, location: '/user/u4');
+    expect(find.text('Follow Marco Bianchi to see their recipes under Recipes.'), findsOneWidget);
+    await tester.tap(_button('Follow: Marco Bianchi'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('to see their recipes under Recipes'), findsNothing);
   });
 
   testWidgets('phone: past three friends, Friends lists three, "See all" opens the rest, suggestions follow',
@@ -233,15 +301,23 @@ void main() {
     expect(_top(router), '/people');
   });
 
-  testWidgets('following nobody: the note, then the suggestions', (tester) async {
-    repo.follows.clear();
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
-    final note = find.text('Follow a few cooks to see their recipes under Recipes.');
-    expect(note, findsOneWidget);
-    expect(find.text('Find people'), findsNothing);
-    expect(find.textContaining('Find people'), findsNothing);
-    expect(tester.getRect(note).bottom, lessThanOrEqualTo(tester.getRect(find.text('Cooks you might like')).top));
-  });
+  for (final (name, size) in [('phone', const Size(390, 844)), ('wide', const Size(1440, 900))]) {
+    testWidgets('$name: following nobody: the note, then the suggestions', (tester) async {
+      repo.follows.clear();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final note = find.text('Follow a few cooks to see their recipes under Recipes.');
+      expect(note, findsOneWidget);
+      expect(find.text('Find people'), findsNothing);
+      expect(find.textContaining('Find people'), findsNothing);
+      final title = tester.getRect(find.text('Cooks you might like'));
+      if (size.width < 900) {
+        expect(tester.getRect(note).bottom, lessThanOrEqualTo(title.top));
+      } else {
+        expect(tester.getRect(note).right, lessThan(title.left)); // the note on the left page
+      }
+      expect(suggested('u4'), findsOneWidget);
+    });
+  }
 
   testWidgets('/recipes opens the Recipes tab', (tester) async {
     final router = await pumpNotebook(tester, location: '/recipes');

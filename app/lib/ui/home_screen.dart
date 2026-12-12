@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'cook_suggestions.dart';
+import 'people_widgets.dart';
 import 'recipe_list.dart';
 import 'session.dart';
 import 'tag_names.dart';
@@ -296,9 +297,14 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     return [for (final p in found) PersonRow(key: ValueKey('friend-${p.id}'), person: p)];
   }
 
+  /// Counts the asks, so that only the latest answer is kept.
+  int _friendsAsked = 0;
+
   Future<void> _loadFriends() async {
+    final asked = ++_friendsAsked;
     try {
       final people = await Repository.instance.listPeople();
+      if (asked != _friendsAsked) return;
       final friends = people.where((p) => p.following).toList();
       if (mounted) {
         setState(() {
@@ -310,9 +316,12 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
       }
     } catch (e) {
       // The list shows its own error; assume friends so it is shown.
-      if (mounted) setState(() => _hasFriends = true);
+      if (mounted && asked == _friendsAsked) setState(() => _hasFriends = true);
     }
   }
+
+  /// Whom I follow, for the follow buttons of the suggestions.
+  Set<String> get _followingIds => {for (final p in _friends) p.id};
 
   /// Pull to refresh: the friends and the suggestions.
   Future<void> _refresh() => Future.wait([_loadFriends(), _suggestions.currentState?.reload() ?? Future.value()]);
@@ -346,7 +355,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
                     else
                       const Gap(),
                   ]),
-            CookSuggestions(key: _suggestions),
+            CookSuggestions(key: _suggestions, following: _followingIds),
           ],
         ),
       );
@@ -367,7 +376,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         ],
       ),
       // Its title level with Friends'.
-      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions)]),
+      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions, following: _followingIds)]),
     );
   }
 }
@@ -584,65 +593,6 @@ class _SearchScreenState extends State<SearchScreen> {
       right: PageScroll(
         onNearEnd: _recipes.loadMore,
         children: [const Gap(3), ...recipes],
-      ),
-    );
-  }
-}
-
-/// Someone found by the search, written like an entry in an address book:
-/// their drawing, name, a dotted leader, how many recipes.
-class PersonRow extends StatelessWidget {
-  const PersonRow({super.key, required this.person, this.trailing});
-
-  final PersonResult person;
-
-  /// After the count (a follow button).
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final n = context.notebook;
-    final p = person;
-    return PaperTap(
-      onTap: () => context.push('/user/${p.id}'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Rules.pitch * 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: CookAvatar(avatarKey: p.avatarKey, colorKey: p.avatarColor, size: 36),
-            ),
-            const SizedBox(width: 10),
-            // The name on the second line; with larger text, on as many whole
-            // lines as it needs.
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: Rules.pitch),
-                child: OnRules(
-                  child: DottedLeaderRow(
-                    leading: Text(
-                      p.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: n.bodyStrong,
-                    ),
-                    trailing: Text(
-                      l.recipeCount(p.recipeCount),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: n.small,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (trailing != null)
-              Padding(padding: const EdgeInsets.only(left: 8, top: 10), child: trailing),
-          ],
-        ),
       ),
     );
   }

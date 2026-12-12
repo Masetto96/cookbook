@@ -401,7 +401,6 @@ class FakeRepository extends Repository {
           if (follows.contains(c.authorId)) c
       ];
     }
-    if (page > 0) return [];
     final friends = _friendsHaveRecipes;
     final found = [
       for (final c in cards)
@@ -416,7 +415,8 @@ class FakeRepository extends Repository {
         return byScore != 0 ? byScore : place[a.id]!.compareTo(place[b.id]!);
       });
     }
-    return found;
+    // 20 a page, like the database.
+    return found.skip(page * 20).take(20).toList();
   }
 
   bool get _friendsHaveRecipes => cards.any((c) => follows.contains(c.authorId));

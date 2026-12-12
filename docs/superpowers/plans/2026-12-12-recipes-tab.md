@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Old APKs call `following_recipes(kind, page_size, page)` by name: that call must return exactly today's rows (friends only, kind filter, newest first, never the fallback).
-- Migrations are applied on release, not by hand. New file: `supabase/migrations/20261212000014_recipes_tab.sql`.
+- Migrations are applied on release, not by hand. New file: `supabase/migrations/20261212000017_recipes_tab.sql`.
 - Strings in all four ARBs, gender-neutral (it `*`, es `-e`, fr `·`), French uses tu. After any `.arb` edit run `flutter gen-l10n` in `app/` before analyze or test.
 - Tab label: en "Recipes", it "Ricette", es "Recetas", fr "Recettes".
 - Defaults: Favorites opens on Savoury (spread and phone); From friends opens on For you; the phone opens on From friends. Only For you / Newest is remembered (SharedPreferences key `recipes_sort`, values `for_you` / `newest`).
@@ -35,7 +35,7 @@
 ### Task 1: `following_recipes` with a sort, and `friends_have_recipes`
 
 **Files:**
-- Create: `supabase/migrations/20261212000014_recipes_tab.sql`
+- Create: `supabase/migrations/20261212000017_recipes_tab.sql`
 - Test: `supabase/tests/rls_test.sql` (new block at the end of the tags section, after the `suggest_cooks` tests, logged in as Gina `…d3`, who has tastes `vegetarian, crowd` by then)
 
 **Interfaces:**
