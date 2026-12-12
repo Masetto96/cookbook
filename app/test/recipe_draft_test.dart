@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/recipe_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,5 +89,44 @@ void main() {
     expect(card('https://blog.example.com/x').sourceHost, 'blog.example.com');
     expect(card(null).sourceUrl, isNull);
     expect(card(null).sourceHost, isNull);
+  });
+
+  test('an import survives JSON and back', () {
+    final x = ImportedDraft(
+      RecipeDraft.fromJson({
+        'title': 'Torta di mele',
+        'kind': 'sweet',
+        'servings': 8,
+        'total_minutes': 45,
+        'description': 'Quella della nonna.',
+        'ingredients': ['200 g farina', '3 uova'],
+        'steps': ['Accendi il forno.', 'Inforna.'],
+        'utensils': ['oven', 'whisk'],
+        'transcript': 'Torta di mele per otto',
+        'source_url': 'https://example.com/r',
+      }),
+      byVoice: true,
+    );
+    final y = ImportedDraft.fromJson(jsonDecode(jsonEncode(x.toJson())) as Map<String, dynamic>);
+    final a = x.draft, b = y.draft;
+    expect(b.title, a.title);
+    expect(b.kind, 'sweet');
+    expect(b.servings, 8);
+    expect(b.totalMinutes, 45);
+    expect(b.description, a.description);
+    expect(b.ingredients, a.ingredients);
+    expect(b.steps, a.steps);
+    expect(b.utensils, a.utensils);
+    expect(b.transcript, a.transcript);
+    expect(b.sourceUrl, 'https://example.com/r');
+    expect(y.byVoice, isTrue);
+  });
+
+  test('an import without by_voice is not by voice', () {
+    final y = ImportedDraft.fromJson({
+      'draft': {'title': 'X'},
+    });
+    expect(y.draft.title, 'X');
+    expect(y.byVoice, isFalse);
   });
 }

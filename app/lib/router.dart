@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/import_store.dart';
+import 'data/recipe_draft.dart';
 import 'data/recipe_translation.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
@@ -54,7 +56,12 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
     refreshListenable: refresh ?? _AuthRefresh(),
     redirect: (context, state) {
       final atLogin = state.matchedLocation == '/login';
-      if (!isSignedIn()) return atLogin ? null : '/login';
+      if (!isSignedIn()) {
+        // Signed out, by hand or not: an import kept for a reload must not
+        // fill the editor of whoever signs in next in this tab.
+        forgetImport();
+        return atLogin ? null : '/login';
+      }
       if (atLogin) return '/';
       return null;
     },
@@ -105,13 +112,32 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
               },
             ),
             routes: [
-              // The editor for a new recipe, blank or filled from an import
-              // (passed as extra); back returns to /new.
+              // The editor for a new recipe, blank or filled from an import;
+              // back returns to /new. ?import=<id>: the import, which comes
+              // as extra. The web's back, forward and reload drop the extra
+              // (go_router can't store it); the copy kept in the browser tab
+              // brings it back, and without one this goes to /new.
               GoRoute(
                 path: 'write',
                 onExit: (context, _) => UnsavedWork.mayLeave(context),
-                pageBuilder: (_, s) =>
-                    _page(s, RecipeEditorScreen(imported: s.extra as ImportedDraft?, popWithId: true)),
+                redirect: (_, s) {
+                  final id = s.uri.queryParameters['import'];
+                  return id != null && s.extra is! ImportedDraft && keptImport(id) == null ? '/new' : null;
+                },
+                // Filled from the copy, the New recipe page no longer waits
+                // for the editor's answer: saving opens the recipe in the
+                // editor's place instead.
+                pageBuilder: (_, s) {
+                  final importId = s.uri.queryParameters['import'];
+                  final extra = s.extra is ImportedDraft ? s.extra as ImportedDraft : null;
+                  return _page(
+                    s,
+                    RecipeEditorScreen(
+                      imported: extra ?? keptImport(importId),
+                      popWithId: extra != null || importId == null,
+                    ),
+                  );
+                },
               ),
             ],
           ),

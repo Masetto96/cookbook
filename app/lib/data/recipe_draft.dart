@@ -82,4 +82,40 @@ class RecipeDraft {
       sourceUrl: webLink(json['source_url']),
     );
   }
+
+  /// What [RecipeDraft.fromJson] reads back.
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'kind': kind,
+        'servings': servings,
+        'total_minutes': totalMinutes,
+        'description': description,
+        'ingredients': ingredients,
+        'steps': steps,
+        'utensils': utensils,
+        'transcript': transcript,
+        'source_url': sourceUrl,
+      };
+}
+
+/// A recipe read from a link, text, screenshots, a PDF or a recording, to
+/// start a new recipe from. Nothing is saved until the person saves.
+class ImportedDraft {
+  const ImportedDraft(this.draft, {this.byVoice = false});
+
+  /// Lenient, like [RecipeDraft.fromJson].
+  factory ImportedDraft.fromJson(Map<String, dynamic> json) {
+    final draft = json['draft'];
+    return ImportedDraft(
+      RecipeDraft.fromJson(draft is Map<String, dynamic> ? draft : const {}),
+      byVoice: json['by_voice'] == true,
+    );
+  }
+
+  final RecipeDraft draft;
+
+  /// Recorded by voice, not read from somewhere: says so when it fills the page.
+  final bool byVoice;
+
+  Map<String, dynamic> toJson() => {'draft': draft.toJson(), 'by_voice': byVoice};
 }
