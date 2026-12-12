@@ -345,7 +345,7 @@
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",
-  "followHint": "Follow {name} to see their recipes in Friends.",
+  "followHint": "Follow {name} to see their recipes under Recipes.",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
   "friendsNobodyYet": "Follow a few cooks to see their recipes under Recipes.",
   "noFriendRecipes": "The people you follow haven't written any recipes yet.",

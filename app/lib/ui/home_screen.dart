@@ -234,6 +234,9 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
   /// What I typed to find a friend by name.
   final _filter = TextEditingController();
 
+  /// To reload the suggestions along with the friends.
+  final _suggestions = GlobalKey<CookSuggestionsState>();
+
   @override
   void initState() {
     super.initState();
@@ -299,6 +302,9 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
     }
   }
 
+  /// Pull to refresh: the friends and the suggestions.
+  Future<void> _refresh() => Future.wait([_loadFriends(), _suggestions.currentState?.reload() ?? Future.value()]);
+
   /// Nobody followed yet: where the friends would be.
   Widget _nobodyYet(AppLocalizations l) => PencilNote(l.friendsNobodyYet);
 
@@ -311,7 +317,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         left: const SizedBox(),
         right: const SizedBox(),
         phone: PageScroll(
-          onRefresh: _loadFriends,
+          onRefresh: _refresh,
           children: [
             PageTitle(l.tabFriends),
             ..._filterField(l),
@@ -328,7 +334,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
                     else
                       const Gap(),
                   ]),
-            const CookSuggestions(),
+            CookSuggestions(key: _suggestions),
           ],
         ),
       );
@@ -336,7 +342,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
 
     return NotebookPages(
       left: PageScroll(
-        onRefresh: _loadFriends,
+        onRefresh: _refresh,
         children: [
           PageTitle(l.tabFriends),
           ..._filterField(l),
@@ -349,7 +355,7 @@ class _FriendsRecipesScreenState extends State<FriendsRecipesScreen> {
         ],
       ),
       // Its title level with Friends'.
-      right: const PageScroll(children: [CookSuggestions()]),
+      right: PageScroll(onRefresh: _refresh, children: [CookSuggestions(key: _suggestions)]),
     );
   }
 }

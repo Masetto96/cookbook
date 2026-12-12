@@ -233,7 +233,7 @@
   "follow": "Suivre",
   "following": "Suivi·e",
   "unfollow": "Ne plus suivre",
-  "followHint": "Suis {name} pour voir ses recettes dans Proches.",
+  "followHint": "Suis {name} pour voir ses recettes sous Recettes.",
   "friendsNobodyElse": "Il n'y a encore personne d'autre dans le carnet.",
   "friendsNobodyYet": "Suis quelques cuisinier·ères pour voir leurs recettes sous Recettes.",
   "noFriendRecipes": "Les personnes que tu suis n'ont pas encore écrit de recettes.",

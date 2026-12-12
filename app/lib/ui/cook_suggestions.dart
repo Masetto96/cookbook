@@ -76,10 +76,11 @@ class CookSuggestions extends StatefulWidget {
   const CookSuggestions({super.key});
 
   @override
-  State<CookSuggestions> createState() => _CookSuggestionsState();
+  State<CookSuggestions> createState() => CookSuggestionsState();
 }
 
-class _CookSuggestionsState extends State<CookSuggestions> {
+/// Public so the page around can reload the suggestions (pull to refresh).
+class CookSuggestionsState extends State<CookSuggestions> {
   /// Not reloaded when I follow someone: a suggestion stays where it is,
   /// hugging, instead of jumping away under my finger.
   List<CookSuggestion>? _suggestions;
@@ -128,6 +129,9 @@ class _CookSuggestionsState extends State<CookSuggestions> {
       // The follow buttons show not following; the suggestions show their own error.
     }
   }
+
+  /// Reloads the suggestions and who I follow: a followed suggestion goes.
+  Future<void> reload() => Future.wait([_loadSuggestions(), _loadFollowing()]);
 
   /// Why someone is suggested: their recipes with my tags (the two most
   /// common), else the tastes we share, else nothing.

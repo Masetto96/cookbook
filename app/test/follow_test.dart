@@ -136,12 +136,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(_top(router), '/me');
     });
+
+    testWidgets('$name: without tastes, no reason line; a suggestion opens their page', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      expect(find.textContaining('recipes:'), findsNothing);
+      expect(find.textContaining('like you:'), findsNothing);
+      await tester.tap(inRow(suggested('u5'), find.text('Anna')));
+      await tester.pumpAndSettle();
+      expect(_top(router), '/user/u5');
+    });
+
+    testWidgets('$name: nobody left to suggest', (tester) async {
+      repo.follows.addAll(['u4', 'u5']);
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(find.text('Nobody to suggest yet.'), findsOneWidget);
+      expect(suggested('u4'), findsNothing);
+    });
+
+    testWidgets('$name: following on /people and coming back, the suggestion hugs', (tester) async {
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      final link = find.text('Everyone ›');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(_top(router), '/people');
+      await tester.tap(_button('Follow: Marco Bianchi'));
+      await tester.pumpAndSettle();
+      expect(repo.follows, contains('u4'));
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(_top(router), '/friends');
+      expect(suggested('u4'), findsOneWidget);
+      expect(_toggled(tester, inRow(suggested('u4'), _button('Follow: Marco Bianchi'))), isTrue);
+    });
+
+    testWidgets('$name: pull to refresh reloads the suggestions: a followed one is gone', (tester) async {
+      await pumpNotebook(tester, size: size, location: '/friends');
+      final follow = inRow(suggested('u4'), _button('Follow: Marco Bianchi'));
+      await tester.ensureVisible(follow);
+      await tester.tap(follow);
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsOneWidget); // stays, hugging
+      expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+
+      // On a spread the suggestions are on the right page.
+      final page = find.ancestor(of: find.text('Cooks you might like'), matching: find.byType(Scrollable)).first;
+      await tester.drag(page, const Offset(0, 3000)); // to the top
+      await tester.pumpAndSettle();
+      await tester.fling(page, const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(suggested('u4'), findsNothing);
+      expect(suggested('u5'), findsOneWidget);
+      expect(find.byKey(const ValueKey('friend-u4')), findsOneWidget);
+    });
   }
 
   test('the words are in all four languages', () {
     const words = {
       'en': 'Follow a few cooks to see their recipes under Recipes.',
-      'it': 'Segui qualche cuoc* per vedere le loro ricette sotto Ricette.',
+      'it': 'Segui qualche cuoc* per vederne le ricette sotto Ricette.',
       'es': 'Sigue a algunas personas que cocinan para ver sus recetas en Recetas.',
       'fr': 'Suis quelques cuisinier·ères pour voir leurs recettes sous Recettes.',
     };
