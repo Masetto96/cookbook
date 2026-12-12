@@ -2,7 +2,15 @@
 
 import { Fail } from "../_shared/server.ts";
 import type { Translated } from "./deepl.ts";
-import { fingerprint, flatten, type Lang, majorityLanguage, type SourceTexts, unflatten } from "./texts.ts";
+import {
+  detectedLang,
+  fingerprint,
+  flatten,
+  type Lang,
+  majorityLanguage,
+  type SourceTexts,
+  unflatten,
+} from "./texts.ts";
 
 export interface SavedRow {
   source_fingerprint: string;
@@ -34,7 +42,9 @@ export async function handleTranslate(
 ): Promise<Answer> {
   const recipe = await deps.loadRecipe(recipeId);
   if (!recipe) throw new Fail(404, "not_found", "Recipe not found.");
-  // DeepL refuses identical source and target.
+  // The hint is the app's guess. It is trusted only to skip work: "already
+  // in your language" costs nothing and saves nothing. It never reaches
+  // DeepL or the saved row.
   if (hint === lang) return { status: "same_language", source_language: lang };
 
   const fp = await fingerprint(recipe);
@@ -54,10 +64,13 @@ export async function handleTranslate(
 
   const texts = flatten(recipe);
   // Nothing to translate: not worth a call or a row.
-  if (texts.length === 0) return { status: "same_language", source_language: hint ?? lang };
+  if (texts.length === 0) return { status: "same_language", source_language: lang };
 
-  const results = await deps.translate(texts, lang, hint);
-  const source = hint ?? majorityLanguage(texts, results.map((r) => r.detected));
+  // The saved row is shared by every reader, so the source language is
+  // DeepL's, never the caller's hint: each text detected on its own, the
+  // recipe's language the one holding most of the characters.
+  const first = await deps.translate(texts, lang, null);
+  const source = majorityLanguage(texts, first.map((r) => r.detected));
   if (!source) throw new Fail(502, "translator_error", "The translator is not available.");
 
   if (source === lang) {
@@ -73,7 +86,16 @@ export async function handleTranslate(
     return { status: "same_language", source_language: source };
   }
 
-  const out = unflatten(recipe, results.map((r) => r.text));
+  // Short lines ("2 eggs", "sale q.b.") are often detected as another
+  // language: translate those again, from the recipe's language.
+  const translated = first.map((r) => r.text);
+  const astray = texts.flatMap((_, i) => detectedLang(first[i].detected) === source ? [] : [i]);
+  if (astray.length > 0) {
+    const again = await deps.translate(astray.map((i) => texts[i]), lang, source);
+    astray.forEach((i, k) => translated[i] = again[k].text);
+  }
+
+  const out = unflatten(recipe, translated);
   await deps.save(recipeId, lang, {
     source_fingerprint: fp,
     source_language: source,

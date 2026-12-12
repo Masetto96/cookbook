@@ -4,6 +4,8 @@
 // -> { status: "translated", source_language, description, fork_note, ingredients, steps, cached }
 //  | { status: "same_language", source_language }
 // Translations are saved in recipe_translations and reused until the recipe changes.
+// source_hint (the app's guess) only short-cuts "already in your language"; the saved
+// source language is always DeepL's detection (handler.ts).
 //
 // Privacy: recipe texts go to DeepL and the database only; the logs get error codes only.
 
@@ -86,6 +88,6 @@ Deno.serve(async (req) => {
       return json(e.status, { error: e.code, message: e.message });
     }
     console.error(`translate-recipe: unexpected ${e instanceof Error ? e.name : typeof e}`);
-    return json(500, { error: "translator_error", message: "Something went wrong." });
+    return json(500, { error: "internal_error", message: "Something went wrong." });
   }
 });

@@ -55,13 +55,17 @@ export function unflatten(s: SourceTexts, translated: string[]): SourceTexts {
   return { description, fork_note, ingredients, steps };
 }
 
+/** DeepL's detected language ("EN", "EN-GB") as a bare lower-case code; "" when missing. */
+export function detectedLang(d: string | undefined): string {
+  return (d ?? "").trim().toLowerCase().split("-")[0];
+}
+
 /** The detected language holding most characters of [texts]; null when not one of ours. */
 export function majorityLanguage(texts: string[], detected: string[]): Lang | null {
   const weight = new Map<string, number>();
   texts.forEach((t, i) => {
-    const d = detected[i];
-    if (d === undefined || d.trim() === "") return;
-    const lang = d.toLowerCase().split("-")[0];
+    const lang = detectedLang(detected[i]);
+    if (lang === "") return;
     weight.set(lang, (weight.get(lang) ?? 0) + t.length);
   });
   let best: string | null = null;

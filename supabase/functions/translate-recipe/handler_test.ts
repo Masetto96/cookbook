@@ -4,14 +4,21 @@ import { type Deps, handleTranslate, type SavedRow } from "./handler.ts";
 import type { Translated } from "./deepl.ts";
 import { fingerprint, type Lang, type SourceTexts } from "./texts.ts";
 
-function setup(opts: { recipe?: SourceTexts | null; detected?: string; out?: (t: string) => string } = {}) {
+function setup(
+  opts: {
+    recipe?: SourceTexts | null;
+    detected?: string | ((text: string) => string);
+    out?: (text: string, source: Lang | null) => string;
+  } = {},
+) {
   const state = {
     recipe: opts.recipe === undefined
       ? { description: "Soft cake.", fork_note: null, ingredients: ["2 eggs"], steps: ["Mix.", "Bake 30 min."] }
       : opts.recipe,
     saved: new Map<string, SavedRow>(),
-    calls: [] as { target: Lang; source: Lang | null }[],
+    calls: [] as { texts: string[]; target: Lang; source: Lang | null }[],
   };
+  const detect = typeof opts.detected === "function" ? opts.detected : () => (opts.detected as string) ?? "EN";
   const deps: Deps = {
     loadRecipe: () => Promise.resolve(state.recipe),
     loadSaved: (id, lang) => Promise.resolve(state.saved.get(`${id}/${lang}`) ?? null),
@@ -20,9 +27,9 @@ function setup(opts: { recipe?: SourceTexts | null; detected?: string; out?: (t:
       return Promise.resolve();
     },
     translate: (texts, target, source) => {
-      state.calls.push({ target, source });
+      state.calls.push({ texts, target, source });
       return Promise.resolve(
-        texts.map((t): Translated => ({ text: (opts.out ?? ((x) => `T:${x}`))(t), detected: opts.detected ?? "EN" })),
+        texts.map((t): Translated => ({ text: (opts.out ?? ((x) => `T:${x}`))(t, source), detected: detect(t) })),
       );
     },
   };
@@ -59,11 +66,48 @@ Deno.test("edited after translation: translates again with the new fingerprint",
   assertEquals(state.saved.get("r/it")!.source_fingerprint, await fingerprint(state.recipe));
 });
 
-Deno.test("the hint is the source passed to DeepL", async () => {
+Deno.test("a forged hint changes nothing sent to DeepL or saved", async () => {
   const { state, deps } = setup();
-  const a = await handleTranslate("r", "it", "en", deps);
+  const a = await handleTranslate("r", "it", "es", deps);
   assertEquals(a.source_language, "en");
-  assertEquals(state.calls, [{ target: "it", source: "en" }]);
+  assertEquals(state.calls.map((c) => c.source), [null]);
+  assertEquals(state.saved.get("r/it")!.source_language, "en");
+  // The same as asking with no hint at all.
+  const { state: plain, deps: plainDeps } = setup();
+  await handleTranslate("r", "it", null, plainDeps);
+  assertEquals(state.saved.get("r/it"), plain.saved.get("r/it"));
+});
+
+Deno.test("a line detected apart from the rest is translated again from the recipe's language", async () => {
+  const { state, deps } = setup({
+    detected: (t) => t === "2 eggs" ? "DE" : "EN",
+    out: (t, source) => source ? `${source}>${t}` : `T:${t}`,
+  });
+  const a = await handleTranslate("r", "it", null, deps);
+  assert(a.status === "translated");
+  assertEquals(a.source_language, "en");
+  assertEquals(state.calls.map((c) => [c.texts, c.source]), [
+    [["Soft cake.", "2 eggs", "Mix.", "Bake 30 min."], null],
+    [["2 eggs"], "en"],
+  ]);
+  assertEquals(a.ingredients, ["en>2 eggs"]);
+  assertEquals(a.steps, ["T:Mix.", "T:Bake 30 min."]);
+  assertEquals(state.saved.get("r/it")!.ingredients, ["en>2 eggs"]);
+});
+
+Deno.test("every line detected alike: one request only", async () => {
+  const { state, deps } = setup({ detected: "EN-GB" });
+  const a = await handleTranslate("r", "it", null, deps);
+  assert(a.status === "translated");
+  assertEquals(state.calls.length, 1);
+  assertEquals(state.calls[0].source, null);
+});
+
+Deno.test("nothing to translate: same_language, no call, nothing saved", async () => {
+  const { state, deps } = setup({ recipe: { description: "  ", fork_note: null, ingredients: [], steps: [] } });
+  assertEquals(await handleTranslate("r", "it", null, deps), { status: "same_language", source_language: "it" });
+  assertEquals(state.calls.length, 0);
+  assertEquals(state.saved.size, 0);
 });
 
 Deno.test("detected language equal to the target: same_language, saved, then no call", async () => {
