@@ -136,25 +136,26 @@ For voice recipes, iOS needs `NSMicrophoneUsageDescription` in `ios/Runner/Info.
 and Android needs `RECORD_AUDIO` (both already set). Screenshots ("Add screenshots") need
 `NSPhotoLibraryUsageDescription` on iOS (set).
 
-Voice and link imports run in two Edge Functions, `voice-recipe` and `link-recipe`
-(shared code in `supabase/functions/_shared/`). Deploy both and set one AI key as a
+Voice and link imports and recipe translation run in three Edge Functions,
+`voice-recipe`, `link-recipe` and `translate-recipe` (shared code in
+`supabase/functions/_shared/`). Deploy all three. The imports need one AI key as a
 function secret, `DEEPINFRA_API_KEY` or `GROQ_API_KEY`:
 
 ```bash
 supabase functions deploy voice-recipe
 supabase functions deploy link-recipe
+supabase functions deploy translate-recipe
 supabase secrets set DEEPINFRA_API_KEY=...
 ```
 
-Nothing they receive (audio, pages, text, screenshots, PDFs) is stored or logged. Recipes have no photos: each one
+Nothing the imports receive (audio, pages, text, screenshots, PDFs) is stored or logged. Recipes have no photos: each one
 shows a drawn icon the author picks.
 
-Translating a recipe into another language runs in a third function, `translate-recipe`,
-which uses [DeepL API Free](https://www.deepl.com/pro-api) (500,000 characters a month;
-when it runs out, translation pauses until next month). Make a key there, then:
+Translating a recipe into another language (`translate-recipe`) uses
+[DeepL API Free](https://www.deepl.com/pro-api) (500,000 characters a month; when it runs
+out, translation pauses until next month), never the AI key. Make a key there, then:
 
 ```bash
-supabase functions deploy translate-recipe
 supabase secrets set DEEPL_API_KEY=...
 ```
 
@@ -192,7 +193,7 @@ allow. Never put the `service_role` key in the app.
   integration: if `supabase/functions/` changed, deploy each changed function by hand
   (`supabase functions deploy link-recipe`, `supabase functions deploy voice-recipe`,
   `supabase functions deploy translate-recipe`; a
-  change in `_shared/` means both), right after the merge so the web app and the
+  change in `_shared/` means all three), right after the merge so the web app and the
   functions go out together.
 
 Never run `supabase db push` from `develop`: the CLI is linked to the production project,
