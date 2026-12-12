@@ -47,8 +47,9 @@ void main() {
     });
   }
 
-  testWidgets('phone, Friends: the drawing is beside the title, the author under it', (tester) async {
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+  testWidgets('phone, From friends: the drawing is beside the title, the author under it', (tester) async {
+    // Friends' recipes live under Recipes, which opens on From friends on a phone.
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
     expect(tester.takeException(), isNull);
     _drawingBesideTitle(tester, 'a friend\'s recipe');
   });

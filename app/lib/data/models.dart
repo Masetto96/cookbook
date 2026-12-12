@@ -64,6 +64,12 @@ abstract final class RecipeKind {
   static const sweet = 'sweet';
 }
 
+/// Values of the `sort` of following_recipes: the order of the Recipes tab.
+abstract final class RecipeSort {
+  static const forYou = 'for_you';
+  static const newest = 'newest';
+}
+
 /// Values of recipes.tags: what kind of dish it is. A fixed set (checked by
 /// the database); their names are in `tag_names.dart`.
 abstract final class RecipeTag {

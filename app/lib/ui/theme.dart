@@ -94,7 +94,7 @@ class Notebook extends ThemeExtension<Notebook> {
   /// A highlighter stroke: chosen utensils, selected text.
   final Color highlight;
 
-  /// The index tabs, in order: search, my recipes, friends' recipes, favorites, new, about.
+  /// The index tabs, in order: search, my recipes, friends, recipes, new, about.
   final List<Color> tabs;
 
   /// The writing on each of [tabs].

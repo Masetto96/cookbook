@@ -13,7 +13,7 @@ import 'widgets/paper.dart';
 import 'widgets/skeleton.dart';
 
 /// The index tabs of the notebook, top to bottom.
-enum NotebookTab { search, mine, friends, favorites, newRecipe, about }
+enum NotebookTab { search, mine, friends, recipes, newRecipe, about }
 
 /// What you see of the notebook: its front cover (when the app opens), the
 /// open notebook, or its back cover ("What is this?").
@@ -43,7 +43,7 @@ class NotebookShell extends StatefulWidget {
     if (path == '/mine' || path == '/me' || (myId != null && path == '/user/$myId')) return NotebookTab.mine;
     if (path == '/friends' || path == '/people') return NotebookTab.friends;
     if (path == '/search') return NotebookTab.search;
-    if (path == '/favorites') return NotebookTab.favorites;
+    if (path == '/recipes') return NotebookTab.recipes;
     if (path == '/new' || path == '/new/write') return NotebookTab.newRecipe;
     if (path == '/about') return NotebookTab.about;
     return null;
@@ -136,8 +136,8 @@ class _NotebookShellState extends State<NotebookShell> {
         router.go('/friends');
       case NotebookTab.search:
         router.go('/search');
-      case NotebookTab.favorites:
-        router.go('/favorites');
+      case NotebookTab.recipes:
+        router.go('/recipes');
       case NotebookTab.newRecipe:
         // Already on the New recipe page or writing a new recipe: stay.
         // From "Make it my way" (/new?from=…) it starts a new one.
@@ -585,7 +585,7 @@ class _Tabs extends StatelessWidget {
             tab(NotebookTab.search, l.tabSearch),
             mine,
             tab(NotebookTab.friends, l.tabFriends),
-            tab(NotebookTab.favorites, l.tabSaved),
+            tab(NotebookTab.recipes, l.tabRecipes),
             tab(NotebookTab.newRecipe, '+ ${l.newRecipe}'),
             tab(NotebookTab.about, l.tabAbout),
           ])
@@ -669,7 +669,7 @@ class _BottomTabs extends StatelessWidget {
           const SizedBox(width: gap),
           small(tab(NotebookTab.friends, l.tabFriends, plain(Icons.people_outline))),
           const SizedBox(width: gap),
-          small(tab(NotebookTab.favorites, l.tabSaved, plain(Icons.favorite_border))),
+          small(tab(NotebookTab.recipes, l.tabRecipes, plain(Icons.restaurant_menu))),
         ],
       ),
     );

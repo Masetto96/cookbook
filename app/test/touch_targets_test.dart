@@ -21,7 +21,7 @@ void main() {
 
   for (final (name, size) in [('phone', const Size(390, 844)), ('wide', const Size(1440, 900))]) {
     for (final location in [
-      '/friends', '/search', '/mine', '/favorites', '/people', '/about', '/me', '/user/u2', //
+      '/friends', '/search', '/mine', '/recipes', '/people', '/about', '/me', '/user/u2', //
       '/new', '/new/write', '/recipe/r1', '/recipe/r2',
     ]) {
       testWidgets('$name: $location can be tapped with a finger, and every button has a name', (tester) async {
@@ -32,4 +32,24 @@ void main() {
       });
     }
   }
+
+  // The Recipes tab in its other states: following nobody (the note), and
+  // the phone's Favorites view.
+  for (final (name, size) in [('phone', const Size(390, 844)), ('wide', const Size(1440, 900))]) {
+    testWidgets('$name: /recipes following nobody can be tapped with a finger', (tester) async {
+      (Repository.instance as FakeRepository).follows.clear();
+      await pumpNotebook(tester, size: size, location: '/recipes');
+      expect(find.text('You don\'t follow anyone with recipes yet, so here\'s what everyone is cooking.'), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+  }
+
+  testWidgets('phone: /recipes Favorites can be tapped with a finger', (tester) async {
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
 }

@@ -1032,6 +1032,110 @@ select t.ok((select count(*) = 0 from public.suggest_cooks() where display_name 
              and (select display_name = 'Elio' from public.suggest_cooks() limit 1),
             'suggest_cooks: not the people I follow');
 
+-- Recipes tab ----------------------------------------------------------------
+select t.login('00000000-0000-0000-0000-0000000000d3');
+delete from public.follows;  -- Gina follows nobody (nothing later relies on her follows)
+select t.ok((select count(*) = 0 from public.following_recipes()), 'old call, following nobody: nothing');
+select t.ok(not public.friends_have_recipes(), 'friends_have_recipes: following nobody');
+select t.ok((select count(*) = (select count(*) from public.recipes where author_id <> '00000000-0000-0000-0000-0000000000d3')
+                    and bool_and(author_id <> '00000000-0000-0000-0000-0000000000d3')
+               from public.following_recipes(null, 50, 0, 'newest')),
+            'following nobody: everyone''s recipes but mine');
+-- Following someone with no recipes (Hugo, d4) changes nothing
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-0000000000d4');
+select t.ok((select count(*) = 0 from public.following_recipes()), 'following a cook without recipes: old call, nothing');
+select t.ok(not public.friends_have_recipes(), 'friends_have_recipes: only a cook without recipes');
+select t.ok((select count(*) = (select count(*) from public.recipes where author_id <> '00000000-0000-0000-0000-0000000000d3')
+               from public.following_recipes(null, 50, 0, 'newest')),
+            'following a cook without recipes: everyone''s recipes but mine');
+-- Following Dora (has recipes)
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-0000000000d0');
+select t.ok(public.friends_have_recipes(), 'friends_have_recipes: Dora has recipes');
+select t.ok((select count(*) > 0 and bool_and(author_id = '00000000-0000-0000-0000-0000000000d0')
+               from public.following_recipes(null, 50, 0, 'newest')),
+            'with friends: only theirs');
+select t.ok((select count(*) > 0 and array_agg(id order by n) = (select array_agg(id order by n)
+                 from (select id, row_number() over () as n
+                         from public.following_recipes(null, 20, 0, 'newest')) s2)
+               from (select id, row_number() over () as n from public.following_recipes()) s),
+            'with friends: the old call returns the same ids in the same order');
+select t.ok((select count(*) = 0 from public.following_recipes('sweet')),
+            'old call with kind: Dora has no sweet recipe, nothing');
+select t.ok((select count(*) > 0 and bool_and(kind = 'savoury' and author_id = '00000000-0000-0000-0000-0000000000d0')
+               from public.following_recipes('savoury')),
+            'old call with kind: only Dora''s savoury recipes');
+-- for_you while following someone with recipes: only theirs, never my own
+insert into public.recipes (id, title, tags)
+values ('20000000-0000-0000-0000-0000000000d9', 'Gina''s own', array['vegetarian']);
+select t.ok((select count(*) > 0 and bool_and(author_id = '00000000-0000-0000-0000-0000000000d0')
+               from public.following_recipes(null, 50, 0, 'for_you')),
+            'for_you with friends: only theirs, never my own recipes');
+select t.ok((select bool_and(sc >= lead_sc or lead_sc is null)
+                and bool_and(sc > lead_sc or created_at >= lead_at or lead_sc is null)
+               from (select sc, created_at,
+                            lead(sc) over (order by n) as lead_sc,
+                            lead(created_at) over (order by n) as lead_at
+                       from (select row_number() over () as n, created_at,
+                                    cardinality(array(select x from unnest(rc.tags) x
+                                                       where x = any(coalesce((select taste_tags from public.profiles
+                                                                       where id = '00000000-0000-0000-0000-0000000000d3'), '{}')))) as sc
+                               from public.following_recipes(null, 50, 0, 'for_you') rc) s) s2),
+            'for_you with friends: scores never rise, newest first within a score');
+delete from public.follows where followee_id = '00000000-0000-0000-0000-0000000000d4';
+-- Back to following nobody for the ordering checks (everyone's recipes)
+delete from public.follows;
+select t.ok((select bool_and(created_at >= lead_at or lead_at is null) from
+              (select created_at, lead(created_at) over (order by n) as lead_at
+                 from (select created_at, row_number() over () as n
+                         from public.following_recipes(null, 50, 0, 'newest')) s) s2),
+            'newest: newest first');
+select t.ok((select bool_and(sc >= lead_sc or lead_sc is null)
+                and bool_and(sc > lead_sc or created_at >= lead_at or lead_sc is null)
+               from (select sc, created_at,
+                            lead(sc) over (order by n) as lead_sc,
+                            lead(created_at) over (order by n) as lead_at
+                       from (select row_number() over () as n, created_at,
+                                    cardinality(array(select x from unnest(rc.tags) x
+                                                       where x = any(coalesce((select taste_tags from public.profiles
+                                                                       where id = '00000000-0000-0000-0000-0000000000d3'), '{}')))) as sc
+                               from public.following_recipes(null, 50, 0, 'for_you') rc) s) s2),
+            'for_you: scores never rise, newest first within a score');
+select t.ok((select bool_and(author_id <> '00000000-0000-0000-0000-0000000000d3')
+               from public.following_recipes(null, 50, 0, 'for_you')),
+            'for_you following nobody: never my own recipes');
+select t.ok((select sc > 0 from (select row_number() over () as n,
+                    cardinality(array(select x from unnest(rc.tags) x
+                       where x = any(coalesce((select taste_tags from public.profiles where id = '00000000-0000-0000-0000-0000000000d3'), '{}')))) as sc
+               from public.following_recipes(null, 50, 0, 'for_you') rc) s
+              where n = 1),
+            'for_you: the best match first');
+-- No tastes: for_you is newest
+create temp table saved_tastes as select taste_tags from public.profiles where id = '00000000-0000-0000-0000-0000000000d3';
+update public.profiles set taste_tags = '{}' where id = '00000000-0000-0000-0000-0000000000d3';
+select t.ok((select array_agg(id order by n) from (select id, row_number() over () as n
+               from public.following_recipes(null, 50, 0, 'for_you')) s)
+            = (select array_agg(id order by n) from (select id, row_number() over () as n
+               from public.following_recipes(null, 50, 0, 'newest')) s),
+            'for_you without tastes: same order as newest');
+update public.profiles set taste_tags = (select taste_tags from saved_tastes) where id = '00000000-0000-0000-0000-0000000000d3';
+drop table saved_tastes;
+-- Paging
+select t.ok((select count(distinct id) = count(*)
+                and count(*) = (select count(*) from public.following_recipes(null, 50, 0, 'for_you'))
+               from (select p, (select id from public.following_recipes(null, 1, p, 'for_you')) as id
+                       from generate_series(0, (select count(*) - 1 from public.following_recipes(null, 50, 0, 'for_you'))::int) p) s
+              where id is not null),
+            'for_you: paging one by one shows every recipe once');
+select t.ok((select array_agg(id order by n) from (select id, row_number() over () as n
+               from public.following_recipes(null, 50, 0, 'oldest')) s)
+            = (select array_agg(id order by n) from (select id, row_number() over () as n
+               from public.following_recipes(null, 50, 0, 'newest')) s),
+            'an unknown sort is newest');
+select t.ok((select count(*) > 0 and bool_and(kind = 'sweet')
+               from public.following_recipes('sweet', 50, 0, 'newest')),
+            'kind filter with a sort');
+delete from public.recipes where id = '20000000-0000-0000-0000-0000000000d9';
+
 -- Recipe translations: members read, only the service role writes ----------------
 reset role;
 insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
@@ -1082,6 +1186,7 @@ select t.fails($$select * from public.follows$$, 'anon cannot read follows');
 select t.fails($$select public.following_recipes()$$, 'anon cannot call following_recipes');
 select t.fails($$select public.list_people()$$, 'anon cannot call list_people');
 select t.fails($$select public.suggest_cooks()$$, 'anon cannot call suggest_cooks');
+select t.fails($$select public.friends_have_recipes()$$, 'anon cannot call friends_have_recipes');
 
 reset role;
 \echo ALL RLS TESTS PASSED

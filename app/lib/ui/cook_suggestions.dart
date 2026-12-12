@@ -1,0 +1,130 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/models.dart';
+import '../data/repository.dart';
+import '../l10n/app_localizations.dart';
+import 'people_widgets.dart';
+import 'recipe_list.dart' show LoadingLine, PencilNote;
+import 'session.dart';
+import 'tag_names.dart';
+import 'theme.dart';
+import 'widgets/paper.dart';
+
+/// "Cooks you might like": the people I don't follow yet, those who cook
+/// the way I say I like first, each with the reason and a follow button; a
+/// note to pick my tastes when I have none; "Everyone ›" at the end.
+class CookSuggestions extends StatefulWidget {
+  const CookSuggestions({super.key, required this.following});
+
+  /// Who I follow now (the ids), for the follow buttons.
+  final Set<String> following;
+
+  @override
+  State<CookSuggestions> createState() => CookSuggestionsState();
+}
+
+/// Public so the page around can reload the suggestions (pull to refresh).
+class CookSuggestionsState extends State<CookSuggestions> {
+  /// Not reloaded when I follow someone: a suggestion stays where it is,
+  /// hugging, instead of jumping away under my finger.
+  List<CookSuggestion>? _suggestions;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    recipesChanged.addListener(_loadSuggestions);
+    myProfile.addListener(_loadSuggestions); // my tastes may have changed
+    _loadSuggestions();
+  }
+
+  @override
+  void dispose() {
+    recipesChanged.removeListener(_loadSuggestions);
+    myProfile.removeListener(_loadSuggestions);
+    super.dispose();
+  }
+
+  Future<void> _loadSuggestions() async {
+    try {
+      final suggestions = await Repository.instance.suggestCooks();
+      if (mounted) {
+        setState(() {
+          _suggestions = suggestions;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Reloads the suggestions: a followed one goes.
+  Future<void> reload() => _loadSuggestions();
+
+  /// Why someone is suggested: their recipes with my tags (the two most
+  /// common), else the tastes we share, else nothing.
+  String? _reason(AppLocalizations l, CookSuggestion s) {
+    if (s.matches.isNotEmpty) {
+      return l.suggestMatches(
+          [for (final (tag, n) in s.matches.take(2)) '$n ${recipeTagName(l, tag).toLowerCase()}'].join(', '));
+    }
+    if (s.sharedTags.isNotEmpty) {
+      return l.suggestShared([for (final t in s.sharedTags) tasteTagName(l, t)].join(', '));
+    }
+    return null;
+  }
+
+  List<Widget> _suggested(AppLocalizations l) {
+    final n = context.notebook;
+    final suggestions = _suggestions;
+    if (suggestions == null) return [_error != null ? PencilNote(l.genericError) : const LoadingLine()];
+    if (suggestions.isEmpty) return [PencilNote(l.suggestNobody)];
+    return [
+      for (final s in suggestions)
+        Column(
+          key: ValueKey('suggest-${s.person.id}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PersonRow(
+                person: s.person,
+                trailing: PersonFollowButton(person: s.person, following: widget.following.contains(s.person.id))),
+            if (_reason(l, s) case final reason?)
+              Padding(
+                // Under the name, past the drawing.
+                padding: const EdgeInsets.only(left: 46),
+                child: Lines(reason, style: n.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PageTitle(l.cooksYouMightLike),
+        ValueListenableBuilder(
+          valueListenable: myProfile,
+          builder: (context, me, _) {
+            if (me == null || me.tasteTags.isNotEmpty) return const SizedBox();
+            return PaperTap(
+              onTap: () => context.push('/me'),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: Rules.lines(2)),
+                child: PencilNote('${l.suggestNoTastes} ›'),
+              ),
+            );
+          },
+        ),
+        ..._suggested(l),
+        PeopleLink(words: l.everyone),
+      ],
+    );
+  }
+}

@@ -154,7 +154,7 @@ List<Widget> recipeLines(
 /// search, or ([following]) the latest of the people I follow; of one kind
 /// or both, and (not for [following]) only those with one [tag].
 class RecipePager extends ChangeNotifier {
-  RecipePager({this.kind, this.query, this.tag, this.following = false});
+  RecipePager({this.kind, this.query, this.tag, this.following = false, this.sort});
 
   String? kind;
   String? query;
@@ -162,6 +162,9 @@ class RecipePager extends ChangeNotifier {
   /// A key from [RecipeTag.all], or null for every recipe.
   String? tag;
   final bool following;
+
+  /// A [RecipeSort] for [following], or null for friends only, newest first.
+  String? sort;
 
   List<RecipeCard> items = const [];
   bool loading = false;
@@ -173,7 +176,7 @@ class RecipePager extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
-  /// Starts again from the first page (with a new [kind], [query] or [tag]).
+  /// Starts again from the first page (with a new [kind], [query], [tag] or [sort]).
   Future<void> reset() {
     _generation++;
     items = const [];
@@ -194,7 +197,7 @@ class RecipePager extends ChangeNotifier {
     try {
       final repo = Repository.instance;
       final batch = following
-          ? await repo.followingRecipes(kind: kind, page: _page)
+          ? await repo.followingRecipes(kind: kind, page: _page, sort: sort)
           : await repo.recipes(query: query, kind: kind, tag: tag, page: _page);
       if (generation != _generation) return;
       items = [...items, ...batch];

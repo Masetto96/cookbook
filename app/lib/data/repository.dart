@@ -83,14 +83,24 @@ class Repository {
   }
 
   /// The latest recipes of the people I follow.
-  /// [kind] ('savoury'/'sweet') filters; null = both.
-  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async {
+  /// [kind] ('savoury'/'sweet') filters; null = both. [sort] is a
+  /// [RecipeSort]; with one, when no one I follow has a recipe, everyone's
+  /// come instead. Null is the old behaviour (friends only), and is not sent.
+  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0, String? sort}) async {
     final data = await _db.rpc('following_recipes', params: {
       'kind': kind,
       'page_size': 20,
       'page': page,
+      if (sort != null) 'sort': sort,
     });
     return _rows(data).map(RecipeCard.fromMap).toList();
+  }
+
+  /// Whether anyone I follow has a recipe.
+  Future<bool> friendsHaveRecipes() async {
+    final data = await _db.rpc('friends_have_recipes');
+    if (data is! bool) throw StateError('friends_have_recipes answered $data');
+    return data;
   }
 
   /// People I don't follow yet whom I might like (at most 10): those with
