@@ -70,14 +70,18 @@ const avatarColorsNight = <String, Color>{
 /// The colour of the ink [key] on the current notebook (day or night).
 Color avatarInk(BuildContext context, String key) {
   final inks = context.notebook.isNight ? avatarColorsNight : avatarColors;
-  return inks[_knownColor(key)]!;
+  return inks[knownAvatarColor(key)]!;
 }
 
 const _fallbackKey = 'spoon';
 const _fallbackColor = 'ink';
 
-String _knownKey(String key) => avatarKeys.contains(key) ? key : _fallbackKey;
-String _knownColor(String key) => avatarColors.containsKey(key) ? key : _fallbackColor;
+/// The drawing a key is shown as: itself, or the spoon for a key this app
+/// doesn't know (e.g. one saved by a newer version).
+String knownAvatarKey(String key) => avatarKeys.contains(key) ? key : _fallbackKey;
+
+/// The ink a key is shown in: itself, or plain ink for one this app doesn't know.
+String knownAvatarColor(String key) => avatarColors.containsKey(key) ? key : _fallbackColor;
 
 // The drawings are 48 units wide with 2.5-unit strokes; the ring is drawn
 // with (a touch less than) the same pen, whatever the size.
@@ -109,7 +113,7 @@ class CookAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final key = _knownKey(avatarKey);
+    final key = knownAvatarKey(avatarKey);
     final color = avatarInk(context, colorKey);
     final avatar = SizedBox.square(
       dimension: size,
@@ -237,8 +241,8 @@ class AvatarPicker extends StatefulWidget {
 }
 
 class _AvatarPickerState extends State<AvatarPicker> {
-  late String _key = _knownKey(widget.initialKey);
-  late String _color = _knownColor(widget.initialColor);
+  late String _key = knownAvatarKey(widget.initialKey);
+  late String _color = knownAvatarColor(widget.initialColor);
 
   void _set({String? key, String? color}) {
     final k = key ?? _key, c = color ?? _color;

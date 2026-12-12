@@ -75,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final repo = Repository.instance;
       final (profile, recipes, following) = await (
         repo.profile(widget.userId),
-        // My recipes are on My recipes, one page back: not listed here.
+        // My recipes are on the My recipes tab: not listed again here.
         _isMe ? Future.value(const <RecipeCard>[]) : repo.recipesBy(widget.userId),
         _isMe ? Future.value(false) : repo.isFollowing(widget.userId),
       ).wait;
@@ -147,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ...recipeLines(
         context,
         filterRecipes(all, _filter.text),
-        emptyText: all.isNotEmpty ? l.noFilterResults : (_isMe ? l.noOwnRecipes : l.noRecipes),
+        emptyText: all.isNotEmpty ? l.noFilterResults : l.noRecipes,
         showAuthor: false,
         onReturn: _load,
       ),
@@ -288,6 +288,9 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   bool _saving = false;
   String? _error;
 
+  /// Whether the phone's sheet of drawings is up.
+  bool _sheetOpen = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -352,18 +355,22 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         choiceSize: choiceSize,
       );
 
-  /// The drawing as picked so far, read out as it changes.
+  /// The drawing as picked so far, read out as it changes. A key this app
+  /// doesn't know is drawn as the fallback, and read out as that too (but
+  /// kept as it is, so Save doesn't overwrite it).
   Widget _preview(AppLocalizations l) => Semantics(
         liveRegion: true,
-        label: '${l.avatarPreview}: ${avatarLabel(l, _avatarKey)}, ${_inkNames(l)[_avatarColor] ?? _avatarColor}',
+        label: '${l.avatarPreview}: ${avatarLabel(l, knownAvatarKey(_avatarKey))}, '
+            '${_inkNames(l)[knownAvatarColor(_avatarColor)]}',
         child: CookAvatar(avatarKey: _avatarKey, colorKey: _avatarColor, size: 96),
       );
 
   /// On a phone: the drawings and inks in a sheet from the bottom. Each pick
   /// shows on the page at once; Cancel on the page still undoes it.
-  Future<void> _pickDrawing() {
+  Future<void> _pickDrawing() async {
     final l = AppLocalizations.of(context);
-    return showModalBottomSheet<void>(
+    _sheetOpen = true;
+    await showModalBottomSheet<void>(
       context: context,
       // Above the notebook: the shell paints its spine over its own pages.
       useRootNavigator: true,
@@ -387,12 +394,24 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         ),
       ),
     );
+    _sheetOpen = false;
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final wide = NotebookLayout.isWide(context);
+
+    // Turned into a spread with the sheet up: the right page has the drawings
+    // now. Two pickers at once would each keep their own pick and undo the
+    // other's, so the sheet goes.
+    if (wide && _sheetOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_sheetOpen) return;
+        _sheetOpen = false;
+        Navigator.of(context, rootNavigator: true).pop();
+      });
+    }
 
     final words = [
       PageTitle(l.editProfile),

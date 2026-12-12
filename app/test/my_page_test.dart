@@ -1,3 +1,4 @@
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
@@ -33,6 +34,16 @@ final _save = find.widgetWithText(FilledButton, 'Save');
 (String, String) _shown(WidgetTester tester) {
   final a = tester.widget<CookAvatar>(_preview.first);
   return (a.avatarKey, a.colorKey);
+}
+
+/// My page as saved by a newer app, with a drawing and ink this one doesn't know.
+class _FromNewerApp extends FakeRepository {
+  @override
+  Future<Profile> profile(String id) async {
+    final p = await super.profile(id);
+    if (id != myId) return p;
+    return Profile(id: p.id, username: p.username, displayName: p.displayName, avatarKey: 'pepper', avatarColor: 'neon');
+  }
 }
 
 void main() {
@@ -148,6 +159,18 @@ void main() {
     });
   });
 
+  testWidgets('a drawing this app doesn\'t know is read out as the one shown, and kept', (tester) async {
+    final handle = tester.ensureSemantics();
+    final newer = _FromNewerApp();
+    Repository.instance = newer;
+    await pumpNotebook(tester, size: _wide, location: '/me');
+    await _tap(tester, _edit);
+    expect(find.bySemanticsLabel('Your drawing: Wooden spoon, Blue-black'), findsOneWidget);
+    await _tap(tester, _save);
+    expect(newer.savedAvatar, ('pepper', 'neon'));
+    handle.dispose();
+  });
+
   group('editing on a phone', () {
     testWidgets('Change drawing brings the drawings up; Done puts them away; Save keeps the pick', (tester) async {
       await pumpNotebook(tester, size: _phone, location: '/me');
@@ -193,6 +216,25 @@ void main() {
       await _tap(tester, _change);
       expect(tester.widget<Semantics>(_option('Whisk')).properties.selected, isTrue);
       expect(tester.widget<Semantics>(_option('Lemon')).properties.selected, isFalse);
+    });
+
+    testWidgets('turning into a spread with the sheet up puts it away; the picks stay in step', (tester) async {
+      await pumpNotebook(tester, size: _phone, location: '/me');
+      await _tap(tester, _edit);
+      await _tap(tester, _change);
+      await _tap(tester, _option('Whisk'));
+
+      tester.view.physicalSize = _wide;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(FilledButton, 'Done'), findsNothing);
+      expect(_option('Whisk'), findsOneWidget); // only the right page's
+      expect(tester.widget<Semantics>(_option('Whisk')).properties.selected, isTrue);
+
+      await _tap(tester, _option('Plum'));
+      expect(_shown(tester), ('whisk', 'plum'));
+      await _tap(tester, _save);
+      expect(repo.savedAvatar, ('whisk', 'plum'));
     });
 
     testWidgets('with the text twice as big, the editor and the sheet fit', (tester) async {
