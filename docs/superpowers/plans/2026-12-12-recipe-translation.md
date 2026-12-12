@@ -144,7 +144,7 @@ git commit -m "Scaling: the original amount in brackets hides when servings chan
 ### Task 3: The `recipe_translations` table
 
 **Files:**
-- Create: `supabase/migrations/20261212000001_recipe_translations.sql`
+- Create: `supabase/migrations/20261212000016_recipe_translations.sql`
 - Modify: `supabase/tests/rls_test.sql` (new section at the end, before cleanup)
 
 **Interfaces:**
@@ -188,7 +188,7 @@ Same command. Expected: every `ok - …` line, exit 0. Then `docker stop cookboo
 - [ ] **Step 5: Commit**
 
 ```bash
-git add supabase/migrations/20261212000001_recipe_translations.sql supabase/tests/rls_test.sql
+git add supabase/migrations/20261212000016_recipe_translations.sql supabase/tests/rls_test.sql
 git commit -m "recipe_translations: saved translations, members read, the function writes"
 ```
 

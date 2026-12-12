@@ -214,4 +214,18 @@ void main() {
       expect(s('1,5 l', 4, 3), '1,1 l'); // 1.125
     });
   });
+
+  group('a bracketed original after the amount', () {
+    test('is hidden when scaling', () {
+      expect(s('120 g (1 cup) flour', 4, 8), '240 g flour');
+      expect(s('250 ml (1 cup) milk', 2, 1), '125 ml milk');
+    });
+    test('stays at the recipe\'s own servings', () {
+      expect(s('120 g (1 cup) flour', 4, 4), '120 g (1 cup) flour');
+    });
+    test('brackets without an amount, or later in the line, are kept', () {
+      expect(s('2 eggs (large)', 4, 8), '4 eggs (large)');
+      expect(s('200 g ceci (secchi)', 4, 8), '400 g ceci (secchi)');
+    });
+  });
 }

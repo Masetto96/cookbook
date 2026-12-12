@@ -1032,6 +1032,32 @@ select t.ok((select count(*) = 0 from public.suggest_cooks() where display_name 
              and (select display_name = 'Elio' from public.suggest_cooks() limit 1),
             'suggest_cooks: not the people I follow');
 
+-- Recipe translations: members read, only the service role writes ----------------
+reset role;
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
+values ('10000000-0000-0000-0000-000000000002', 'it', 'abc', 'en', 'Un ragù');
+select t.ok(true, 'service role saves a translation');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 1 from public.recipe_translations), 'members read translations');
+select t.fails($$insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+                 values ('10000000-0000-0000-0000-000000000002', 'en', 'x', 'it')$$,
+               'members cannot add translations');
+select t.fails($$update public.recipe_translations set description = 'x'$$,
+               'members cannot change translations');
+select t.fails($$delete from public.recipe_translations$$, 'members cannot delete translations');
+reset role;
+select t.fails($$insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+                 values ('10000000-0000-0000-0000-000000000002', 'de', 'x', 'it')$$,
+               'only the four languages');
+insert into public.recipes (id, title, author_id)
+values ('10000000-0000-0000-0000-0000000000f1', 'Throwaway', '00000000-0000-0000-0000-00000000000a');
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language)
+values ('10000000-0000-0000-0000-0000000000f1', 'fr', 'x', 'it');
+delete from public.recipes where id = '10000000-0000-0000-0000-0000000000f1';
+select t.ok((select count(*) = 0 from public.recipe_translations
+              where recipe_id = '10000000-0000-0000-0000-0000000000f1'), 'translations go with the recipe');
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);

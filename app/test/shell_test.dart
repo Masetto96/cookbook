@@ -13,6 +13,8 @@ import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/cook_avatar.dart';
 import 'package:cookbook/ui/widgets/skeleton.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -21,8 +23,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 
-/// The app on fake data, at [size], starting at [location].
-Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440, 900), String location = '/'}) async {
+/// The app on fake data, at [size], starting at [location], in [locale].
+Future<GoRouter> pumpNotebook(
+  WidgetTester tester, {
+  Size size = const Size(1440, 900),
+  String location = '/',
+  Locale locale = const Locale('en'),
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -33,8 +40,15 @@ Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440,
       theme: buildNotebookTheme(Brightness.light),
       darkTheme: buildNotebookTheme(Brightness.dark),
       themeMode: themeMode.value,
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: locale,
+      // The app's delegates (app.dart): material_ui's own Material
+      // localizations cover every language; the generated list's don't.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
     ),

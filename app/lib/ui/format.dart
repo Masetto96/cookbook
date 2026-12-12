@@ -23,6 +23,13 @@ String formatDuration(AppLocalizations l, int minutes) {
 /// decimals with one place and the same separator if the input was a decimal,
 /// otherwise unicode fractions (`¼`). Values that are not close to a common
 /// fraction fall back to one decimal place. Never rounds down to 0.
+///
+/// A web import writes "120 g (1 cup) flour": the metric amount, then the
+/// original in brackets. When the servings differ, a bracket that comes right
+/// after a metric unit (mg, g, kg, ml, cl, dl, l) and starts with a digit or a
+/// fraction glyph is dropped, with the space before it, because it would no
+/// longer match the scaled amount. Other brackets, like "2 eggs (large)" or
+/// "2 cans (400 g each)", are kept.
 String scaleIngredientLine(String line, int baseServings, int servings) {
   if (baseServings <= 0 || servings <= 0 || baseServings == servings) return line;
 
@@ -47,8 +54,17 @@ String scaleIngredientLine(String line, int baseServings, int servings) {
   final scaled = second == null
       ? _format(first.value * factor, style)
       : '${_format(first.value * factor, style)}$dash${_format(second.value * factor, style)}';
-  return line.substring(0, lead) + scaled + line.substring(end);
+  var rest = line.substring(end);
+  final original = _bracketedOriginal.matchAsPrefix(rest);
+  if (original != null) {
+    rest = rest.substring(0, original.end - original[1]!.length) + rest.substring(original.end);
+  }
+  return line.substring(0, lead) + scaled + rest;
 }
+
+/// A metric unit right after an amount, then a space and a bracket that starts
+/// with a digit or fraction glyph. Group 1 is the space and bracket to remove.
+final _bracketedOriginal = RegExp('[ \\t]*(?:mg|kg|g|ml|dl|cl|l)( \\([\\d${_glyphs.keys.join()}][^)]*\\))');
 
 const _glyphs = {'¼': 0.25, '⅓': 1 / 3, '½': 0.5, '⅔': 2 / 3, '¾': 0.75};
 

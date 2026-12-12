@@ -225,6 +225,32 @@ class RecipeCard {
         createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
       );
 
+  /// A copy with only the description and the fork note changed (a translation).
+  RecipeCard withTexts({required String? description, required String? forkNote}) => RecipeCard(
+        id: id,
+        authorId: authorId,
+        authorUsername: authorUsername,
+        authorDisplayName: authorDisplayName,
+        authorAvatarKey: authorAvatarKey,
+        authorAvatarColor: authorAvatarColor,
+        parentRecipeId: parentRecipeId,
+        forkNote: forkNote,
+        title: title,
+        description: description,
+        kind: kind,
+        servings: servings,
+        totalMinutes: totalMinutes,
+        icon: icon,
+        iconColor: iconColor,
+        utensils: utensils,
+        tags: tags,
+        cookedCount: cookedCount,
+        commentCount: commentCount,
+        forkCount: forkCount,
+        sourceUrl: sourceUrl,
+        createdAt: createdAt,
+      );
+
   /// The icon to draw: the chosen one, or the default for the kind.
   String get iconKey => icon ?? RecipeIcons.fallback(kind);
 }

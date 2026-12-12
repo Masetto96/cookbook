@@ -299,5 +299,11 @@
   "leaveEditorTitle": "Stai scrivendo una ricetta: vuoi davvero cambiare pagina?",
   "leaveEditorBody": "Quello che hai scritto andrà perso.",
   "leaveEditorStay": "Continua a scrivere",
-  "leaveEditorLeave": "Esci senza salvare"
+  "leaveEditorLeave": "Esci senza salvare",
+  "translateAction": "Traduci in italiano",
+  "translating": "Sto traducendo…",
+  "translatedFrom": "{language, select, en{Tradotta dall'inglese} it{Tradotta dall'italiano} es{Tradotta dallo spagnolo} fr{Tradotta dal francese} other{Tradotta}}",
+  "showOriginal": "mostra l'originale",
+  "translationSameLanguage": "Questa ricetta è già in italiano.",
+  "translationUnavailable": "La traduzione non è disponibile ora. Riprova più tardi."
 }

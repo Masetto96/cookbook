@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/recipe_translation.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
@@ -80,7 +81,8 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             path: '/me',
             pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId)),
           ),
-          // ?from=<id>: "Make it my way", starting from that recipe.
+          // ?from=<id>: "Make it my way", starting from that recipe;
+          // &translated=1: from its translation into the app's language.
           GoRoute(
             path: '/new',
             // "Make it my way" writes here; asks before losing it.
@@ -90,7 +92,14 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             pageBuilder: (_, s) => _page(
               s,
               switch (s.uri.queryParameters['from']) {
-                final from? => RecipeEditorScreen(forkOf: from),
+                // The translation itself comes as extra when there is one;
+                // the web's back, forward and reload drop it (go_router
+                // can't store it), and the editor asks for it again.
+                final from? => RecipeEditorScreen(
+                    forkOf: from,
+                    translation: s.extra is RecipeTranslation ? s.extra as RecipeTranslation : null,
+                    translated: s.uri.queryParameters['translated'] == '1',
+                  ),
                 null => const NewRecipeScreen(),
               },
             ),

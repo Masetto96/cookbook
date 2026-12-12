@@ -145,12 +145,18 @@ cook from.
   one), target language as below, `formality: prefer_less` (so *tu* in
   it/es/fr). Saves the result with the fingerprint and DeepL's detected
   source language (replacing an older row), and returns it.
-- **Source language** (call made in the design, not by Stefano): the app
-  sends its detector's guess; when the guess is confident the function
-  passes it to DeepL as `source_lang`, so short lines ("2 eggs", "sale
-  q.b.") aren't detected one by one. Without a confident guess DeepL
-  detects per text and the function takes the language of most of the
-  text (by characters) as the recipe's.
+- **Source language** (call made in the design, revised after review):
+  the saved translation is shared by every member, so the function never
+  trusts the app for it. The first request sends every text without a
+  `source_lang`; DeepL detects each text, and the language holding most
+  of the characters is the recipe's. If that isn't one of the four, the
+  answer is "not available" and nothing is saved. Lines DeepL detected as
+  another language (typically short ones: "2 eggs", "sale q.b.") are sent
+  again in one more request with `source_lang` set to the recipe's
+  language, and those results are used. The app still sends its
+  detector's guess; the function uses it only to answer "same language"
+  straight away when the guess equals the target (no DeepL call, nothing
+  saved), and otherwise ignores it.
 - If the source equals the target, answers "same language" and saves a
   "same language" row for that fingerprint (no translated fields), so
   later taps don't spend quota again.
