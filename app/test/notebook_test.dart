@@ -28,7 +28,7 @@ void main() {
     // The list of people to follow is opened from Friends.
     expect(NotebookShell.tabFor('/people', 'me'), NotebookTab.friends);
     expect(NotebookShell.tabFor('/search', 'me'), NotebookTab.search);
-    expect(NotebookShell.tabFor('/favorites', 'me'), NotebookTab.favorites);
+    expect(NotebookShell.tabFor('/recipes', 'me'), NotebookTab.recipes);
     expect(NotebookShell.tabFor('/new', 'me'), NotebookTab.newRecipe);
     expect(NotebookShell.tabFor('/new/write', 'me'), NotebookTab.newRecipe);
     // My own page is opened from My recipes.
@@ -56,7 +56,7 @@ void main() {
       NotebookTab.search,
       NotebookTab.mine,
       NotebookTab.friends,
-      NotebookTab.favorites,
+      NotebookTab.recipes,
       NotebookTab.newRecipe,
       NotebookTab.about,
     ]);

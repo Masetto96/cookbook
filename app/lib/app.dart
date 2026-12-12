@@ -51,6 +51,7 @@ class _CookbookAppState extends State<CookbookApp> {
       if (state.event == AuthChangeEvent.signedOut) {
         appLocale.value = null;
         myProfile.value = null;
+        myProfileFailed.value = false;
       }
     });
   }

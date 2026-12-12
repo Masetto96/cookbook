@@ -1,7 +1,6 @@
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
-import 'package:cookbook/ui/home_screen.dart' show KindChoice, PersonRow;
-import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
+import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/paper.dart' show PageTitle;
@@ -17,6 +16,8 @@ const _phone = Size(390, 844);
 const _wide = Size(1440, 900);
 final _field = find.byKey(const ValueKey('friends-filter'));
 final _typing = find.descendant(of: _field, matching: find.byType(EditableText));
+/// The people I follow; the suggestions are PersonRows too.
+final _friendRows = find.byWidgetPredicate((w) => w is PersonRow && '${w.key}'.contains('friend-'));
 final _seeAll = find.textContaining('See all');
 
 Future<void> _type(WidgetTester tester, String text) async {
@@ -25,7 +26,7 @@ Future<void> _type(WidgetTester tester, String text) async {
 }
 
 List<String> _friendNames(WidgetTester tester) => [
-      for (final row in tester.widgetList<PersonRow>(find.byType(PersonRow))) row.person.displayName,
+      for (final row in tester.widgetList<PersonRow>(_friendRows)) row.person.displayName,
     ];
 
 void main() {
@@ -41,7 +42,7 @@ void main() {
   for (final (name, size) in [('phone', _phone), ('wide', _wide)]) {
     testWidgets('$name: two friends, no search field', (tester) async {
       await pumpNotebook(tester, size: size, location: '/friends');
-      expect(find.byType(PersonRow), findsNWidgets(2));
+      expect(_friendRows, findsNWidgets(2));
       expect(_field, findsNothing);
     });
   }
@@ -52,9 +53,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_field, findsOneWidget);
     expect(find.text('Search friends'), findsOneWidget);
-    expect(tester.getRect(_field).top, greaterThanOrEqualTo(tester.getRect(find.byType(PageTitle)).bottom));
-    expect(tester.getRect(_field).bottom, lessThanOrEqualTo(tester.getRect(find.byType(PersonRow).first).top));
-    expect(find.byType(PersonRow), findsNWidgets(3));
+    expect(tester.getRect(_field).top, greaterThanOrEqualTo(tester.getRect(find.byType(PageTitle).first).bottom));
+    expect(tester.getRect(_field).bottom, lessThanOrEqualTo(tester.getRect(_friendRows.first).top));
+    expect(_friendRows, findsNWidgets(3));
     expect(find.text('See all 4 people ›'), findsOneWidget);
     // Not focused on arrival: no keyboard over the recipes.
     expect(tester.widget<EditableText>(_typing).focusNode.hasFocus, isFalse);
@@ -74,7 +75,7 @@ void main() {
     await pumpNotebook(tester, size: _phone, location: '/friends');
 
     await _type(tester, 'a'); // all four have an a
-    expect(find.byType(PersonRow), findsNWidgets(4));
+    expect(_friendRows, findsNWidgets(4));
     expect(_seeAll, findsNothing);
 
     await _type(tester, 'giu');
@@ -84,34 +85,34 @@ void main() {
     expect(_friendNames(tester), ['Nonna Lia']);
 
     await _type(tester, '');
-    expect(find.byType(PersonRow), findsNWidgets(3));
+    expect(_friendRows, findsNWidgets(3));
     expect(find.text('See all 4 people ›'), findsOneWidget);
 
     await _type(tester, '   '); // only spaces: no search
-    expect(find.byType(PersonRow), findsNWidgets(3));
+    expect(_friendRows, findsNWidgets(3));
     expect(find.text('See all 4 people ›'), findsOneWidget);
   });
 
-  testWidgets('phone: no match says so, and the recipes stay', (tester) async {
+  testWidgets('phone: no match says so, and the suggestions stay', (tester) async {
     repo.follows.addAll(['u4', 'u5']);
     await pumpNotebook(tester, size: _phone, location: '/friends');
     await _type(tester, 'zz');
     expect(find.text('No friends match “zz”'), findsOneWidget);
-    expect(find.byType(PersonRow), findsNothing);
+    expect(_friendRows, findsNothing);
     expect(_seeAll, findsNothing);
-    expect(find.text('Branzino al forno'), findsOneWidget);
+    expect(find.text('Cooks you might like'), findsOneWidget);
   });
 
   testWidgets('wide: typing narrows the left page only', (tester) async {
     repo.follows.addAll(['u4', 'u5']);
     await pumpNotebook(tester, size: _wide, location: '/friends');
     expect(tester.takeException(), isNull);
-    expect(find.byType(PersonRow), findsNWidgets(4));
+    expect(_friendRows, findsNWidgets(4));
     expect(_field, findsOneWidget);
 
     await _type(tester, 'marco');
     expect(_friendNames(tester), ['Marco Bianchi']);
-    expect(find.text('Branzino al forno'), findsOneWidget); // Giulia's, still on the right
+    expect(find.text('Cooks you might like'), findsOneWidget); // still on the right
 
     await _type(tester, 'zz');
     expect(find.text('No friends match “zz”'), findsOneWidget);
@@ -144,20 +145,7 @@ void main() {
     followsChanged.value++;
     await tester.pumpAndSettle();
     expect(tester.widget<EditableText>(_typing).controller.text, isEmpty);
-    expect(find.byType(PersonRow), findsNWidgets(3));
-  });
-
-  testWidgets('wide: with the field, the recipes stay level with the first friend', (tester) async {
-    await pumpNotebook(tester, size: _wide, location: '/friends');
-    double offset() => tester.getRect(find.byType(KindChoice)).top - tester.getRect(find.byType(PersonRow).first).top;
-    expect(_field, findsNothing);
-    final without = offset();
-
-    repo.follows.addAll(['u4', 'u5']);
-    followsChanged.value++;
-    await tester.pumpAndSettle();
-    expect(_field, findsOneWidget);
-    expect(offset(), closeTo(without, 0.5));
+    expect(_friendRows, findsNWidgets(3));
   });
 
   testWidgets('phone: the empty line brings the keyboard back after Back hid it', (tester) async {
@@ -176,18 +164,6 @@ void main() {
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);
   });
-
-  for (final (name, size) in [('phone', _phone), ('wide', _wide)]) {
-    testWidgets('$name: typing redraws the friends, not the recipes', (tester) async {
-      repo.follows.addAll(['u4', 'u5']);
-      await pumpNotebook(tester, size: size, location: '/friends');
-      final recipe = find.byType(RecipeRow).first;
-      final before = tester.widget<RecipeRow>(recipe);
-      await _type(tester, 'giu');
-      expect(_friendNames(tester), ['Giulia Rossi']);
-      expect(identical(tester.widget<RecipeRow>(recipe), before), isTrue, reason: 'the recipes were rebuilt');
-    });
-  }
 
   test('the words are in all four languages', () {
     const hints = {

@@ -34,7 +34,6 @@
   "appTitle": "Cookbook",
   "email": "Email",
   "loginIntro": "Type your email and password. No password? We'll email you a code.",
-  "loginSendCode": "Send me a code",
   "loginCodeSent": "We sent a code to {email}. It can take a minute: look in spam too.",
   "@loginCodeSent": {
     "placeholders": {
@@ -64,6 +63,14 @@
   "genericError": "Something went wrong. Please try again.",
   "loading": "Loading…",
   "tabSaved": "Favorites",
+  "tabRecipes": "Recipes",
+  "fromFriends": "From friends",
+  "sortForYou": "For you",
+  "sortNewest": "Newest",
+  "fromEveryoneNote": "You don't follow anyone with recipes yet, so here's what everyone is cooking.",
+  "noFavoritesSavoury": "No savoury favorites yet.",
+  "noFavoritesSweet": "No sweet favorites yet.",
+  "nobodyElseCooks": "Nobody else has written a recipe yet.",
   "tabMine": "My recipes",
   "myPage": "Your page and settings",
   "newRecipe": "New recipe",
@@ -196,7 +203,7 @@
   "filterSweet": "Sweet",
   "tabSearch": "Search",
   "tabAbout": "What is this?",
-  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\n\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
+  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
   "bannedWord": "«{word}» isn't allowed here. Please rephrase.",
   "@bannedWord": {
     "placeholders": {
@@ -222,7 +229,6 @@
   "editProfile": "Edit profile",
   "language": "Language",
   "searchStart": "Type a name, a dish or an ingredient.",
-  "voiceAction": "Record by voice",
   "voiceTitle": "Record a recipe",
   "voiceLanguageNote": "Speak in English: the recipe will be written in English. To record in another language, change the language on your page.",
   "voiceIntro": "Tell the recipe as you would tell a friend: its name, how many people it serves, the ingredients, then the steps.",
@@ -260,6 +266,8 @@
   "avatarDrawing": "Drawing",
   "avatarInk": "Ink",
   "avatarPreview": "Your drawing",
+  "avatarChange": "Change drawing",
+  "avatarDone": "Done",
   "avatarSpoon": "Wooden spoon",
   "avatarWhisk": "Whisk",
   "avatarMoka": "Moka pot",
@@ -306,8 +314,6 @@
   "themeLight": "Light pages",
   "back": "Back",
   "titleHint": "Name of the dish",
-  "noSavouryYet": "No savoury recipes yet.",
-  "noSweetYet": "No sweet recipes yet.",
   "feedbackHeading": "Tell us what you think",
   "feedbackWho": "Only the person who made the app reads it.",
   "feedbackHint": "What works, what doesn't, what you'd like…",
@@ -317,7 +323,6 @@
   "aboutGithub": "Code on GitHub",
   "aboutKofi": "Buy me a coffee",
   "tabFriends": "Friends",
-  "findPeople": "Find people",
   "friendsSeeAll": "See all {count} people",
   "@friendsSeeAll": {
     "placeholders": {
@@ -338,11 +343,9 @@
   "follow": "Follow",
   "following": "Following",
   "unfollow": "Stop following",
-  "followHint": "Follow {name} to see their recipes in Friends.",
+  "followHint": "Follow {name} to see their recipes under Recipes.",
   "friendsNobodyElse": "Nobody else is in the cookbook yet.",
-  "recipesNoFriends": "Recipes from the people you follow appear here. Find some cooks to follow.",
-  "noFriendRecipesSavoury": "No savoury recipes from your friends yet.",
-  "noFriendRecipesSweet": "No sweet recipes from your friends yet.",
+  "friendsNobodyYet": "Follow a few cooks to see their recipes under Recipes.",
   "noFriendRecipes": "The people you follow haven't written any recipes yet.",
   "latestFromEveryone": "Latest from everyone",
   "closeNotebook": "Close the notebook",
@@ -456,6 +459,35 @@
   "leaveEditorLeave": "Leave without saving",
   "@leaveEditorLeave": {
     "description": "Button: leave the editor and lose the changes."
+  },
+  "translateAction": "Translate into English",
+  "@translateAction": {
+    "description": "Button on a recipe in another language: translate it."
+  },
+  "translating": "Translating…",
+  "@translating": {
+    "description": "Shown while the translation loads."
+  },
+  "translatedFrom": "{language, select, en{Translated from English} it{Translated from Italian} es{Translated from Spanish} fr{Translated from French} other{Translated}}",
+  "@translatedFrom": {
+    "description": "Under a translated recipe: the language it was translated from.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "showOriginal": "show the original",
+  "@showOriginal": {
+    "description": "Link next to the translated note: go back to the original text."
+  },
+  "translationSameLanguage": "This recipe is already in English.",
+  "@translationSameLanguage": {
+    "description": "Message: the recipe is already in the reader's language."
+  },
+  "translationUnavailable": "Translation isn't available right now. Try again later.",
+  "@translationUnavailable": {
+    "description": "Message: the translation failed or the service is down."
   },
   "@suggestMatches": {
     "placeholders": {

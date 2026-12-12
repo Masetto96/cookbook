@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -157,14 +159,25 @@ class FakeRepository extends Repository {
   /// My tastes (the rest of my page is [me]).
   List<String> myTastes = const [];
 
+  /// When set, my profile arrives only once this completes (it is loading).
+  Completer<void>? holdMyProfile;
+
+  /// When true, my profile can't be loaded.
+  bool failMyProfile = false;
+
+  /// My name, if not [me]'s.
+  String? myDisplayName;
+
   @override
   Future<Profile> profile(String id) async {
     final p = cooks.firstWhere((p) => p.id == id);
     if (id != myId) return p;
+    await holdMyProfile?.future;
+    if (failMyProfile) throw Exception('offline');
     return Profile(
       id: p.id,
       username: p.username,
-      displayName: p.displayName,
+      displayName: myDisplayName ?? p.displayName,
       bio: p.bio,
       avatarKey: p.avatarKey,
       avatarColor: p.avatarColor,
@@ -183,7 +196,11 @@ class FakeRepository extends Repository {
     List<String>? tasteTags,
   }) async {
     if (tasteTags != null) myTastes = tasteTags;
+    if (avatarKey != null || avatarColor != null) savedAvatar = (avatarKey, avatarColor);
   }
+
+  /// The drawing and ink last saved on my page, if any.
+  (String?, String?)? savedAvatar;
 
   /// The tag each call to [recipes] asked for, in order.
   final askedTags = <String?>[];
@@ -323,6 +340,7 @@ class FakeRepository extends Repository {
         forkNote: forkNote,
         sourceUrl: sourceUrl));
     _savedContent[savedId] = (ingredients: ingredients, steps: steps);
+    _rewritten.remove(savedId);
     return savedId;
   }
 
@@ -330,7 +348,20 @@ class FakeRepository extends Repository {
   final saved = <RecipeCard>[];
   final _savedContent = <String, ({List<Ingredient> ingredients, List<RecipeStep> steps})>{};
 
-  RecipeCard _find(String id) => [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
+  /// Gives a recipe other texts (description, ingredients, steps), leaving
+  /// the rest of it (title, cook, tags) as it is.
+  void rewriteTexts(String id,
+      {String? description, required List<String> ingredients, required List<String> steps}) {
+    _rewritten[id] = _find(id).withTexts(description: description, forkNote: _find(id).forkNote);
+    _savedContent[id] = (
+      ingredients: [for (final l in ingredients) Ingredient(l)],
+      steps: [for (final s in steps) RecipeStep(s)],
+    );
+  }
+
+  final _rewritten = <String, RecipeCard>{};
+
+  RecipeCard _find(String id) => _rewritten[id] ?? [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
 
   @override
   Future<void> reportRecipe(String recipeId, {String? reason}) async =>
@@ -358,11 +389,40 @@ class FakeRepository extends Repository {
   @override
   Future<List<RecipeCard>> favoriteRecipes() async => [for (final c in cards) if (favorites.contains(c.id)) c];
 
+  /// What [followingRecipes] was asked for as `sort`, call by call.
+  final askedSorts = <String?>[];
+
   @override
-  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0}) async => [
+  Future<List<RecipeCard>> followingRecipes({String? kind, int page = 0, String? sort}) async {
+    askedSorts.add(sort);
+    if (sort == null) {
+      return [
         for (final c in await recipes(kind: kind, page: page))
           if (follows.contains(c.authorId)) c
       ];
+    }
+    final friends = _friendsHaveRecipes;
+    final found = [
+      for (final c in cards)
+        if ((kind == null || c.kind == kind) && (friends ? follows.contains(c.authorId) : c.authorId != myId)) c
+    ];
+    if (sort == RecipeSort.forYou) {
+      int score(RecipeCard c) => c.tags.where(myTastes.contains).length;
+      // List.sort is not stable: rank by score, then by place in the list.
+      final place = {for (final (i, c) in found.indexed) c.id: i};
+      found.sort((a, b) {
+        final byScore = score(b).compareTo(score(a));
+        return byScore != 0 ? byScore : place[a.id]!.compareTo(place[b.id]!);
+      });
+    }
+    // 20 a page, like the database.
+    return found.skip(page * 20).take(20).toList();
+  }
+
+  bool get _friendsHaveRecipes => cards.any((c) => follows.contains(c.authorId));
+
+  @override
+  Future<bool> friendsHaveRecipes() async => _friendsHaveRecipes;
 
   @override
   Future<List<PersonResult>> listPeople() async => [

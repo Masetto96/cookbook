@@ -8,11 +8,11 @@ import 'theme.dart';
 import 'widgets/paper.dart';
 import 'widgets/recipe_icon.dart';
 
-/// One recipe in a list, written across two lines of the page: its drawing
-/// standing on the rule, the title in handwriting, the author in pencil.
-/// Without an author it says sweet or savoury instead, unless [showKind] is
-/// off (the list already sits under a "Savoury" or "Sweet" heading): then the
-/// title alone stands on the rule beside the drawing.
+/// One recipe in a list, written across two lines of the page: the title in
+/// handwriting with its drawing level beside it, the author in pencil under
+/// it. Without an author it says sweet or savoury instead, unless [showKind]
+/// is off (the list already sits under a "Savoury" or "Sweet" heading): then
+/// the title alone goes on the second line, still beside the drawing.
 class RecipeRow extends StatelessWidget {
   const RecipeRow({
     super.key,
@@ -28,6 +28,12 @@ class RecipeRow extends StatelessWidget {
 
   /// Called after coming back from the recipe's page (to refresh lists).
   final VoidCallback? onReturn;
+
+  static const double _drawing = 32;
+
+  /// The middle of a title's capitals, from the top of its line: a little
+  /// above where the handwriting stands.
+  static const double _titleMiddle = Rules.baseline - 8;
 
   @override
   Widget build(BuildContext context) {
@@ -55,10 +61,16 @@ class RecipeRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The drawing spans the first two lines, standing on the second rule.
-            Padding(
-              padding: const EdgeInsets.only(top: Rules.pitch + Rules.rule - 32, left: 2),
-              child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: 32),
+            // The drawing's middle level with the middle of the title's
+            // capitals, on whichever line the title is. It is taller than a
+            // line, so it reaches a little over the rules around it (above the
+            // row, for a title on the first line).
+            Transform.translate(
+              offset: Offset(0, (meta == null ? Rules.pitch : 0) + _titleMiddle - _drawing / 2),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 2),
+                child: RecipeIcon(recipe.iconKey, colorKey: recipe.iconColor, size: _drawing),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -142,7 +154,7 @@ List<Widget> recipeLines(
 /// search, or ([following]) the latest of the people I follow; of one kind
 /// or both, and (not for [following]) only those with one [tag].
 class RecipePager extends ChangeNotifier {
-  RecipePager({this.kind, this.query, this.tag, this.following = false});
+  RecipePager({this.kind, this.query, this.tag, this.following = false, this.sort});
 
   String? kind;
   String? query;
@@ -150,6 +162,9 @@ class RecipePager extends ChangeNotifier {
   /// A key from [RecipeTag.all], or null for every recipe.
   String? tag;
   final bool following;
+
+  /// A [RecipeSort] for [following], or null for friends only, newest first.
+  String? sort;
 
   List<RecipeCard> items = const [];
   bool loading = false;
@@ -161,7 +176,7 @@ class RecipePager extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
-  /// Starts again from the first page (with a new [kind], [query] or [tag]).
+  /// Starts again from the first page (with a new [kind], [query], [tag] or [sort]).
   Future<void> reset() {
     _generation++;
     items = const [];
@@ -182,7 +197,7 @@ class RecipePager extends ChangeNotifier {
     try {
       final repo = Repository.instance;
       final batch = following
-          ? await repo.followingRecipes(kind: kind, page: _page)
+          ? await repo.followingRecipes(kind: kind, page: _page, sort: sort)
           : await repo.recipes(query: query, kind: kind, tag: tag, page: _page);
       if (generation != _generation) return;
       items = [...items, ...batch];

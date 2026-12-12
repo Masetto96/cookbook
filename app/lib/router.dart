@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/import_store.dart';
+import 'data/recipe_draft.dart';
+import 'data/recipe_translation.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
@@ -15,13 +18,27 @@ import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
 import 'ui/recipe_detail_screen.dart';
 import 'ui/recipe_editor_screen.dart';
+import 'ui/recipes_screen.dart';
 
-/// Re-evaluates redirects whenever the user signs in or out.
-class _AuthRefresh extends ChangeNotifier {
-  _AuthRefresh() {
-    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
+/// Re-evaluates redirects when the user signs in or out, and only then.
+///
+/// Supabase also reports token refreshes (about hourly) and user updates,
+/// which change nothing for the redirects. go_router's refresh would still
+/// push a pushed page again, and its onExit would ask "Leave?" in the
+/// middle of writing a recipe.
+class SignInChanges extends ChangeNotifier {
+  SignInChanges(Stream<Object?> authEvents, this._signedIn) : _was = _signedIn() {
+    _sub = authEvents.listen((_) {
+      final now = _signedIn();
+      if (now == _was) return;
+      _was = now;
+      notifyListeners();
+    });
   }
-  late final StreamSubscription<AuthState> _sub;
+
+  final bool Function() _signedIn;
+  bool _was;
+  late final StreamSubscription<Object?> _sub;
 
   @override
   void dispose() {
@@ -49,10 +66,15 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
   final isSignedIn = signedIn ?? () => Supabase.instance.client.auth.currentSession != null;
   return GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: refresh ?? _AuthRefresh(),
+    refreshListenable: refresh ?? SignInChanges(Supabase.instance.client.auth.onAuthStateChange, isSignedIn),
     redirect: (context, state) {
       final atLogin = state.matchedLocation == '/login';
-      if (!isSignedIn()) return atLogin ? null : '/login';
+      if (!isSignedIn()) {
+        // Signed out, by hand or not: an import kept for a reload must not
+        // fill the editor of whoever signs in next in this tab.
+        forgetImport();
+        return atLogin ? null : '/login';
+      }
       if (atLogin) return '/';
       return null;
     },
@@ -65,12 +87,12 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const SizedBox.shrink())),
           GoRoute(path: '/mine', pageBuilder: (_, s) => _page(s, const MyRecipesScreen())),
           GoRoute(path: '/friends', pageBuilder: (_, s) => _page(s, const FriendsRecipesScreen())),
-          // Where the friends' recipes used to be: old links still find them.
-          GoRoute(path: '/recipes', redirect: (_, __) => '/friends'),
+          GoRoute(path: '/recipes', pageBuilder: (_, s) => _page(s, const RecipesScreen())),
           // Whom I follow and everyone else, opened from Friends.
           GoRoute(path: '/people', pageBuilder: (_, s) => _page(s, const PeopleScreen())),
           GoRoute(path: '/search', pageBuilder: (_, s) => _page(s, const SearchScreen())),
-          GoRoute(path: '/favorites', pageBuilder: (_, s) => _page(s, const FavoritesScreen())),
+          // Where the favorites used to be: old links still find them.
+          GoRoute(path: '/favorites', redirect: (_, __) => '/recipes'),
           GoRoute(
             path: '/password',
             pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1', next: s.uri.queryParameters['next'])),
@@ -80,7 +102,8 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             path: '/me',
             pageBuilder: (_, s) => _page(s, ProfileScreen(userId: Repository.instance.myId)),
           ),
-          // ?from=<id>: "Make it my way", starting from that recipe.
+          // ?from=<id>: "Make it my way", starting from that recipe;
+          // &translated=1: from its translation into the app's language.
           GoRoute(
             path: '/new',
             // "Make it my way" writes here; asks before losing it.
@@ -90,18 +113,44 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             pageBuilder: (_, s) => _page(
               s,
               switch (s.uri.queryParameters['from']) {
-                final from? => RecipeEditorScreen(forkOf: from),
+                // The translation itself comes as extra when there is one;
+                // the web's back, forward and reload drop it (go_router
+                // can't store it), and the editor asks for it again.
+                final from? => RecipeEditorScreen(
+                    forkOf: from,
+                    translation: s.extra is RecipeTranslation ? s.extra as RecipeTranslation : null,
+                    translated: s.uri.queryParameters['translated'] == '1',
+                  ),
                 null => const NewRecipeScreen(),
               },
             ),
             routes: [
-              // The editor for a new recipe, blank or filled from an import
-              // (passed as extra); back returns to /new.
+              // The editor for a new recipe, blank or filled from an import;
+              // back returns to /new. ?import=<id>: the import, which comes
+              // as extra. The web's back, forward and reload drop the extra
+              // (go_router can't store it); the copy kept in the browser tab
+              // brings it back, and without one this goes to /new.
               GoRoute(
                 path: 'write',
                 onExit: (context, _) => UnsavedWork.mayLeave(context),
-                pageBuilder: (_, s) =>
-                    _page(s, RecipeEditorScreen(imported: s.extra as ImportedDraft?, popWithId: true)),
+                redirect: (_, s) {
+                  final id = s.uri.queryParameters['import'];
+                  return id != null && s.extra is! ImportedDraft && keptImport(id) == null ? '/new' : null;
+                },
+                // Filled from the copy, the New recipe page no longer waits
+                // for the editor's answer: saving opens the recipe in the
+                // editor's place instead.
+                pageBuilder: (_, s) {
+                  final importId = s.uri.queryParameters['import'];
+                  final extra = s.extra is ImportedDraft ? s.extra as ImportedDraft : null;
+                  return _page(
+                    s,
+                    RecipeEditorScreen(
+                      imported: extra ?? keptImport(importId),
+                      popWithId: extra != null || importId == null,
+                    ),
+                  );
+                },
               ),
             ],
           ),

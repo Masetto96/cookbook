@@ -64,6 +64,12 @@ abstract final class RecipeKind {
   static const sweet = 'sweet';
 }
 
+/// Values of the `sort` of following_recipes: the order of the Recipes tab.
+abstract final class RecipeSort {
+  static const forYou = 'for_you';
+  static const newest = 'newest';
+}
+
 /// Values of recipes.tags: what kind of dish it is. A fixed set (checked by
 /// the database); their names are in `tag_names.dart`.
 abstract final class RecipeTag {
@@ -223,6 +229,32 @@ class RecipeCard {
         forkCount: _int(m['fork_count']) ?? 0,
         sourceUrl: webLink(m['source_url']),
         createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
+      );
+
+  /// A copy with only the description and the fork note changed (a translation).
+  RecipeCard withTexts({required String? description, required String? forkNote}) => RecipeCard(
+        id: id,
+        authorId: authorId,
+        authorUsername: authorUsername,
+        authorDisplayName: authorDisplayName,
+        authorAvatarKey: authorAvatarKey,
+        authorAvatarColor: authorAvatarColor,
+        parentRecipeId: parentRecipeId,
+        forkNote: forkNote,
+        title: title,
+        description: description,
+        kind: kind,
+        servings: servings,
+        totalMinutes: totalMinutes,
+        icon: icon,
+        iconColor: iconColor,
+        utensils: utensils,
+        tags: tags,
+        cookedCount: cookedCount,
+        commentCount: commentCount,
+        forkCount: forkCount,
+        sourceUrl: sourceUrl,
+        createdAt: createdAt,
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.

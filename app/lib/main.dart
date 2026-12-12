@@ -8,6 +8,7 @@ import 'config.dart';
 import 'ui/address_bar.dart';
 import 'ui/email_link.dart';
 import 'ui/login_screen.dart';
+import 'ui/recipes_screen.dart' show recipesSort;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +35,8 @@ Future<void> main() async {
         currentEmail: () => Supabase.instance.client.auth.currentUser?.email);
     clearAddressQuery();
   }
+
+  await recipesSort.load();
 
   runApp(const CookbookApp());
 }

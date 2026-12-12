@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/router.dart';
-import 'package:cookbook/ui/home_screen.dart';
 import 'package:cookbook/ui/new_recipe_screen.dart';
 import 'package:cookbook/ui/notebook_shell.dart';
 import 'package:cookbook/ui/recipe_editor_screen.dart';
+import 'package:cookbook/ui/recipes_screen.dart' show recipesSort;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/cook_avatar.dart';
+import 'package:cookbook/ui/widgets/skeleton.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -18,20 +23,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
 
-/// The app on fake data, at [size], starting at [location].
-Future<GoRouter> pumpNotebook(WidgetTester tester, {Size size = const Size(1440, 900), String location = '/'}) async {
+/// The app on fake data, at [size], starting at [location], in [locale];
+/// signed in unless [signedIn] says otherwise.
+Future<GoRouter> pumpNotebook(
+  WidgetTester tester, {
+  Size size = const Size(1440, 900),
+  String location = '/',
+  Locale locale = const Locale('en'),
+  bool Function()? signedIn,
+  // What makes the router look at its redirects again; by default nothing.
+  Listenable? refresh,
+  // Keep the remembered order of friends' recipes as it is (else For you).
+  bool keepSort = false,
+}) async {
+  if (!keepSort) recipesSort.value = RecipeSort.forYou;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final router = buildRouter(signedIn: () => true, refresh: ValueNotifier(0), initialLocation: location);
+  final router = buildRouter(signedIn: signedIn ?? () => true, refresh: refresh ?? ValueNotifier(0), initialLocation: location);
   await tester.pumpWidget(ListenableBuilder(
     listenable: themeMode,
     builder: (context, _) => MaterialApp.router(
       theme: buildNotebookTheme(Brightness.light),
       darkTheme: buildNotebookTheme(Brightness.dark),
       themeMode: themeMode.value,
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: locale,
+      // The app's delegates (app.dart): material_ui's own Material
+      // localizations cover every language; the generated list's don't.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
     ),
@@ -51,9 +75,12 @@ Finder tab(String label) => find.byWidgetPredicate(
 bool isSelected(WidgetTester tester, Finder f) => tester.widget<Semantics>(f).properties.selected == true;
 
 void main() {
+  late FakeRepository repo;
+
   setUp(() {
-    Repository.instance = FakeRepository();
+    Repository.instance = repo = FakeRepository();
     myProfile.value = null;
+    myProfileFailed.value = false;
     themeMode.value = ThemeMode.light;
     SharedPreferences.setMockInitialValues({});
   });
@@ -66,7 +93,7 @@ void main() {
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
       // My recipes goes by my name once my profile loads.
-      const labels = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?'];
+      const labels = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -116,7 +143,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(cover, findsOneWidget);
 
-    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites'];
+    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes'];
     for (final label in labels) {
       expect(tab(label), findsOneWidget, reason: label);
       expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -208,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/about');
     expect(find.text('Tell us what you think'), findsOneWidget);
-    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites']) {
+    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes']) {
       expect(isSelected(tester, tab(l)), isFalse, reason: l);
     }
     await tester.tap(tab('Friends'));
@@ -233,7 +260,7 @@ void main() {
     testWidgets('$name: screen readers can press every tab and margin button', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpNotebook(tester, size: size, location: '/friends');
-      const names = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
+      const names = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
       for (final l in names) {
         final data = tester.getSemantics(tab(l)).getSemanticsData();
         expect(data.hasAction(SemanticsAction.tap), isTrue, reason: l);
@@ -264,32 +291,13 @@ void main() {
         return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
       }
 
-      // Search, mine, friends, favorites, new; What is this? is in the margin.
+      // Search, mine, friends, recipes, new; What is this? is in the margin.
       for (var i = 0; i < 5; i++) {
         expect(contrast(n.onTabs[i], n.phoneTabs[i]), greaterThanOrEqualTo(4.5), reason: 'tab $i');
       }
       expect(contrast(n.ink, n.paper), greaterThanOrEqualTo(4.5), reason: 'the open tab');
     });
   }
-
-  testWidgets('Find people: in words when there is room, its drawing alone when not', (tester) async {
-    final handle = tester.ensureSemantics();
-    final link = find.bySemanticsLabel('Find people');
-    // (Wider than usual: the test font's letters are wide squares.)
-    await pumpNotebook(tester, size: const Size(1920, 1000), location: '/friends');
-    expect(find.text('Find people ›'), findsOneWidget);
-    expect(link, findsOneWidget);
-
-    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
-    expect(tester.takeException(), isNull);
-    expect(find.text('Find people ›'), findsNothing);
-    expect(link, findsOneWidget);
-    expect(tester.getRect(link).right, lessThanOrEqualTo(320));
-    await tester.tap(link);
-    await tester.pumpAndSettle();
-    expect(find.byType(PeopleScreen), findsOneWidget);
-    handle.dispose();
-  });
 
   testWidgets('a small phone with a long name: nothing overflows', (tester) async {
     await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
@@ -345,11 +353,11 @@ void main() {
   });
 
   testWidgets('wide: a two-page spread; phone: one page', (tester) async {
-    await pumpNotebook(tester, location: '/friends');
+    await pumpNotebook(tester, location: '/mine');
     expect(find.text('Savoury'), findsOneWidget);
     expect(find.text('Sweet'), findsOneWidget);
 
-    await pumpNotebook(tester, size: const Size(390, 844), location: '/friends');
+    await pumpNotebook(tester, size: const Size(390, 844), location: '/mine');
     // One list, with the switch.
     expect(find.text('All'), findsOneWidget);
   });
@@ -381,5 +389,108 @@ void main() {
     final controller = ThemeModeController()..value = ThemeMode.dark;
     await controller.load();
     expect(controller.value, ThemeMode.system);
+  });
+
+  // While my profile loads, my tab is a faint skeleton; screen readers still hear "My recipes".
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    Finder inMine(Finder f) => find.descendant(of: tab('My recipes'), matching: f);
+
+    testWidgets('$name: while my profile loads, my tab is a skeleton that says My recipes', (tester) async {
+      repo.holdMyProfile = Completer();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(tab('My recipes'), findsOneWidget);
+      expect(find.text('My recipes'), findsNothing);
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+      expect(inMine(find.byType(SkeletonDot)), findsOneWidget);
+
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+    });
+
+    testWidgets('$name: when my profile cannot load, my tab says My recipes', (tester) async {
+      repo.failMyProfile = true;
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+      if (name == 'phone') expect(inMine(find.byIcon(Icons.menu_book_outlined)), findsOneWidget);
+
+      // A later reload that works clears the failure.
+      repo.failMyProfile = false;
+      await reloadMyProfile();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(myProfileFailed.value, isFalse);
+    });
+
+    testWidgets('$name: when my profile takes too long, my tab says My recipes until it comes', (tester) async {
+      repo.holdMyProfile = Completer();
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+
+      // It still shows my name if it arrives late.
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+      expect(tab('Stefano'), findsOneWidget);
+      expect(myProfileFailed.value, isFalse);
+    });
+
+    testWidgets('$name: my tab opens /mine while it is a skeleton', (tester) async {
+      repo.holdMyProfile = Completer();
+      final router = await pumpNotebook(tester, size: size, location: '/friends');
+      await tester.tap(tab('My recipes'));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/mine');
+      expect(isSelected(tester, tab('My recipes')), isTrue);
+      expect(inMine(find.byType(SkeletonBar)), findsOneWidget);
+      repo.holdMyProfile!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('$name: a blank stored name reads My recipes, with my drawing', (tester) async {
+      repo.myDisplayName = '   ';
+      await pumpNotebook(tester, size: size, location: '/friends');
+      expect(inMine(find.text('My recipes')), findsOneWidget);
+      expect(inMine(find.byType(CookAvatar)), findsOneWidget);
+      expect(find.byType(SkeletonBar), findsNothing);
+    });
+  }
+
+  testWidgets('small phone, text at 2x, while my profile loads: nothing overflows', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    repo.holdMyProfile = Completer();
+    await pumpNotebook(tester, size: const Size(320, 640), location: '/friends');
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: tab('My recipes'), matching: find.byType(SkeletonBar)), findsOneWidget);
+    expect(tester.getRect(tab('My recipes')).right, lessThanOrEqualTo(320));
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('my page title is a skeleton while my profile loads', (tester) async {
+    repo.holdMyProfile = Completer();
+    final handle = tester.ensureSemantics();
+    await pumpNotebook(tester, location: '/mine');
+    expect(find.text('My recipes'), findsNothing);
+    expect(find.byType(SkeletonBar), findsNWidgets(2)); // my tab and my title
+    expect(find.byType(SkeletonDot), findsNWidgets(2));
+    // Screen readers hear a heading called "My recipes".
+    expect(
+      find.bySemanticsLabel('My recipes').evaluate().any((e) =>
+          tester.getSemantics(find.byWidget(e.widget)).flagsCollection.isHeader),
+      isTrue,
+    );
+
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Stefano'), findsWidgets);
+    expect(find.byType(SkeletonBar), findsNothing);
+    handle.dispose();
   });
 }

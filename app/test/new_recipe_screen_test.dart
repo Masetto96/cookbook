@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:cookbook/data/import_store.dart';
 import 'package:cookbook/data/recipe_draft.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/ui/link/link_recipe_sheet.dart';
@@ -129,6 +130,26 @@ void main() {
     expect(find.text('Source: giallozafferano.it'), findsOneWidget);
     expect(find.text('Filled in from the link. Check everything, then save.'), findsOneWidget);
     expect(path(router), '/new/write');
+    // A copy in the tab, named in the address, for a reload on the web.
+    final id = router.state.uri.queryParameters['import'];
+    expect(id, isNotNull);
+    expect(keptImport(id)?.draft.title, 'Pasta e ceci');
+  });
+
+  testWidgets('an import, saved, opens the recipe; back skips the chooser', (tester) async {
+    final router = await pumpNotebook(tester, location: '/mine');
+    await tapIt(tester, tab('+ New recipe'));
+    await tapIt(tester, find.text('From a link'));
+    await tester.enterText(find.descendant(of: find.byType(LinkRecipeSheet), matching: find.byType(TextField)), _url);
+    await tapIt(tester, find.widgetWithText(FilledButton, 'Read it'));
+    final id = router.state.uri.queryParameters['import'];
+    await tapIt(tester, find.widgetWithText(FilledButton, 'Save'));
+
+    expect(path(router), '/recipe/new1');
+    expect(keptImport(id), isNull, reason: 'saved: the copy for a reload is gone');
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(path(router), '/mine');
   });
 
   testWidgets('a cancelled sheet stays here', (tester) async {
@@ -266,6 +287,7 @@ void main() {
     expect(find.byType(RecipeEditorScreen), findsOneWidget);
     expect(fields(tester).every((t) => t.isEmpty), isTrue);
     expect(path(router), '/new/write');
+    expect(router.state.uri.queryParameters, isNot(contains('import')));
 
     router.pop();
     await tester.pumpAndSettle();

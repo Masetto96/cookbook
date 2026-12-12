@@ -91,4 +91,35 @@ void main() {
     expect(big.askedTags, ['vegetarian', 'vegetarian']);
     pager.dispose();
   });
+
+  test('the pager passes the sort on, and a new one after reset', () async {
+    final pager = RecipePager(following: true, sort: RecipeSort.newest);
+    await pager.loadMore();
+    expect(repo.askedSorts.last, 'newest');
+    pager.sort = RecipeSort.forYou;
+    await pager.reset();
+    expect(repo.askedSorts.last, 'for_you');
+    pager.dispose();
+  });
+
+  test('without a sort, the pager asks the repository for none', () async {
+    final pager = RecipePager(following: true);
+    await pager.loadMore();
+    expect(repo.askedSorts.last, isNull);
+    pager.dispose();
+  });
+
+  test('the fake: everyone but me when no friend has a recipe, For you by my tastes', () async {
+    repo.follows.clear();
+    final all = await repo.followingRecipes(sort: 'newest');
+    expect(all, isNotEmpty);
+    expect(all.where((c) => c.authorId == 'u1'), isEmpty);
+    expect(await repo.friendsHaveRecipes(), isFalse);
+
+    repo.follows..clear()..addAll({'u3', 'u4'});
+    repo.myTastes = ['vegetarian'];
+    expect(await repo.friendsHaveRecipes(), isTrue);
+    final top = await repo.followingRecipes(sort: RecipeSort.forYou);
+    expect(top.take(2).map((c) => c.id).toSet(), {'r2', 'r9'});
+  });
 }
