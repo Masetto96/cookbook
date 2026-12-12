@@ -122,7 +122,7 @@
   "filterSweet": "Dulces",
   "tabSearch": "Buscar",
   "tabAbout": "¿Qué es esto?",
-  "aboutBody": "¡Hola! Hice este recetario porque me encanta cocinar y descubrir recetas nuevas, y estaba harto de los blogs de cocina de siempre, llenos de publicidad.\n\nMe gustaría que se convirtiera en una pequeña comunidad: un sitio donde apuntas los platos que cocinas en casa y ves lo que preparan les demás, como el tofu con verduras de mi amigo Jakob.",
+  "aboutBody": "¡Hola! Hice este recetario porque me encanta cocinar y descubrir recetas nuevas, y estaba harto de los blogs de cocina de siempre, llenos de publicidad.\nMe gustaría que se convirtiera en una pequeña comunidad: un sitio donde apuntas los platos que cocinas en casa y ves lo que preparan les demás, como el tofu con verduras de mi amigo Jakob.",
   "bannedWord": "«{word}» no se puede usar aquí. Intenta decirlo de otra manera.",
   "bannedWordGeneric": "Algunas palabras no se pueden usar aquí. Intenta decirlo de otra manera.",
   "utensils": "Utensilios",

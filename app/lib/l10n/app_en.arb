@@ -196,7 +196,7 @@
   "filterSweet": "Sweet",
   "tabSearch": "Search",
   "tabAbout": "What is this?",
-  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\n\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
+  "aboutBody": "Hi! I made this cookbook because I love cooking and finding new recipes, and I was fed up with the usual food blogs full of ads.\nI'd like it to become a small community: a place where you write down the dishes you cook at home and see what the others make, like my friend Jakob's tofu and vegetables.",
   "bannedWord": "«{word}» isn't allowed here. Please rephrase.",
   "@bannedWord": {
     "placeholders": {

@@ -122,7 +122,7 @@
   "filterSweet": "Sucrées",
   "tabSearch": "Chercher",
   "tabAbout": "C'est quoi ?",
-  "aboutBody": "Salut ! J'ai créé ce carnet de recettes parce que j'aime cuisiner et découvrir de nouvelles recettes, et j'en avais marre des blogs de cuisine habituels remplis de pub.\n\nJ'aimerais qu'il devienne une petite communauté : un endroit où tu notes les plats que tu cuisines à la maison et où tu découvres ce que préparent les autres, comme le tofu aux légumes de mon ami Jakob.",
+  "aboutBody": "Salut ! J'ai créé ce carnet de recettes parce que j'aime cuisiner et découvrir de nouvelles recettes, et j'en avais marre des blogs de cuisine habituels remplis de pub.\nJ'aimerais qu'il devienne une petite communauté : un endroit où tu notes les plats que tu cuisines à la maison et où tu découvres ce que préparent les autres, comme le tofu aux légumes de mon ami Jakob.",
   "bannedWord": "« {word} » n'est pas autorisé ici. Essaie de le dire autrement.",
   "bannedWordGeneric": "Certains mots ne sont pas autorisés ici. Essaie de le dire autrement.",
   "utensils": "Ustensiles",

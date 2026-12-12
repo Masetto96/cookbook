@@ -15,9 +15,9 @@ final githubUrl = Uri.parse('https://github.com/Masetto96/cookbook');
 final kofiUrl = Uri.parse('https://ko-fi.com/ricettario');
 
 /// "What is this?", written on the notebook's back cover like the blurb on
-/// the back of a book: why the cookbook was made, a place to tell whoever
-/// made it what you think, a word on tips over the links to the code and the
-/// tip jar, and the logo at the foot.
+/// the back of a book: why the cookbook was made and a word on tips, a place
+/// to tell whoever made it what you think, the links to the code and the tip
+/// jar, and the logo at the foot.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
@@ -34,13 +34,12 @@ class AboutScreen extends StatelessWidget {
           children: [
             PageTitle(l.tabAbout),
             Lines(l.aboutBody),
-            const Gap(2),
-            const FeedbackNote(),
-            const Gap(2),
             Lines(l.aboutSupport),
             const Gap(),
+            const FeedbackNote(),
+            const Gap(),
             const BackCoverLinks(),
-            const Gap(2),
+            const Gap(),
             OnRules(centre: true, child: Center(child: AppLogo(size: 40, color: n.pencil))),
           ],
         );
