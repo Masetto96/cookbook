@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/models.dart';
+import '../data/recipe_language.dart';
+import '../data/recipe_translation.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
@@ -44,10 +46,48 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Object? _error;
   int? _servings;
 
+  /// The recipe's language, as its words tell it; null when they don't say.
+  String? _language;
+
+  /// The app's language: the one a translation is into.
+  String? _appLanguage;
+
+  /// The recipe in the app's language, when the reader asked for it.
+  RecipeTranslation? _translation;
+  bool _translating = false;
+  _TranslationNote? _translationNote;
+
+  /// The recipe turned out to be in the app's language already: no button
+  /// for the rest of this visit.
+  bool _sameLanguage = false;
+
+  /// Counts translations asked for; an answer to an older one is dropped.
+  int _translationRun = 0;
+
+  /// The recipe as the reader sees it: translated, or as its cook wrote it.
+  RecipeDetail? get _shown {
+    final recipe = _recipe, translation = _translation;
+    return recipe == null || translation == null ? recipe : applyTranslation(recipe, translation);
+  }
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final language = Localizations.localeOf(context).languageCode;
+    if (language == _appLanguage) return;
+    final changed = _appLanguage != null;
+    _appLanguage = language;
+    // A translation into the old language is no use any more.
+    if (changed) {
+      _dropTranslation();
+      _translateIfRemembered();
+    }
   }
 
   @override
@@ -60,15 +100,90 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     try {
       final (recipe, comments) = await (_repo.recipe(widget.recipeId), _repo.comments(widget.recipeId)).wait;
       if (!mounted) return;
+      final old = _recipe;
+      final newTexts = old == null || _texts(old) != _texts(recipe);
       setState(() {
         _recipe = recipe;
         _comments = comments;
         _servings ??= recipe.card.servings;
         _error = null;
+        if (newTexts) {
+          _language = detectRecipeLanguage(recipeTextForDetection(recipe));
+          _dropTranslation();
+        }
       });
+      if (newTexts) _translateIfRemembered();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// What a translation is made of, to tell when it has to be made again.
+  static String _texts(RecipeDetail r) => [r.card.id, recipeTextForDetection(r), r.card.forkNote ?? ''].join('\n');
+
+  /// Whether the page offers a translation: there is something to translate,
+  /// and it may not be in the app's language.
+  bool get _offersTranslation {
+    final recipe = _recipe;
+    if (recipe == null || _sameLanguage) return false;
+    final hasText =
+        recipe.card.description?.isNotEmpty == true || recipe.ingredients.isNotEmpty || recipe.steps.isNotEmpty;
+    return hasText && _language != _appLanguage;
+  }
+
+  /// Back to the recipe as written, any answer still on its way dropped.
+  /// Call inside setState, or before the page is built.
+  void _dropTranslation() {
+    _translationRun++;
+    _translation = null;
+    _translating = false;
+    _translationNote = null;
+    _sameLanguage = false;
+  }
+
+  /// A recipe read translated last time opens translated, without a tap.
+  Future<void> _translateIfRemembered() async {
+    if (!_offersTranslation) return;
+    final run = _translationRun;
+    final remembered = await isRememberedTranslated(widget.recipeId);
+    if (remembered && mounted && run == _translationRun && _offersTranslation && !_translating) _translate();
+  }
+
+  Future<void> _translate() async {
+    final id = widget.recipeId;
+    final run = ++_translationRun;
+    setState(() {
+      _translating = true;
+      _translationNote = null;
+    });
+    TranslationResult? result;
+    try {
+      result = await translateRecipe(id, _appLanguage!, sourceHint: _language);
+    } on TranslationUnavailable {
+      result = null;
+    }
+    if (!mounted || run != _translationRun) return;
+    setState(() {
+      _translating = false;
+      switch (result) {
+        case Translated(:final translation):
+          _translation = translation;
+        case SameLanguage():
+          _sameLanguage = true;
+          _translationNote = _TranslationNote.sameLanguage;
+        case null:
+          _translationNote = _TranslationNote.unavailable;
+      }
+    });
+    if (result != null) await rememberTranslated(id, result is Translated);
+  }
+
+  void _showOriginal() {
+    setState(() {
+      _translationRun++;
+      _translation = null;
+    });
+    rememberTranslated(widget.recipeId, false);
   }
 
   /// Runs [action], then reloads. False (and the error shown) if it failed.
@@ -157,11 +272,22 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final wide = NotebookLayout.isWide(context);
     final card = recipe.card;
     final servings = _servings ?? card.servings;
+    // The texts a translation changes; title, tags and the rest stay the cook's.
+    final shown = _shown!;
+    final description = shown.card.description, forkNote = shown.card.forkNote;
 
     final n = context.notebook;
     final left = <Widget>[
       _Header(recipe: recipe, compact: !wide),
-      if (card.description?.isNotEmpty == true) Lines(card.description!, style: n.bodyItalic),
+      if (_offersTranslation || _translation != null || _translationNote != null)
+        _TranslateLine(
+          translating: _translating,
+          from: _translation?.sourceLanguage,
+          note: _translationNote,
+          onTranslate: _offersTranslation ? _translate : null,
+          onShowOriginal: _showOriginal,
+        ),
+      if (description?.isNotEmpty == true) Lines(description!, style: n.bodyItalic),
       if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
       // No empty line before the actions: the row of drawings is centred in
@@ -176,7 +302,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       // No empty line: the − + buttons are taller than a line and leave
       // one blank line under the servings already.
       SectionHeading(l.ingredients),
-      for (final ing in recipe.ingredients) _IngredientLine(scaleIngredientLine(ing.line, card.servings, servings)),
+      for (final ing in shown.ingredients) _IngredientLine(scaleIngredientLine(ing.line, card.servings, servings)),
       if (card.utensils.isNotEmpty) ...[
         const Gap(),
         SectionHeading(l.utensils),
@@ -185,20 +311,20 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     ];
 
     final right = <Widget>[
-      if (recipe.steps.isNotEmpty) ...[
+      if (shown.steps.isNotEmpty) ...[
         SectionHeading(l.steps),
-        for (final (i, s) in recipe.steps.indexed) ...[
+        for (final (i, s) in shown.steps.indexed) ...[
           if (i > 0) const Gap(),
           _StepLine(number: i + 1, text: s.body),
         ],
       ],
-      if (card.forkNote?.isNotEmpty == true) ...[
+      if (forkNote?.isNotEmpty == true) ...[
         const Gap(),
         OnRules(
           child: Text.rich(
             TextSpan(children: [
               TextSpan(text: '${l.whatChanged}: ', style: n.bodyStrong),
-              TextSpan(text: card.forkNote!),
+              TextSpan(text: forkNote!),
             ]),
             style: n.body,
             strutStyle: strutFor(n.body),
@@ -328,6 +454,95 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           drawings,
         ],
       ),
+    );
+  }
+}
+
+enum _TranslationNote { sameLanguage, unavailable }
+
+/// Under the title, for a recipe that may be in another language: a button
+/// to read it in the app's language; "Translating…" while it works; once
+/// translated, the language it came from and a way back to the original.
+/// A note under it when there was nothing to translate, or it failed.
+class _TranslateLine extends StatelessWidget {
+  const _TranslateLine({
+    required this.translating,
+    required this.from,
+    required this.note,
+    required this.onTranslate,
+    required this.onShowOriginal,
+  });
+
+  final bool translating;
+
+  /// The language it was translated from; null when not translated.
+  final String? from;
+  final _TranslationNote? note;
+
+  /// Null: no button (already translated, or already in the app's language).
+  final VoidCallback? onTranslate;
+  final VoidCallback onShowOriginal;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final n = context.notebook;
+    final quiet = n.small.copyWith(height: 1.3);
+    final from = this.from;
+    final Widget? line;
+    if (translating) {
+      // As tall as the button it replaces, so nothing under it moves.
+      line = Semantics(
+        liveRegion: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(alignment: Alignment.centerLeft, child: Text(l.translating, style: quiet)),
+        ),
+      );
+    } else if (from != null) {
+      line = Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('${l.translatedFrom(from)} · ', style: quiet),
+          TextButton(
+            onPressed: onShowOriginal,
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+            child: Text(
+              l.showOriginal,
+              style: quiet.copyWith(color: n.ink, decoration: TextDecoration.underline, decorationColor: n.ink),
+            ),
+          ),
+        ],
+      );
+    } else if (onTranslate != null) {
+      line = Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onTranslate,
+          style: TextButton.styleFrom(
+            foregroundColor: n.ink,
+            padding: const EdgeInsets.only(right: 8),
+            alignment: Alignment.centerLeft,
+          ),
+          icon: Icon(Icons.translate, size: 18, color: n.ink),
+          label: Text(l.translateAction, style: quiet.copyWith(color: n.ink)),
+        ),
+      );
+    } else {
+      line = null;
+    }
+    final note = switch (this.note) {
+      _TranslationNote.sameLanguage => l.translationSameLanguage,
+      _TranslationNote.unavailable => l.translationUnavailable,
+      null => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (line != null) OnRules(child: line),
+        // Said by screen readers when it appears, after the tap.
+        if (note != null) Semantics(liveRegion: true, child: PencilNote(note)),
+      ],
     );
   }
 }

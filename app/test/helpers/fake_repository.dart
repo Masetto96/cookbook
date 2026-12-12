@@ -323,6 +323,7 @@ class FakeRepository extends Repository {
         forkNote: forkNote,
         sourceUrl: sourceUrl));
     _savedContent[savedId] = (ingredients: ingredients, steps: steps);
+    _rewritten.remove(savedId);
     return savedId;
   }
 
@@ -330,7 +331,20 @@ class FakeRepository extends Repository {
   final saved = <RecipeCard>[];
   final _savedContent = <String, ({List<Ingredient> ingredients, List<RecipeStep> steps})>{};
 
-  RecipeCard _find(String id) => [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
+  /// Gives a recipe other texts (description, ingredients, steps), leaving
+  /// the rest of it (title, cook, tags) as it is.
+  void rewriteTexts(String id,
+      {String? description, required List<String> ingredients, required List<String> steps}) {
+    _rewritten[id] = _find(id).withTexts(description: description, forkNote: _find(id).forkNote);
+    _savedContent[id] = (
+      ingredients: [for (final l in ingredients) Ingredient(l)],
+      steps: [for (final s in steps) RecipeStep(s)],
+    );
+  }
+
+  final _rewritten = <String, RecipeCard>{};
+
+  RecipeCard _find(String id) => _rewritten[id] ?? [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
 
   @override
   Future<void> reportRecipe(String recipeId, {String? reason}) async =>
