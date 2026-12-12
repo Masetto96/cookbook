@@ -152,6 +152,21 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('without its preview, with bigger options: still picks', (tester) async {
+    final changes = <(String, String)>[];
+    await tester.pumpWidget(_app(SingleChildScrollView(
+      child: AvatarPicker(showPreview: false, choiceSize: 72, onChanged: (k, c) => changes.add((k, c))),
+    )));
+    expect(find.byType(CookAvatar), findsNothing);
+    expect(tester.getSize(_option('Whisk')), const Size.square(72));
+    expect(tester.getSize(_option('Plum')), const Size.square(72));
+
+    await tester.tap(_option('Whisk'));
+    await tester.pump();
+    expect(changes, [('whisk', 'ink')]);
+    expect(tester.takeException(), isNull);
+  });
+
   test('the drawings are small, single-ink SVGs', () {
     for (final path in [for (final k in avatarKeys) 'assets/avatars/$k.svg', 'assets/logo.svg']) {
       final file = File(path);
