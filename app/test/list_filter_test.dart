@@ -37,15 +37,15 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// Marco (u4) and I (u1) have written 12 more loaves than the cookbook holds.
+/// Marco (u4) and Nonna Lia (u3) have written 12 more loaves than the cookbook holds.
 class _Prolific extends FakeRepository {
-  /// How many loaves each of us has written on top of the cookbook's.
+  /// How many loaves each of them has written on top of the cookbook's.
   int extra = 12;
 
   @override
   Future<List<RecipeCard>> recipesBy(String authorId) async => [
         ...await super.recipesBy(authorId),
-        if (authorId == 'u4' || authorId == 'u1')
+        if (authorId == 'u4' || authorId == 'u3')
           for (var i = 0; i < extra; i++) FakeRepository.extraCard('x$authorId$i', 'Pane $i', authorId, RecipeKind.savoury),
       ];
 }
@@ -263,15 +263,15 @@ void main() {
     setUp(() => Repository.instance = prolific = _Prolific());
 
     for (final (name, size) in _sizes) {
-      testWidgets('$name: my page with 15 recipes shows the filter under Recipes', (tester) async {
-        await pumpNotebook(tester, size: size, location: '/me');
+      testWidgets('$name: a page with 15 recipes shows the filter under Recipes', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/user/u4');
         expect(_filter, findsOneWidget);
         final heading = find.widgetWithText(SectionHeading, _en.searchRecipes);
         expect(tester.getTopLeft(_filter).dy, greaterThan(tester.getTopLeft(heading).dy));
       });
 
-      testWidgets('$name: on my page the filter line is easy to tap', (tester) async {
-        await pumpNotebook(tester, size: size, location: '/me');
+      testWidgets('$name: the filter line is easy to tap', (tester) async {
+        await pumpNotebook(tester, size: size, location: '/user/u4');
         await _expectRoomyFilter(tester);
       });
     }
@@ -295,32 +295,32 @@ void main() {
       expect(_filter, findsNothing);
     });
 
-    testWidgets('my page with exactly 13 recipes shows the filter and keeps it through a reload', (tester) async {
+    testWidgets('a page with exactly 13 recipes shows the filter and keeps it through a reload', (tester) async {
       prolific.extra = 10; // 3 of the cookbook's + 10 = 13
-      await pumpNotebook(tester, location: '/me');
+      await pumpNotebook(tester, location: '/user/u4');
       expect(_filter, findsOneWidget);
       await _type(tester, 'pane');
       notifyRecipesChanged();
       await tester.pumpAndSettle();
       expect(_filter, findsOneWidget);
-      expect(find.text('Frittata di zucchine'), findsNothing);
+      expect(find.text('Pizza del venerdì'), findsNothing);
     });
 
-    testWidgets('my page dropping to 12 hides the field and clears the filter', (tester) async {
-      await pumpNotebook(tester, location: '/me');
+    testWidgets('a page dropping to 12 hides the field and clears the filter', (tester) async {
+      await pumpNotebook(tester, location: '/user/u4');
       await _type(tester, 'pane');
-      expect(find.text('Frittata di zucchine'), findsNothing);
+      expect(find.text('Pizza del venerdì'), findsNothing);
       prolific.extra = 9; // 3 of the cookbook's + 9 = 12
       notifyRecipesChanged();
       await tester.pumpAndSettle();
       expect(_filter, findsNothing);
-      expect(find.text('Frittata di zucchine'), findsOneWidget);
+      expect(find.text('Pizza del venerdì'), findsOneWidget);
     });
 
     testWidgets('moving to another person clears the filter', (tester) async {
       final router = await pumpNotebook(tester, location: '/user/u4');
       await _type(tester, 'pizza');
-      router.go('/user/u1');
+      router.go('/user/u3');
       await tester.pumpAndSettle();
       expect(tester.widget<EditableText>(find.descendant(of: _filter, matching: find.byType(EditableText))).controller.text, isEmpty);
       expect(find.text('Pane 0'), findsOneWidget);

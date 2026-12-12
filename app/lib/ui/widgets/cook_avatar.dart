@@ -70,14 +70,18 @@ const avatarColorsNight = <String, Color>{
 /// The colour of the ink [key] on the current notebook (day or night).
 Color avatarInk(BuildContext context, String key) {
   final inks = context.notebook.isNight ? avatarColorsNight : avatarColors;
-  return inks[_knownColor(key)]!;
+  return inks[knownAvatarColor(key)]!;
 }
 
 const _fallbackKey = 'spoon';
 const _fallbackColor = 'ink';
 
-String _knownKey(String key) => avatarKeys.contains(key) ? key : _fallbackKey;
-String _knownColor(String key) => avatarColors.containsKey(key) ? key : _fallbackColor;
+/// The drawing a key is shown as: itself, or the spoon for a key this app
+/// doesn't know (e.g. one saved by a newer version).
+String knownAvatarKey(String key) => avatarKeys.contains(key) ? key : _fallbackKey;
+
+/// The ink a key is shown in: itself, or plain ink for one this app doesn't know.
+String knownAvatarColor(String key) => avatarColors.containsKey(key) ? key : _fallbackColor;
 
 // The drawings are 48 units wide with 2.5-unit strokes; the ring is drawn
 // with (a touch less than) the same pen, whatever the size.
@@ -109,7 +113,7 @@ class CookAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final key = _knownKey(avatarKey);
+    final key = knownAvatarKey(avatarKey);
     final color = avatarInk(context, colorKey);
     final avatar = SizedBox.square(
       dimension: size,
@@ -168,6 +172,10 @@ class AppLogo extends StatelessWidget {
 /// Pick a drawing and an ink: a live preview, the drawings and the six
 /// inks. The chosen drawing and ink are circled, as if by pen.
 ///
+/// Without [showPreview] the preview is left to the caller, e.g. the profile
+/// editor, which shows it on the other page. [choiceSize] is each option's
+/// size (at least 52, to tap); the drawings and inks grow with it.
+///
 /// Labels default to English; pass translated ones in.
 class AvatarPicker extends StatefulWidget {
   const AvatarPicker({
@@ -180,7 +188,9 @@ class AvatarPicker extends StatefulWidget {
     this.previewLabel = 'Your avatar',
     this.drawingNames = defaultDrawingNames,
     this.colorNames = defaultColorNames,
-  });
+    this.showPreview = true,
+    this.choiceSize = 52,
+  }) : assert(choiceSize >= 52, 'each option must stay big enough to tap');
 
   final String initialKey;
   final String initialColor;
@@ -197,6 +207,9 @@ class AvatarPicker extends StatefulWidget {
 
   /// Names of the inks, by key (missing names fall back to the key).
   final Map<String, String> colorNames;
+
+  final bool showPreview;
+  final double choiceSize;
 
   static const defaultDrawingNames = {
     'spoon': 'Wooden spoon',
@@ -228,8 +241,8 @@ class AvatarPicker extends StatefulWidget {
 }
 
 class _AvatarPickerState extends State<AvatarPicker> {
-  late String _key = _knownKey(widget.initialKey);
-  late String _color = _knownColor(widget.initialColor);
+  late String _key = knownAvatarKey(widget.initialKey);
+  late String _color = knownAvatarColor(widget.initialColor);
 
   void _set({String? key, String? color}) {
     final k = key ?? _key, c = color ?? _color;
@@ -258,13 +271,14 @@ class _AvatarPickerState extends State<AvatarPicker> {
           _Choice(
             label: _drawingName(k),
             selected: k == _key,
+            size: widget.choiceSize,
             ringColor: ink,
             seed: avatarKeys.indexOf(k),
             onTap: () => _set(key: k),
             child: SvgPicture.asset(
               'assets/avatars/$k.svg',
-              width: 34,
-              height: 34,
+              width: widget.choiceSize * 34 / 52,
+              height: widget.choiceSize * 34 / 52,
               colorFilter: _tint(ink),
               excludeFromSemantics: true,
             ),
@@ -280,11 +294,12 @@ class _AvatarPickerState extends State<AvatarPicker> {
           _Choice(
             label: _colorName(c),
             selected: c == _color,
+            size: widget.choiceSize,
             ringColor: avatarInk(context, c),
             seed: avatarColors.keys.toList().indexOf(c) + 7,
             onTap: () => _set(color: c),
             child: SizedBox.square(
-              dimension: 22,
+              dimension: widget.choiceSize * 22 / 52,
               child: CustomPaint(
                 painter: HandRing(color: avatarInk(context, c), seed: c.length, fill: avatarInk(context, c)),
               ),
@@ -297,12 +312,14 @@ class _AvatarPickerState extends State<AvatarPicker> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          liveRegion: true,
-          label: '${widget.previewLabel}: ${_drawingName(_key)}, ${_colorName(_color)}',
-          child: CookAvatar(avatarKey: _key, colorKey: _color, size: 96),
-        ),
-        const SizedBox(height: 20),
+        if (widget.showPreview) ...[
+          Semantics(
+            liveRegion: true,
+            label: '${widget.previewLabel}: ${_drawingName(_key)}, ${_colorName(_color)}',
+            child: CookAvatar(avatarKey: _key, colorKey: _color, size: 96),
+          ),
+          const SizedBox(height: 20),
+        ],
         Text(widget.drawingLabel, style: heading),
         const SizedBox(height: 6),
         drawings,
@@ -315,12 +332,13 @@ class _AvatarPickerState extends State<AvatarPicker> {
   }
 }
 
-/// One option of the picker: 52 px to tap, circled by pen when [selected],
-/// an ink-blue focus outline for the keyboard.
+/// One option of the picker: [size] px to tap (52 or more), circled by pen
+/// when [selected], an ink-blue focus outline for the keyboard.
 class _Choice extends StatefulWidget {
   const _Choice({
     required this.label,
     required this.selected,
+    required this.size,
     required this.ringColor,
     required this.seed,
     required this.onTap,
@@ -329,6 +347,7 @@ class _Choice extends StatefulWidget {
 
   final String label;
   final bool selected;
+  final double size;
   final Color ringColor;
   final int seed;
   final VoidCallback onTap;
@@ -339,7 +358,6 @@ class _Choice extends StatefulWidget {
 }
 
 class _ChoiceState extends State<_Choice> {
-  static const _size = 52.0;
   bool _focused = false;
 
   @override
@@ -365,7 +383,7 @@ class _ChoiceState extends State<_Choice> {
                 ),
               ),
               child: SizedBox.square(
-                dimension: _size,
+                dimension: widget.size,
                 child: CustomPaint(
                   painter: widget.selected
                       ? HandRing(color: widget.ringColor, seed: widget.seed, inset: 3)
