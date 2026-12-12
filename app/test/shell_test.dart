@@ -450,4 +450,25 @@ void main() {
     expect(find.descendant(of: tab('My recipes'), matching: find.byType(SkeletonBar)), findsOneWidget);
     expect(tester.getRect(tab('My recipes')).right, lessThanOrEqualTo(320));
   });
+
+  testWidgets('my page title is a skeleton while my profile loads', (tester) async {
+    repo.holdMyProfile = Completer();
+    final handle = tester.ensureSemantics();
+    await pumpNotebook(tester, location: '/mine');
+    expect(find.text('My recipes'), findsNothing);
+    expect(find.byType(SkeletonBar), findsNWidgets(2)); // my tab and my title
+    expect(find.byType(SkeletonDot), findsNWidgets(2));
+    // Screen readers hear a heading called "My recipes".
+    expect(
+      find.bySemanticsLabel('My recipes').evaluate().any((e) =>
+          tester.getSemantics(find.byWidget(e.widget)).hasFlag(SemanticsFlag.isHeader)),
+      isTrue,
+    );
+
+    repo.holdMyProfile!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Stefano'), findsWidgets);
+    expect(find.byType(SkeletonBar), findsNothing);
+    handle.dispose();
+  });
 }
