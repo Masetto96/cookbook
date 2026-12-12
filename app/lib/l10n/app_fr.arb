@@ -297,5 +297,11 @@
   "leaveEditorTitle": "Tu es en train d'écrire une recette : tu veux vraiment changer de page ?",
   "leaveEditorBody": "Ce que tu as écrit sera perdu.",
   "leaveEditorStay": "Continuer à écrire",
-  "leaveEditorLeave": "Quitter sans enregistrer"
+  "leaveEditorLeave": "Quitter sans enregistrer",
+  "translateAction": "Traduire en français",
+  "translating": "Traduction en cours…",
+  "translatedFrom": "{language, select, en{Traduite de l'anglais} it{Traduite de l'italien} es{Traduite de l'espagnol} fr{Traduite du français} other{Traduite}}",
+  "showOriginal": "voir l'original",
+  "translationSameLanguage": "Cette recette est déjà en français.",
+  "translationUnavailable": "La traduction n'est pas disponible pour l'instant. Réessaie plus tard."
 }
