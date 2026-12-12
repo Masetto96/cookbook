@@ -32,16 +32,6 @@ List<String> splitIngredientLines(String text) =>
 List<String> splitSteps(String text) =>
     text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
 
-/// A recipe read from a link, text, screenshots, a PDF or a recording, to
-/// start a new recipe from. Nothing is saved until the person saves.
-class ImportedDraft {
-  const ImportedDraft(this.draft, {this.byVoice = false});
-
-  final RecipeDraft draft;
-
-  /// Recorded by voice, not read from somewhere: says so when it fills the page.
-  final bool byVoice;
-}
 
 /// Create a recipe (recipeId == null), possibly my version of another one
 /// ([forkOf]), or edit one of mine. Laid out like the recipe page it becomes,

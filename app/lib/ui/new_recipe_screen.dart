@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/recipe_draft.dart';
 import '../l10n/app_localizations.dart';
 import 'link/link_recipe_sheet.dart';
-import 'recipe_editor_screen.dart';
 import 'recipe_list.dart';
 import 'theme.dart';
 import 'voice/voice_recipe_sheet.dart';
