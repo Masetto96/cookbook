@@ -1042,9 +1042,16 @@ select t.ok(public.friends_have_recipes(), 'friends_have_recipes: Dora has recip
 select t.ok((select count(*) > 0 and bool_and(author_id = '00000000-0000-0000-0000-0000000000d0')
                from public.following_recipes(null, 50, 0, 'newest')),
             'with friends: only theirs');
-select t.ok((select count(*) = (select count(*) from public.following_recipes())
-               from public.following_recipes(null, 50, 0, 'for_you')),
-            'with friends: the old call returns the same rows');
+select t.ok((select count(*) > 0 and array_agg(id order by n) = (select array_agg(id order by n)
+                 from (select id, row_number() over () as n
+                         from public.following_recipes(null, 20, 0, 'newest')) s2)
+               from (select id, row_number() over () as n from public.following_recipes()) s),
+            'with friends: the old call returns the same ids in the same order');
+select t.ok((select count(*) = 0 from public.following_recipes('sweet')),
+            'old call with kind: Dora has no sweet recipe, nothing');
+select t.ok((select count(*) > 0 and bool_and(kind = 'savoury' and author_id = '00000000-0000-0000-0000-0000000000d0')
+               from public.following_recipes('savoury')),
+            'old call with kind: only Dora''s savoury recipes');
 delete from public.follows where followee_id = '00000000-0000-0000-0000-0000000000d4';
 -- Back to following nobody for the ordering checks (everyone's recipes)
 delete from public.follows;
@@ -1069,13 +1076,15 @@ select t.ok((select max(sc) > 0 from (select cardinality(array(select x from unn
                from public.following_recipes(null, 50, 0, 'for_you') rc limit 1) s),
             'for_you: the best match first');
 -- No tastes: for_you is newest
+create temp table saved_tastes as select taste_tags from public.profiles where id = '00000000-0000-0000-0000-0000000000d3';
 update public.profiles set taste_tags = '{}' where id = '00000000-0000-0000-0000-0000000000d3';
 select t.ok((select array_agg(id order by n) from (select id, row_number() over () as n
                from public.following_recipes(null, 50, 0, 'for_you')) s)
             = (select array_agg(id order by n) from (select id, row_number() over () as n
                from public.following_recipes(null, 50, 0, 'newest')) s),
             'for_you without tastes: same order as newest');
-update public.profiles set taste_tags = array['vegetarian','crowd'] where id = '00000000-0000-0000-0000-0000000000d3';
+update public.profiles set taste_tags = (select taste_tags from saved_tastes) where id = '00000000-0000-0000-0000-0000000000d3';
+drop table saved_tastes;
 -- Paging
 select t.ok((select count(distinct id) = count(*)
                 and count(*) = (select count(*) from public.following_recipes(null, 50, 0, 'for_you'))
