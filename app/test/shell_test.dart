@@ -66,7 +66,7 @@ void main() {
       // The shut notebook: the label with the logo, no tab open.
       expect(cover, findsOneWidget);
       // My recipes goes by my name once my profile loads.
-      const labels = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?'];
+      const labels = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?'];
       for (final label in labels) {
         expect(tab(label), findsOneWidget, reason: label);
         expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -116,7 +116,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(cover, findsOneWidget);
 
-    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites'];
+    const labels = ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes'];
     for (final label in labels) {
       expect(tab(label), findsOneWidget, reason: label);
       expect(isSelected(tester, tab(label)), isFalse, reason: label);
@@ -208,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/about');
     expect(find.text('Tell us what you think'), findsOneWidget);
-    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Favorites']) {
+    for (final l in ['Search', 'Stefano', '+ New recipe', 'Friends', 'Recipes']) {
       expect(isSelected(tester, tab(l)), isFalse, reason: l);
     }
     await tester.tap(tab('Friends'));
@@ -233,7 +233,7 @@ void main() {
     testWidgets('$name: screen readers can press every tab and margin button', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpNotebook(tester, size: size, location: '/friends');
-      const names = ['Search', 'Stefano', 'Friends', 'Favorites', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
+      const names = ['Search', 'Stefano', 'Friends', 'Recipes', '+ New recipe', 'What is this?', 'Dark pages', 'Close the notebook'];
       for (final l in names) {
         final data = tester.getSemantics(tab(l)).getSemanticsData();
         expect(data.hasAction(SemanticsAction.tap), isTrue, reason: l);
@@ -264,7 +264,7 @@ void main() {
         return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
       }
 
-      // Search, mine, friends, favorites, new; What is this? is in the margin.
+      // Search, mine, friends, recipes, new; What is this? is in the margin.
       for (var i = 0; i < 5; i++) {
         expect(contrast(n.onTabs[i], n.phoneTabs[i]), greaterThanOrEqualTo(4.5), reason: 'tab $i');
       }

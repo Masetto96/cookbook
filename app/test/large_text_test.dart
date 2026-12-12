@@ -84,7 +84,7 @@ void main() {
 
   // Every page, on a phone, with the text twice as big: nothing runs off it.
   for (final location in [
-    '/friends', '/search', '/mine', '/favorites', '/people', '/about', '/me', '/user/u2', //
+    '/friends', '/search', '/mine', '/recipes', '/people', '/about', '/me', '/user/u2', //
     '/new', '/new/write', '/recipe/r1', '/recipe/r2',
   ]) {
     testWidgets('phone, text at 2x: $location fits', (tester) async {

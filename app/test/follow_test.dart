@@ -5,6 +5,7 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/home_screen.dart' show PersonRow;
 import 'package:cookbook/ui/recipe_list.dart' show RecipeRow;
+import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/hug_icon.dart';
@@ -173,9 +174,10 @@ void main() {
     expect(_top(router), '/people');
   });
 
-  testWidgets('an old link to Recipes opens Friends\' recipes', (tester) async {
+  testWidgets('/recipes opens the Recipes tab', (tester) async {
     final router = await pumpNotebook(tester, location: '/recipes');
-    expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/recipes');
+    expect(find.byType(RecipesScreen), findsOneWidget);
     expect(find.text('Branzino al forno'), findsOneWidget);
   });
 
