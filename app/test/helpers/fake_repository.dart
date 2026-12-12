@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -157,14 +159,25 @@ class FakeRepository extends Repository {
   /// My tastes (the rest of my page is [me]).
   List<String> myTastes = const [];
 
+  /// When set, my profile arrives only once this completes (it is loading).
+  Completer<void>? holdMyProfile;
+
+  /// When true, my profile can't be loaded.
+  bool failMyProfile = false;
+
+  /// My name, if not [me]'s.
+  String? myDisplayName;
+
   @override
   Future<Profile> profile(String id) async {
     final p = cooks.firstWhere((p) => p.id == id);
     if (id != myId) return p;
+    await holdMyProfile?.future;
+    if (failMyProfile) throw Exception('offline');
     return Profile(
       id: p.id,
       username: p.username,
-      displayName: p.displayName,
+      displayName: myDisplayName ?? p.displayName,
       bio: p.bio,
       avatarKey: p.avatarKey,
       avatarColor: p.avatarColor,

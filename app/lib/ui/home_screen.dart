@@ -14,6 +14,7 @@ import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/skeleton.dart';
 import 'widgets/tag_words.dart';
 
 /// "All  Savoury  Sweet": which recipes to show (null = all).
@@ -104,12 +105,23 @@ class _MyRecipesScreenState extends State<MyRecipesScreen> {
         );
 
     final top = [
-      ValueListenableBuilder(
-        valueListenable: myProfile,
-        builder: (context, me, _) => PageTitle(
-          myRecipesTitle(me, l.tabMine),
-          leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 40),
-        ),
+      // While my profile loads, a faint skeleton of my drawing and name.
+      ListenableBuilder(
+        listenable: Listenable.merge([myProfile, myProfileFailed]),
+        builder: (context, _) {
+          final me = myProfile.value;
+          final loading = myProfileLoading;
+          final ink = context.notebook.pageTitle.color ?? context.notebook.ink;
+          return PageTitle(
+            myRecipesTitle(me, l.tabMine),
+            skeleton: loading,
+            leading: loading
+                ? SkeletonDot(size: 40, color: ink)
+                : me == null
+                    ? null
+                    : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 40),
+          );
+        },
       ),
       const _MyPageLine(),
       const Gap(),

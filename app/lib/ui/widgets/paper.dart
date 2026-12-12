@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
+import 'skeleton.dart';
 
 // ---------------------------------------------------------------- the grid
 
@@ -378,10 +379,14 @@ class NotebookPages extends StatelessWidget {
 /// A page's title, in handwriting, on two lines of the page, then a blank
 /// line (unless [gap] is false: a line that belongs to the title follows).
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.text, {super.key, this.gap = true, this.leading, this.trailing});
+  const PageTitle(this.text, {super.key, this.gap = true, this.leading, this.trailing, this.skeleton = false});
 
   final String text;
   final bool gap;
+
+  /// Still loading (my name, before my profile arrives): a faint bar in place
+  /// of the words, on the same line. Screen readers still hear [text].
+  final bool skeleton;
 
   /// A drawing before the words (about 40 tall), level with their first line.
   final Widget? leading;
@@ -397,7 +402,23 @@ class PageTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.notebook.pageTitle;
-    final words = Text(text, style: style, strutStyle: strutFor(style));
+    final words = skeleton
+        ? Semantics(
+            label: text,
+            child: Stack(
+              alignment: const Alignment(-1, 0.3),
+              children: [
+                // An empty line of the title, so the bar keeps its place on the rules.
+                Opacity(opacity: 0, child: Text(' ', style: style, strutStyle: strutFor(style))),
+                SkeletonBar(
+                  width: 140,
+                  height: MediaQuery.textScalerOf(context).scale(style.fontSize!) * 0.7,
+                  color: style.color ?? context.notebook.ink,
+                ),
+              ],
+            ),
+          )
+        : Text(text, style: style, strutStyle: strutFor(style));
     final trailing = this.trailing;
     // The title comes first: the action gets what is left of the line, and
     // at least a little, so a small action of its own (a drawing) still fits.
