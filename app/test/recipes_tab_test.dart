@@ -5,6 +5,7 @@ import 'package:cookbook/ui/recipe_list.dart' show ListFilter, RecipeRow;
 import 'package:cookbook/ui/recipes_screen.dart' show RecipesScreen;
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
+import 'package:cookbook/ui/widgets/paper.dart' show SectionHeading;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,17 @@ bool _chosen(WidgetTester tester, String word) {
     matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.inMutuallyExclusiveGroup == true),
   );
   return tester.widget<Semantics>(choice.first).properties.selected == true;
+}
+
+/// Favorites that cannot be loaded at first, then only savoury ones.
+class _FlakyRepository extends FakeRepository {
+  bool failing = true;
+
+  @override
+  Future<List<RecipeCard>> favoriteRecipes() async {
+    if (failing) throw StateError('offline');
+    return [for (final c in await super.favoriteRecipes()) if (c.kind == RecipeKind.savoury) c];
+  }
 }
 
 /// The titles of the recipes on the right page, top to bottom.
@@ -176,6 +188,33 @@ void main() {
     expect(isSelected(tester, tab('Recipes')), isTrue);
   });
 
+  testWidgets('wide: the two headings are level, with and without the filter line', (tester) async {
+    double top(String heading) => tester.getTopLeft(find.widgetWithText(SectionHeading, heading)).dy;
+    await pumpNotebook(tester, location: '/recipes');
+    expect(top('Favorites'), top('From friends'));
+    expect(find.byKey(const ValueKey('list-filter')), findsNothing);
+
+    repo.favorites.addAll(['r2', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r13']);
+    notifyRecipesChanged();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('list-filter')), findsOneWidget);
+    expect(top('Favorites'), top('From friends'));
+  });
+
+  testWidgets('a favorites list that failed once, then loads, shows the empty note', (tester) async {
+    final flaky = _FlakyRepository();
+    Repository.instance = flaky;
+    await pumpNotebook(tester, location: '/recipes');
+    expect(find.text(_en.genericError), findsWidgets);
+    flaky.failing = false;
+    notifyRecipesChanged();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sweet'));
+    await tester.pumpAndSettle();
+    expect(find.text(_en.noFavoritesSweet), findsOneWidget);
+    expect(find.text(_en.genericError), findsNothing);
+  });
+
   test('the words are in all four languages', () {
     const words = {
       'en': ['Recipes', 'From friends', 'For you', 'Newest'],
@@ -183,15 +222,20 @@ void main() {
       'es': ['Recetas', 'De tus amistades', 'Para ti', 'Más recientes'],
       'fr': ['Recettes', 'De tes proches', 'Pour toi', 'Les plus récentes'],
     };
+    final en = lookupAppLocalizations(const Locale('en'));
     for (final MapEntry(key: code, value: w) in words.entries) {
       final l = lookupAppLocalizations(Locale(code));
       expect([l.tabRecipes, l.fromFriends, l.sortForYou, l.sortNewest], w, reason: code);
-      for (final s in [l.fromEveryoneNote, l.noFavoritesSavoury, l.noFavoritesSweet, l.nobodyElseCooks]) {
-        expect(s.trim(), isNotEmpty, reason: code);
-        if (code != 'en') expect(s, isNot(lookupAppLocalizations(const Locale('en')).fromEveryoneNote), reason: code);
+      final own = {
+        'fromEveryoneNote': (l.fromEveryoneNote, en.fromEveryoneNote),
+        'noFavoritesSavoury': (l.noFavoritesSavoury, en.noFavoritesSavoury),
+        'noFavoritesSweet': (l.noFavoritesSweet, en.noFavoritesSweet),
+        'nobodyElseCooks': (l.nobodyElseCooks, en.nobodyElseCooks),
+      };
+      for (final MapEntry(key: key, value: (mine, english)) in own.entries) {
+        expect(mine.trim(), isNotEmpty, reason: '$code $key');
+        if (code != 'en') expect(mine, isNot(english), reason: '$code $key');
       }
     }
-    expect(lookupAppLocalizations(const Locale('it')).noFavoritesSavoury, isNot(_en.noFavoritesSavoury));
-    expect(lookupAppLocalizations(const Locale('fr')).nobodyElseCooks, isNot(_en.nobodyElseCooks));
   });
 }

@@ -101,4 +101,22 @@ void main() {
       }
     });
   }
+
+  // The Recipes tab in its other states, with the text twice as big.
+  for (final (name, fallback, favorites) in [('following nobody', true, false), ('Favorites', false, true)]) {
+    testWidgets('phone, text at 2x: /recipes, $name fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      if (fallback) (Repository.instance as FakeRepository).follows.clear();
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/recipes');
+      if (favorites) {
+        await tester.tap(find.text('Favorites'));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

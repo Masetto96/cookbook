@@ -98,7 +98,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
     try {
       final favorites = await Repository.instance.favoriteRecipes();
       if (!mounted) return;
-      setState(() => _favorites = favorites);
+      setState(() {
+        _favorites = favorites;
+        _error = null;
+      });
       // A short list has no filter line: nothing may stay hidden behind it.
       if (favorites.length < kFilterFrom) _filter.clear();
     } catch (e) {
@@ -106,13 +109,18 @@ class _RecipesScreenState extends State<RecipesScreen> {
     }
   }
 
+  /// Counts the asks, so that only the latest answer is kept.
+  int _haveAsked = 0;
+
   Future<void> _loadFriendsHave() async {
+    final asked = ++_haveAsked;
     try {
       final have = await Repository.instance.friendsHaveRecipes();
-      if (mounted) setState(() => _friendsHave = have);
+      if (mounted && asked == _haveAsked) setState(() => _friendsHave = have);
     } catch (e) {
       // The list shows its own error; assume friends so no note is shown.
-      if (mounted) setState(() => _friendsHave = true);
+      debugPrint('Could not tell whether friends have recipes: $e');
+      if (mounted && asked == _haveAsked) setState(() => _friendsHave = true);
     }
   }
 
