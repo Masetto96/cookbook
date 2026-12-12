@@ -10,6 +10,7 @@ import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/cover.dart';
 import 'widgets/paper.dart';
+import 'widgets/skeleton.dart';
 
 /// The index tabs of the notebook, top to bottom.
 enum NotebookTab { search, mine, friends, favorites, newRecipe, about }
@@ -546,12 +547,13 @@ class _Tabs extends StatelessWidget {
 
     if (!wide) return _BottomTabs(active: active, onOpen: onOpen);
 
-    Widget tab(NotebookTab t, String label, {Widget? leading}) {
+    Widget tab(NotebookTab t, String label, {Widget? leading, bool skeleton = false}) {
       final i = t.index;
       return _IndexTab(
         key: ValueKey(t),
         label: label,
         leading: leading,
+        skeleton: skeleton,
         color: n.tabs[i],
         onColor: n.onTabs[i],
         active: active == t,
@@ -560,14 +562,19 @@ class _Tabs extends StatelessWidget {
     }
 
     // My recipes carries my drawing and my name, so it is easy to tell from
-    // my friends'. Until my profile loads it reads "My recipes".
-    final mine = ValueListenableBuilder(
-      valueListenable: myProfile,
-      builder: (context, me, _) => tab(
-        NotebookTab.mine,
-        myRecipesTitle(me, l.tabMine),
-        leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 26),
-      ),
+    // my friends'. While my profile loads it is a faint skeleton of them; if
+    // it can't load, it reads "My recipes".
+    final mine = ListenableBuilder(
+      listenable: Listenable.merge([myProfile, myProfileFailed]),
+      builder: (context, _) {
+        final me = myProfile.value;
+        return tab(
+          NotebookTab.mine,
+          myRecipesTitle(me, l.tabMine),
+          leading: me == null ? null : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 26),
+          skeleton: myProfileLoading,
+        );
+      },
     );
 
     return FocusTraversalGroup(
@@ -608,7 +615,7 @@ class _BottomTabs extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
 
-    Widget tab(NotebookTab t, String label, Widget icon, {String? text, bool big = false}) {
+    Widget tab(NotebookTab t, String label, Widget icon, {String? text, bool big = false, bool skeleton = false}) {
       final i = t.index;
       return _BottomTab(
         key: ValueKey(t),
@@ -616,6 +623,7 @@ class _BottomTabs extends StatelessWidget {
         text: text ?? label,
         icon: icon,
         big: big,
+        skeleton: skeleton,
         // Lighter where the tab is too dark for small writing.
         color: n.phoneTabs[i],
         onColor: n.onTabs[i],
@@ -626,15 +634,19 @@ class _BottomTabs extends StatelessWidget {
 
     Widget plain(IconData icon) => Icon(icon, size: 20);
 
-    final mine = ValueListenableBuilder(
-      valueListenable: myProfile,
-      builder: (context, me, _) => tab(
-        NotebookTab.mine,
-        myRecipesTitle(me, l.tabMine),
-        me == null
-            ? plain(Icons.menu_book_outlined)
-            : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 22),
-      ),
+    final mine = ListenableBuilder(
+      listenable: Listenable.merge([myProfile, myProfileFailed]),
+      builder: (context, _) {
+        final me = myProfile.value;
+        return tab(
+          NotebookTab.mine,
+          myRecipesTitle(me, l.tabMine),
+          me == null
+              ? plain(Icons.menu_book_outlined)
+              : CookAvatar(avatarKey: me.avatarKey, colorKey: me.avatarColor, size: 22),
+          skeleton: myProfileLoading,
+        );
+      },
     );
 
     const gap = 4.0;
@@ -675,6 +687,7 @@ class _IndexTab extends StatefulWidget {
     required this.active,
     required this.onTap,
     this.leading,
+    this.skeleton = false,
   });
 
   /// How far a tab sticks out of the page, and how much of it is under it.
@@ -688,6 +701,10 @@ class _IndexTab extends StatefulWidget {
   final bool active;
   final VoidCallback onTap;
   final Widget? leading;
+
+  /// Still loading (my tab, before my profile arrives): a faint dot and bar
+  /// in place of [leading] and the words. Screen readers still hear [label].
+  final bool skeleton;
 
   @override
   State<_IndexTab> createState() => _IndexTabState();
@@ -739,7 +756,10 @@ class _IndexTabState extends State<_IndexTab> {
                 padding: EdgeInsets.only(left: active ? _IndexTab.under + 12 : 12, right: 8),
                 child: Row(
                   children: [
-                    if (widget.leading != null) ...[widget.leading!, const SizedBox(width: 8)],
+                    if (widget.skeleton)
+                      ...[SkeletonDot(size: 26, color: fg), const SizedBox(width: 8)]
+                    else if (widget.leading != null)
+                      ...[widget.leading!, const SizedBox(width: 8)],
                     // A label a little too long ("+ Nuova ricetta") is written
                     // smaller; a much longer one (a long name) is cut short.
                     Expanded(
@@ -749,12 +769,18 @@ class _IndexTabState extends State<_IndexTab> {
                           alignment: Alignment.centerLeft,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: n.tabLabel.copyWith(color: fg),
-                            ),
+                            child: widget.skeleton
+                                ? SkeletonBar(
+                                    width: 72,
+                                    height: MediaQuery.textScalerOf(context).scale(n.tabLabel.fontSize!) * 0.7,
+                                    color: fg,
+                                  )
+                                : Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: n.tabLabel.copyWith(color: fg),
+                                  ),
                           ),
                         ),
                       ),
@@ -811,6 +837,7 @@ class _BottomTab extends StatefulWidget {
     required this.active,
     required this.onTap,
     this.big = false,
+    this.skeleton = false,
   });
 
   /// How far a tab sticks out below the page; New recipe further, and wider.
@@ -838,6 +865,10 @@ class _BottomTab extends StatefulWidget {
   final bool active;
   final VoidCallback onTap;
   final bool big;
+
+  /// Still loading (my tab, before my profile arrives): a faint dot and bar
+  /// in place of [icon] and [text]. Screen readers still hear [label].
+  final bool skeleton;
 
   @override
   State<_BottomTab> createState() => _BottomTabState();
@@ -884,7 +915,10 @@ class _BottomTabState extends State<_BottomTab> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      IconTheme.merge(data: IconThemeData(color: fg), child: widget.icon),
+                      if (widget.skeleton)
+                        SkeletonDot(size: 22, color: fg)
+                      else
+                        IconTheme.merge(data: IconThemeData(color: fg), child: widget.icon),
                       const SizedBox(height: 2),
                       // A word a little too long is written smaller; a long name is cut short.
                       Flexible(
@@ -893,13 +927,19 @@ class _BottomTabState extends State<_BottomTab> {
                             fit: BoxFit.scaleDown,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(maxWidth: box.maxWidth * 1.25),
-                              child: Text(
-                                widget.text,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style,
-                                textScaler: _BottomTab.labelScaler(context),
-                              ),
+                              child: widget.skeleton
+                                  ? SkeletonBar(
+                                      width: 40,
+                                      height: _BottomTab.labelScaler(context).scale(_BottomTab.labelSize) * 0.7,
+                                      color: fg,
+                                    )
+                                  : Text(
+                                      widget.text,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: style,
+                                      textScaler: _BottomTab.labelScaler(context),
+                                    ),
                             ),
                           ),
                         ),
