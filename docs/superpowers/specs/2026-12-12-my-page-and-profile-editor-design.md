@@ -26,9 +26,11 @@ the fold, and the right page still shows recipes I can't use while editing.
    line ("pick a drawing on the right"): Stefano asked for none.
 3. **Editing on a phone (option C):** the avatar preview with a **Change
    drawing** button next to it, then Name, About you, tastes, Save and
-   Cancel. The page is short, so Save is visible without scrolling. Change
-   drawing (or tapping the avatar) opens a sheet from the bottom with the
-   preview, the drawings, the inks and a **Done** button.
+   Cancel. Change drawing (or tapping the avatar) opens a sheet from the
+   bottom with the preview, the drawings, the inks and a **Done** button.
+   *Built:* the page is about 360 px shorter than before, but on a
+   390×844 phone Save still needs a scroll: the twelve taste words alone
+   take about eight rows. On a 1440×900 spread Save is on screen.
 4. While editing, the settings (language, password, sign out) are hidden,
    as today. They come back after Save or Cancel.
 

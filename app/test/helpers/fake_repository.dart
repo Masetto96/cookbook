@@ -183,7 +183,11 @@ class FakeRepository extends Repository {
     List<String>? tasteTags,
   }) async {
     if (tasteTags != null) myTastes = tasteTags;
+    if (avatarKey != null || avatarColor != null) savedAvatar = (avatarKey, avatarColor);
   }
+
+  /// The drawing and ink last saved on my page, if any.
+  (String?, String?)? savedAvatar;
 
   /// The tag each call to [recipes] asked for, in order.
   final askedTags = <String?>[];
