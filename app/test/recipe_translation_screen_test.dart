@@ -260,6 +260,82 @@ void main() {
     expect(await remembered(), isEmpty);
   });
 
+  testWidgets('a remembered recipe that cannot be translated opens as written, with the button and no note',
+      (tester) async {
+    _italianR2(repo);
+    SharedPreferences.setMockInitialValues({
+      'translated_recipes': ['r2'],
+    });
+    answer = () async => throw Exception('down');
+    await pumpNotebook(tester, location: '/recipe/r2');
+
+    expect(calls, hasLength(1));
+    expect(tester.takeException(), isNull);
+    expect(find.text("Translation isn't available right now. Try again later."), findsNothing);
+    expect(find.text('200 g ceci secchi'), findsOneWidget);
+    expect(_button, findsOneWidget);
+
+    // A tap that fails still says so.
+    await _tap(tester, _button);
+    expect(calls, hasLength(2));
+    expect(find.text("Translation isn't available right now. Try again later."), findsOneWidget);
+  });
+
+  testWidgets('two quick taps ask for one translation', (tester) async {
+    _italianR2(repo);
+    final pending = Completer<Map<String, dynamic>>();
+    answer = () => pending.future;
+    await pumpNotebook(tester, location: '/recipe/r2');
+
+    await tester.ensureVisible(_button);
+    await tester.tap(_button);
+    await tester.tap(_button, warnIfMissed: false);
+    await tester.pump();
+    pending.complete(_translated());
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(1));
+    expect(find.text('200 g dried chickpeas'), findsOneWidget);
+  });
+
+  testWidgets('a reload with the same text (the heart tapped) keeps the translation, with no new call',
+      (tester) async {
+    _italianR2(repo);
+    await pumpNotebook(tester, location: '/recipe/r2');
+    await _tap(tester, _button);
+    expect(calls, hasLength(1));
+
+    await _tap(tester, find.byTooltip('Favorite'));
+    expect(find.byIcon(Icons.favorite), findsOneWidget, reason: 'the reload happened');
+    expect(find.text('200 g dried chickpeas'), findsOneWidget);
+    expect(find.textContaining('Translated from Italian'), findsOneWidget);
+    expect(calls, hasLength(1));
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('phone, text at ${scale}x: the translated line fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      _italianR2(repo);
+      await pumpNotebook(tester, size: const Size(390, 844), location: '/recipe/r2');
+      expect(tester.takeException(), isNull);
+      await _tap(tester, _button);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Translated from Italian'), findsOneWidget);
+      expect(find.text('show the original'), findsOneWidget);
+    });
+  }
+
+  testWidgets('once translated, the "translated from" line is said to screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    _italianR2(repo);
+    await pumpNotebook(tester, location: '/recipe/r2');
+    await _tap(tester, _button);
+    final line = find.textContaining('Translated from Italian');
+    expect(line, findsOneWidget);
+    expect(tester.getSemantics(line), isSemantics(isLiveRegion: true, label: 'Translated from Italian · '));
+    handle.dispose();
+  });
+
   group('copying and making it my way use what is on the page', () {
     late List<String> copied;
     setUp(() => copied = []);
@@ -290,9 +366,12 @@ void main() {
 
     testWidgets('Make it my way starts from the translation, title kept', (tester) async {
       _italianR2(repo);
-      await pumpNotebook(tester, location: '/recipe/r2');
+      final router = await pumpNotebook(tester, location: '/recipe/r2');
       await _tap(tester, _button);
       await _tap(tester, find.text('Make it my way'));
+      // Marked in the address, for the web's back, forward and reload.
+      expect(router.state.uri.toString(), '/new?from=r2&translated=1');
+      expect(calls, hasLength(1), reason: 'the translation on the page is handed over');
 
       expect(field('200 g dried chickpeas'), findsOneWidget);
       expect(field('ceci secchi'), findsNothing);
@@ -315,6 +394,39 @@ void main() {
       await _tap(tester, find.text('Make it my way'));
       expect(field('200 g ceci secchi'), findsOneWidget);
       expect(field('dried chickpeas'), findsNothing);
+    });
+
+    // On the web, back, forward and reload bring the address back without
+    // the translation handed over: the editor asks for it again.
+    testWidgets('the editor opened at /new?from=r2&translated=1 alone fetches the translation', (tester) async {
+      _italianR2(repo);
+      await pumpNotebook(tester, location: '/new?from=r2&translated=1');
+      expect(tester.takeException(), isNull);
+      expect(calls, hasLength(1));
+      expect(calls.single.recipeId, 'r2');
+      expect(calls.single.language, 'en');
+      expect(calls.single.sourceHint, 'it');
+      expect(field('200 g dried chickpeas'), findsOneWidget);
+      expect(field('ceci secchi'), findsNothing);
+      expect(field('Pasta e ceci della nonna'), findsOneWidget);
+    });
+
+    testWidgets('/new?from=r2 without "translated" starts from the original, nothing asked', (tester) async {
+      _italianR2(repo);
+      await pumpNotebook(tester, location: '/new?from=r2');
+      expect(calls, isEmpty);
+      expect(field('200 g ceci secchi'), findsOneWidget);
+      expect(field('dried chickpeas'), findsNothing);
+    });
+
+    testWidgets('/new?from=r2&translated=1 when translation fails: the original, quietly', (tester) async {
+      _italianR2(repo);
+      answer = () async => throw Exception('down');
+      await pumpNotebook(tester, location: '/new?from=r2&translated=1');
+      expect(tester.takeException(), isNull);
+      expect(calls, hasLength(1));
+      expect(field('200 g ceci secchi'), findsOneWidget);
+      expect(find.text("Translation isn't available right now. Try again later."), findsNothing);
     });
   });
 }

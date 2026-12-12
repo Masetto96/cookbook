@@ -146,10 +146,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     if (!_offersTranslation) return;
     final run = _translationRun;
     final remembered = await isRememberedTranslated(widget.recipeId);
-    if (remembered && mounted && run == _translationRun && _offersTranslation && !_translating) _translate();
+    if (remembered && mounted && run == _translationRun && _offersTranslation && !_translating) {
+      _translate(asked: false);
+    }
   }
 
-  Future<void> _translate() async {
+  /// [asked]: the reader tapped the button. Opened translated without a tap,
+  /// a failure says nothing: the page is as written, the button there.
+  Future<void> _translate({bool asked = true}) async {
+    if (_translating) return;
     final id = widget.recipeId;
     final run = ++_translationRun;
     setState(() {
@@ -172,7 +177,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           _sameLanguage = true;
           _translationNote = _TranslationNote.sameLanguage;
         case null:
-          _translationNote = _TranslationNote.unavailable;
+          if (asked) _translationNote = _TranslationNote.unavailable;
       }
     });
     if (result != null) await rememberTranslated(id, result is Translated);
@@ -231,8 +236,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   /// "Make it my way": a new recipe, starting from this one. Saving it opens
   /// my version in place of the editor; going back leaves nothing behind.
-  /// Read translated, it starts from the translation.
-  void _fork() => context.push('/new?from=${widget.recipeId}', extra: _translation);
+  /// Read translated, it starts from the translation; `translated=1` keeps
+  /// that through the web's back, forward and reload, which drop `extra`.
+  void _fork() => context.push(
+        '/new?from=${widget.recipeId}${_translation != null ? '&translated=1' : ''}',
+        extra: _translation,
+      );
 
   Future<void> _edit() async {
     await context.push('/recipe/${widget.recipeId}/edit');
@@ -501,10 +510,11 @@ class _TranslateLine extends StatelessWidget {
         ),
       );
     } else if (from != null) {
+      // Said by screen readers when it appears: the button just tapped is gone.
       line = Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text('${l.translatedFrom(from)} · ', style: quiet),
+          Semantics(container: true, liveRegion: true, child: Text('${l.translatedFrom(from)} · ', style: quiet)),
           TextButton(
             onPressed: onShowOriginal,
             style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),

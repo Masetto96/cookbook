@@ -7,7 +7,7 @@ Set<String> _set(String words) => words.split(RegExp(r'\s+')).where((w) => w.isN
 /// Frequent words per language: articles, prepositions, conjunctions, common
 /// recipe verbs and a few staple ingredients. Only words that are not a real
 /// word in any of the other three languages (so no `le`, `en`, `al`, `a`,
-/// `in`, `pan`, `se`, ...); a test keeps the four lists disjoint.
+/// `in`, `pan`, `se`, `pour`, ...); a test keeps the four lists disjoint.
 @visibleForTesting
 final Map<String, Set<String>> languageWords = {
   'it': _set('''
@@ -19,7 +19,7 @@ final Map<String, Set<String>> languageWords = {
     zucchero farina uova olio aglio cipolla tuorli spicchi rametto tazza freddo secchi amaro
   '''),
   'en': _set('''
-    the of and with to for until then about add stir mix cook let leave pour put cut beat bring
+    the of and with to for until then about add stir mix cook let leave put cut beat bring
     serve heat bake fold cover fry simmer soak dip lay keep is it them they so just before after
     over from into half each
     sugar flour eggs butter oil garlic onion cup tablespoon teaspoon pinch salt water oven fridge

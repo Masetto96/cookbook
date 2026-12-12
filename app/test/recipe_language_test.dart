@@ -99,6 +99,10 @@ Aggiungi la farina e mescola, poi versa nella teglia per 25 minuti.'''),
     }
   });
 
+  test('"pour", a French word as much as an English one, counts for neither', () {
+    expect(languageWords.values.where((words) => words.contains('pour')), isEmpty);
+  });
+
   test('the Italian recipes of the seed data are Italian', () {
     expect(
       detectRecipeLanguage('''

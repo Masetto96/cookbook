@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import '../data/recipe_draft.dart';
+import '../data/recipe_language.dart';
 import '../data/recipe_translation.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
@@ -47,7 +48,15 @@ class ImportedDraft {
 /// and written straight on the page's lines: drawing, title and ingredients
 /// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.translation, this.popWithId = false});
+  const RecipeEditorScreen({
+    super.key,
+    this.recipeId,
+    this.forkOf,
+    this.imported,
+    this.translation,
+    this.translated = false,
+    this.popWithId = false,
+  });
 
   final String? recipeId;
 
@@ -58,6 +67,11 @@ class RecipeEditorScreen extends StatefulWidget {
   /// With [forkOf]: the recipe as the cook was reading it, translated. Its
   /// description, ingredients and method replace the original's.
   final RecipeTranslation? translation;
+
+  /// With [forkOf]: the cook was reading it translated. Without
+  /// [translation] (the web dropped it on back, forward or reload), the
+  /// editor asks for the translation again; failing that, the original.
+  final bool translated;
 
   /// A new recipe that starts filled in with what was read or recorded.
   final ImportedDraft? imported;
@@ -185,7 +199,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _tags.addAll(c.tags);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
-      final t = widget.forkOf == null ? null : widget.translation;
+      final forkOf = widget.forkOf;
+      var t = forkOf == null ? null : widget.translation;
+      if (forkOf != null && t == null && widget.translated && mounted) {
+        t = await _translationOf(forkOf, r, Localizations.localeOf(context).languageCode);
+      }
       if (t != null) {
         _description.text = t.description ?? '';
         _aboutOpen = _description.text.trim().isNotEmpty;
@@ -197,6 +215,18 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     }
     _opened = _snapshot();
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// [r] (recipe [id]) in [language]; null, quietly, when that fails or it
+  /// is in [language] already.
+  Future<RecipeTranslation?> _translationOf(String id, RecipeDetail r, String language) async {
+    try {
+      final result =
+          await translateRecipe(id, language, sourceHint: detectRecipeLanguage(recipeTextForDetection(r)));
+      return result is Translated ? result.translation : null;
+    } on TranslationUnavailable {
+      return null;
+    }
   }
 
   @override
