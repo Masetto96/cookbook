@@ -291,8 +291,18 @@ select t.ok((select username = 'merda' and display_name = 'Cook' from public.pro
               where id = '00000000-0000-0000-0000-00000000000e'),
             'banned e-mail name and username fall back to "Cook"');
 
+-- A sign-up name of only spaces counts as no name.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000f', 'spaces@example.com', '{"display_name":"   "}');
+select t.ok((select display_name = 'spaces' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000f'),
+            'a sign-up name of only spaces falls back to the e-mail name');
+
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
+
+select t.fails($$update public.profiles set display_name = '   '
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'a name of only spaces is refused');
 
 -- The later drawings (migration 20261211000013) can be picked like the first five.
 update public.profiles set avatar_key = 'rolling_pin'
