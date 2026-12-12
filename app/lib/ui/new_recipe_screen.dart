@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/import_store.dart';
 import '../data/recipe_draft.dart';
 import '../l10n/app_localizations.dart';
 import 'link/link_recipe_sheet.dart';
@@ -40,8 +41,16 @@ class _NewRecipeScreenState extends State<NewRecipeScreen> {
 
   /// Opens the editor, filled with [imported] if any. Once saved, the new
   /// recipe takes this page's place, so back goes where it was before.
+  /// An import is also kept in the browser tab, named in the address, so a
+  /// reload on the web can fill the editor again.
   Future<void> _write([ImportedDraft? imported]) async {
-    final id = await context.push<String>('/new/write', extra: imported);
+    var location = '/new/write';
+    if (imported != null) {
+      final importId = newImportId();
+      keepImport(importId, imported);
+      location = '$location?import=$importId';
+    }
+    final id = await context.push<String>(location, extra: imported);
     if (id != null && mounted) context.pushReplacement('/recipe/$id');
   }
 

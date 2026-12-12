@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/import_store.dart';
 import '../data/models.dart';
 import '../data/recipe_draft.dart';
 import '../data/recipe_language.dart';
@@ -319,6 +320,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       );
       notifyRecipesChanged();
       _saved = true;
+      // Saved: the copy kept for a reload has done its job.
+      if (widget.imported != null) forgetImport();
       if (!mounted) return;
       // A new recipe (or my version of one) opens in place of the editor.
       if (widget.popWithId && widget.recipeId == null && context.canPop()) {
