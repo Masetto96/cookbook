@@ -86,15 +86,92 @@ Aggiungi la farina e mescola, poi versa nella teglia per 25 minuti.'''),
     );
   });
 
+  test('the four word lists share no word', () {
+    final codes = languageWords.keys.toList();
+    for (var i = 0; i < codes.length; i++) {
+      for (var j = i + 1; j < codes.length; j++) {
+        expect(
+          languageWords[codes[i]]!.intersection(languageWords[codes[j]]!),
+          isEmpty,
+          reason: '${codes[i]} and ${codes[j]}',
+        );
+      }
+    }
+  });
+
+  test('the Italian recipes of the seed data are Italian', () {
+    expect(
+      detectRecipeLanguage('''
+La salsa della nonna: pochi ingredienti, tanta pazienza.
+320 g spaghetti
+400 g pomodori pelati
+1 spicchio d'aglio
+basilico, olio, sale q.b.
+Soffriggi l'aglio nell'olio, poi aggiungi i pelati schiacciati.
+Cuoci a fuoco basso per 20 minuti, sala.
+Scola la pasta al dente, saltala nel sugo con il basilico.'''),
+      'it',
+    );
+    expect(
+      detectRecipeLanguage('''
+Soffice, con le mele a fettine sopra.
+3 mele
+200 g farina
+150 g zucchero
+3 uova
+1 bustina di lievito
+Monta uova e zucchero, aggiungi farina e lievito.
+Versa nello stampo, copri con le mele a fettine.
+Inforna a 180 °C per 40 minuti.'''),
+      'it',
+    );
+  });
+
+  test('Spanish is not mistaken for Italian', () {
+    expect(
+      detectRecipeLanguage('''
+500 g de patatas
+pan rallado
+aceite de oliva
+Corta las patatas y ponlas en una fuente.
+Cubre con el pan rallado y mételas al horno.
+Cuece a fuego lento durante una hora, y añade el aceite hasta el final.'''),
+      'es',
+    );
+  });
+
+  test('French with "en" is French', () {
+    expect(
+      detectRecipeLanguage('''
+3 carottes
+2 oignons
+1 cuillère de beurre
+Épluche les légumes et coupe-les en dés.
+Fais revenir les oignons dans le beurre, puis ajoute les carottes en morceaux.
+Laisse cuire avec de l'eau jusqu'à ce que tout soit tendre.'''),
+      'fr',
+    );
+  });
+
+  test('Italian with "a" and "in" is Italian', () {
+    expect(
+      detectRecipeLanguage('''
+2 patate
+1 cipolla
+olio, sale q.b.
+Taglia le patate a cubetti e la cipolla a fette.
+Metti tutto in una teglia e inforna in forno a 200 °C.
+Lascia cuocere per 40 minuti, poi servi.'''),
+      'it',
+    );
+  });
+
   test('the text for detection is description, ingredients and steps, not the title', () async {
     final r = await FakeRepository().recipe('r1');
     final text = recipeTextForDetection(r);
     expect(text, contains('6 tuorli'));
     expect(text, contains('Beat the yolks'));
     expect(text, isNot(contains(r.card.title)));
-    final d = r.card.description;
-    if (d != null) {
-      expect(text, startsWith(d));
-    }
+    expect(text, startsWith(r.card.description!));
   });
 }
