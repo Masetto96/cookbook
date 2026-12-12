@@ -216,7 +216,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   /// The recipe as text on the clipboard, for the servings on the page,
   /// ready to paste into a message.
   Future<void> _copy() async {
-    final recipe = _recipe;
+    final recipe = _shown;
     if (recipe == null) return;
     final l = AppLocalizations.of(context);
     final text = recipeAsText(l, recipe, servings: _servings ?? recipe.card.servings);
@@ -231,7 +231,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   /// "Make it my way": a new recipe, starting from this one. Saving it opens
   /// my version in place of the editor; going back leaves nothing behind.
-  void _fork() => context.push('/new?from=${widget.recipeId}');
+  /// Read translated, it starts from the translation.
+  void _fork() => context.push('/new?from=${widget.recipeId}', extra: _translation);
 
   Future<void> _edit() async {
     await context.push('/recipe/${widget.recipeId}/edit');

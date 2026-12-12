@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/recipe_translation.dart';
 import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
@@ -90,7 +91,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
             pageBuilder: (_, s) => _page(
               s,
               switch (s.uri.queryParameters['from']) {
-                final from? => RecipeEditorScreen(forkOf: from),
+                final from? => RecipeEditorScreen(forkOf: from, translation: s.extra as RecipeTranslation?),
                 null => const NewRecipeScreen(),
               },
             ),

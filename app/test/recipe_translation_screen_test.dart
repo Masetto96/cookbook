@@ -6,6 +6,7 @@ import 'package:cookbook/data/repository.dart';
 import 'package:cookbook/ui/session.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -257,5 +258,63 @@ void main() {
     expect(find.text('200 g ceci secchi'), findsOneWidget);
     expect(_button, findsOneWidget);
     expect(await remembered(), isEmpty);
+  });
+
+  group('copying and making it my way use what is on the page', () {
+    late List<String> copied;
+    setUp(() => copied = []);
+
+    void mockClipboard(WidgetTester tester) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    }
+
+    Finder field(String text) =>
+        find.byWidgetPredicate((w) => w is TextField && (w.controller?.text.contains(text) ?? false));
+
+    testWidgets('Copy recipe copies the translation, with the original title', (tester) async {
+      _italianR2(repo);
+      mockClipboard(tester);
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await _tap(tester, _button);
+      await _tap(tester, find.widgetWithText(TextButton, 'Copy recipe'));
+
+      expect(copied, hasLength(1));
+      expect(copied.single, contains('dried chickpeas'));
+      expect(copied.single, contains('Pasta e ceci della nonna'));
+      expect(copied.single, isNot(contains('ceci secchi')));
+    });
+
+    testWidgets('Make it my way starts from the translation, title kept', (tester) async {
+      _italianR2(repo);
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await _tap(tester, _button);
+      await _tap(tester, find.text('Make it my way'));
+
+      expect(field('200 g dried chickpeas'), findsOneWidget);
+      expect(field('ceci secchi'), findsNothing);
+      expect(field('Soak the chickpeas overnight.\n\nSimmer'), findsOneWidget);
+      expect(field('Thick, with a ladle of the chickpea water.'), findsOneWidget);
+      expect(field('Pasta e ceci della nonna'), findsOneWidget);
+    });
+
+    testWidgets('after "show the original", both use the original text', (tester) async {
+      _italianR2(repo);
+      mockClipboard(tester);
+      await pumpNotebook(tester, location: '/recipe/r2');
+      await _tap(tester, _button);
+      await _tap(tester, find.text('show the original'));
+
+      await _tap(tester, find.widgetWithText(TextButton, 'Copy recipe'));
+      expect(copied.single, contains('ceci secchi'));
+      expect(copied.single, isNot(contains('dried chickpeas')));
+
+      await _tap(tester, find.text('Make it my way'));
+      expect(field('200 g ceci secchi'), findsOneWidget);
+      expect(field('dried chickpeas'), findsNothing);
+    });
   });
 }

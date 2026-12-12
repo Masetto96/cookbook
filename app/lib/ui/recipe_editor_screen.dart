@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import '../data/recipe_draft.dart';
+import '../data/recipe_translation.dart';
 import '../data/repository.dart';
 import '../l10n/app_localizations.dart';
 import 'leaving/unsaved_work.dart';
@@ -46,13 +47,17 @@ class ImportedDraft {
 /// and written straight on the page's lines: drawing, title and ingredients
 /// on the left page; the method, a few words about it and saving on the right.
 class RecipeEditorScreen extends StatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.popWithId = false});
+  const RecipeEditorScreen({super.key, this.recipeId, this.forkOf, this.imported, this.translation, this.popWithId = false});
 
   final String? recipeId;
 
   /// "Make it my way": the recipe to start from. Its content fills the page;
   /// nothing is saved until I save, and then as a new recipe linked to it.
   final String? forkOf;
+
+  /// With [forkOf]: the recipe as the cook was reading it, translated. Its
+  /// description, ingredients and method replace the original's.
+  final RecipeTranslation? translation;
 
   /// A new recipe that starts filled in with what was read or recorded.
   final ImportedDraft? imported;
@@ -180,6 +185,13 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _tags.addAll(c.tags);
       _ingredients.text = r.ingredients.map((i) => i.line).join('\n');
       _method.text = r.steps.map((s) => s.body).join('\n\n');
+      final t = widget.forkOf == null ? null : widget.translation;
+      if (t != null) {
+        _description.text = t.description ?? '';
+        _aboutOpen = _description.text.trim().isNotEmpty;
+        _ingredients.text = t.ingredients.join('\n');
+        _method.text = t.steps.join('\n\n');
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     }
