@@ -461,7 +461,7 @@ void main() {
     // Screen readers hear a heading called "My recipes".
     expect(
       find.bySemanticsLabel('My recipes').evaluate().any((e) =>
-          tester.getSemantics(find.byWidget(e.widget)).hasFlag(SemanticsFlag.isHeader)),
+          tester.getSemantics(find.byWidget(e.widget)).flagsCollection.isHeader),
       isTrue,
     );
 
