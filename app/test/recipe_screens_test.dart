@@ -112,6 +112,37 @@ void main() {
     });
   }
 
+  for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
+    testWidgets('$name: the "Make it my way" pill keeps off the tags above it, on a line of its own',
+        (tester) async {
+      // Pane di casa: someone else's, with tags.
+      await pumpNotebook(tester, size: size, location: '/recipe/r9');
+      expect(tester.takeException(), isNull);
+
+      // Where a text's first line stands, on the screen. Flutter allows
+      // asking for a baseline only during layout, or as its own checks do.
+      double baseline(Finder text) {
+        final box = tester.renderObject<RenderBox>(text);
+        RenderObject.debugCheckingIntrinsics = true;
+        try {
+          return box.localToGlobal(Offset.zero).dy + box.getDistanceToBaseline(TextBaseline.alphabetic)!;
+        } finally {
+          RenderObject.debugCheckingIntrinsics = false;
+        }
+      }
+
+      final tagsBaseline = baseline(find.descendant(of: find.byType(TagWords), matching: find.byType(RichText)).first);
+      final pill = find.ancestor(of: find.text('Make it my way'), matching: find.byType(TextButton));
+      // The outline is drawn 2 px inside the 48 px tap target.
+      final pillTop = tester.getRect(pill).top + 2;
+      expect(pillTop - tagsBaseline, greaterThanOrEqualTo(Rules.pitch - 4),
+          reason: 'a full line between the tags and the pill');
+
+      // The label still stands on a rule.
+      expect((baseline(find.text('Make it my way')) - tagsBaseline) % Rules.pitch, lessThan(0.5));
+    });
+  }
+
   testWidgets('every recipe drawing has a name, in English and Italian', (tester) async {
     for (final locale in AppLocalizations.supportedLocales) {
       final l = lookupAppLocalizations(locale);

@@ -300,8 +300,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       if (description?.isNotEmpty == true) Lines(description!, style: n.bodyItalic),
       if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      // No empty line before the actions: the row of drawings is centred in
-      // the two lines it takes, which leaves air enough above it.
+      // My own recipe: no empty line before the actions, the row of drawings
+      // is centred in the two lines it takes, which leaves air enough above
+      // it. Anyone else's: the "Make it my way" pill is taller than a line
+      // and its label stands on a rule, so it reaches up into the line above;
+      // an empty line keeps it off the text there.
+      if (!_isMine) const Gap(),
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
