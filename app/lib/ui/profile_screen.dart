@@ -175,7 +175,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
       PageTitle(profile.displayName, gap: false),
-      Lines('@${profile.username}', style: n.small),
       if (profile.bio?.isNotEmpty == true) ...[const Gap(), Lines(profile.bio!)],
       if (profile.tasteTags.isNotEmpty) ...[
         const Gap(),
