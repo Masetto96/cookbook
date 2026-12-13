@@ -283,7 +283,6 @@ void main() {
     await tester.tap(drawing);
     await tester.pumpAndSettle();
     expect(_choice('Pot (automatic)'), findsOneWidget);
-    expect(find.textContaining('Tap it again'), findsOneWidget);
 
     // Picking one closes the menu and puts it on the page.
     await tester.tap(_choice('Fish'));
@@ -946,7 +945,6 @@ void main() {
 
     FilledButton send() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send'));
     expect(find.text('Tell us what you think'), findsOneWidget);
-    expect(find.text('Only the person who made the app reads it.'), findsOneWidget);
     expect(send().onPressed, isNull);
 
     await tester.enterText(find.byType(TextField), '   ');

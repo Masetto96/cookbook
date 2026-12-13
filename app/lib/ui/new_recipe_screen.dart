@@ -126,8 +126,6 @@ class _NewRecipeScreenState extends State<NewRecipeScreen> {
       left: PageScroll(children: ways),
       right: PageScroll(children: [
         const Gap(2),
-        PencilNote(l.newRecipeNoteCheck),
-        const Gap(),
         PencilNote(l.newRecipeNoteWeb),
         const Gap(),
         PencilNote(l.newRecipeNotePrivacy),

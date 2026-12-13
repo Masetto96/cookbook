@@ -323,8 +323,6 @@ class _VoiceRecipeSheetState extends State<VoiceRecipeSheet> {
           LinearProgressIndicator(
             value: _clock.elapsedMilliseconds / maxVoiceRecording.inMilliseconds,
           ),
-          const SizedBox(height: 8),
-          Center(child: Text(l.voiceLimit, style: theme.textTheme.bodySmall)),
         ],
       _Phase.sending => [
           const SizedBox(height: 8),

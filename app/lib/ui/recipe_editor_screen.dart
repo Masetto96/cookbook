@@ -416,7 +416,6 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       _utensilChoices(l),
       const Gap(),
       SectionHeading(l.tags),
-      PencilNote(l.tagsHelper),
       WordToggles(
         options: [for (final t in RecipeTag.all) (t, recipeTagName(l, t))],
         selected: _tags,

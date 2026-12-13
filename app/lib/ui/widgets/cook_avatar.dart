@@ -196,6 +196,8 @@ class AvatarPicker extends StatefulWidget {
   final String initialColor;
   final void Function(String key, String color) onChanged;
 
+  /// Names of the two groups, for screen readers only: the drawings and
+  /// the ink dots speak for themselves on screen.
   final String drawingLabel;
   final String colorLabel;
 
@@ -259,9 +261,7 @@ class _AvatarPickerState extends State<AvatarPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final ink = avatarInk(context, _color);
-    final heading = text.titleSmall;
 
     final drawings = Wrap(
       spacing: 4,
@@ -320,13 +320,9 @@ class _AvatarPickerState extends State<AvatarPicker> {
           ),
           const SizedBox(height: 20),
         ],
-        Text(widget.drawingLabel, style: heading),
-        const SizedBox(height: 6),
-        drawings,
-        const SizedBox(height: 16),
-        Text(widget.colorLabel, style: heading),
-        const SizedBox(height: 6),
-        inks,
+        Semantics(container: true, explicitChildNodes: true, label: widget.drawingLabel, child: drawings),
+        const SizedBox(height: 20),
+        Semantics(container: true, explicitChildNodes: true, label: widget.colorLabel, child: inks),
       ],
     );
   }

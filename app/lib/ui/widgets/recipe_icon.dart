@@ -111,8 +111,6 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(l.recipeIconHelper, style: n.small.copyWith(color: n.pencil, height: 1.3)),
-                const SizedBox(height: 10),
                 RecipeIconPicker(
                   selected: widget.selected,
                   fallback: widget.fallback,
@@ -126,9 +124,12 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                 ),
                 if (widget.onColorChanged case final onColorChanged?) ...[
                   const SizedBox(height: 12),
-                  Text(l.avatarInk, style: n.small.copyWith(color: n.pencil, height: 1.3)),
-                  const SizedBox(height: 4),
-                  RecipeInkPicker(selected: widget.color, onChanged: onColorChanged),
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: l.avatarInk,
+                    child: RecipeInkPicker(selected: widget.color, onChanged: onColorChanged),
+                  ),
                 ],
               ],
             ),

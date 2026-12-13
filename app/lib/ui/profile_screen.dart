@@ -439,7 +439,6 @@ class _ProfileEditorState extends State<_ProfileEditor> {
       RuledField(controller: _bio, label: l.bio, hint: l.bioHint, minLines: 2, maxLines: null),
       const Gap(),
       SectionHeading(l.tastes),
-      PencilNote(l.tastesHelper),
       WordToggles(
         options: [for (final t in TasteTag.all) (t, tasteTagName(l, t))],
         selected: _tastes,
