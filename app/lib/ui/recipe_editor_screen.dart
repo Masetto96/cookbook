@@ -634,7 +634,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                     focusNode: focus,
                     controller: c,
                     style: s,
-                    strutStyle: strutFor(s),
+                    strutStyle: strutFor(context, s),
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
@@ -642,7 +642,11 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                       TextInputFormatter.withFunction(
                           (old, now) => now.text.isEmpty || int.parse(now.text) <= max ? now : old),
                     ],
-                    decoration: RuledInputBorder.decoration(style: s, notebook: n),
+                    decoration: RuledInputBorder.decoration(
+                      style: s,
+                      scaler: MediaQuery.textScalerOf(context),
+                      notebook: n,
+                    ),
                   ),
                 ),
               ),

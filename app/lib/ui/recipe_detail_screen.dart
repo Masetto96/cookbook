@@ -341,7 +341,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               TextSpan(text: forkNote!),
             ]),
             style: n.body,
-            strutStyle: strutFor(n.body),
+            strutStyle: strutFor(context, n.body),
           ),
         ),
       ],
@@ -596,7 +596,7 @@ class _FoldState extends State<_Fold> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
+                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(context, n.heading))),
                     const SizedBox(width: 6),
                     AnimatedRotation(
                       turns: _open ? 0.25 : 0,
@@ -663,7 +663,7 @@ class _Header extends StatelessWidget {
         ),
         Semantics(
           header: true,
-          child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
+          child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(context, title))),
         ),
         if (recipe.parent != null)
           OnRules(
