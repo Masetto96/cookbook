@@ -1,6 +1,6 @@
 # Opening the cookbook to everyone
 
-Date: 2026-12-14 · Status: draft, for Stefano's review
+Date: 2026-12-14 · Status: approved by Stefano in conversation (2026-12-14)
 Branch: `feature/open-sign-up`
 
 ## Why
@@ -83,8 +83,9 @@ day the doors open. Parts 1–3 are useful even before then.
   that the current app uses must keep working. In particular,
   `recipe_reports` inserts, `author_username` in recipe data and `username`
   in profiles stay, with new values. New columns are added, never renamed.
-- **Edge Functions are deployed by hand** (`supabase functions deploy`),
-  and that step goes in the release checklist.
+- **Edge Functions are deployed by hand** (`supabase functions deploy`).
+  This design adds none (moderation goes through the database), so only
+  `translate-recipe` needs redeploying after its small change.
 - **Resend's test sender only reaches `notify_email`**, which is Stefano. So
   the app can't email members; anything that tells the author something
   is shown in the app.
@@ -167,20 +168,21 @@ shape.
 who reported it and why, who wrote it, and two buttons: **Hide it** and
 **It's fine**.
 
-- Each button is a link to a **static page on the GitHub Pages site**
-  (for example `moderate.html`, served next to the web app). The link
-  carries a signed token: HMAC over the report and the action, keyed by a
-  secret held only by the database and the function, valid for about 30
-  days. The page shows the reported text and a confirm button. On the
-  free plan, Supabase Edge Functions can't serve HTML pages (they send it
-  as plain text without a paid custom domain), so the page can't live in
-  the function.
+- Each button is a link to a page **in the web app**,
+  `<app_url>/moderate?t=<token>`. `app_url` is the GitHub Pages address,
+  kept in a new Vault secret. The token is random, one per report, and
+  valid for 30 days. The page can be opened signed out. It shows the
+  reported text and a confirm button.
+  On the free plan, Supabase Edge Functions can't serve HTML pages (they
+  send it as plain text without a paid custom domain), so the page lives in
+  the app. The page calls two database functions that anyone holding a
+  valid token may call (`moderation_report(token)` and
+  `moderate(token, action, reason)`), so no Edge Function is needed.
 - **Opening the link only shows the page.** The action happens when
-  Stefano taps confirm, which POSTs the token to a new Edge Function,
-  `moderate`, that checks it and acts. This matters because email scanners
-  open links on their own (see Anti-goals).
-  *My call:* the signed token is enough, with no sign-in. The token only
-  works for that report, and it expires.
+  Stefano taps confirm. This matters because email scanners open links on
+  their own (see Anti-goals).
+  *My call:* the token is enough, with no sign-in. It only works for that
+  report, and it expires.
 - **Hide it** sets `hidden_at` and `hidden_reason` on the post and closes
   the report. **It's fine** closes the report and changes nothing else.
 - **The reason** (offensive, spam, illegal, other) is picked by Stefano on
@@ -194,7 +196,9 @@ who reported it and why, who wrote it, and two buttons: **Hide it** and
 
 - **A hidden recipe or comment** is visible only to its author, and doesn't
   appear in lists, search, "cooks like me" or counts for anyone else. RLS
-  and the views enforce this, not the app.
+  and the views enforce this, not the app. That includes saved
+  translations (`recipe_translations`) and the `translate-recipe` function,
+  which reads recipes with the service key and must skip hidden ones.
 - **The author sees the post marked** "Hidden by the moderator: offensive"
   (the reason in their language), with a line saying they can write to the
   contact address if they think it's a mistake. This is the EU Digital
@@ -212,7 +216,8 @@ has 20 recipes, 50 comments or 20 reports created in the last 24 hours. It
 counts existing rows, so it's not tracking. The app shows a friendly
 message, the same way it handles `banned_word`. *My call* on the numbers.
 
-**Word filter:** add French and Spanish words to `private.banned_words`.
+**Word filter:** French and Spanish words are already in the list
+(`20261208000009_word_filter_es_fr.sql`), so nothing to do here.
 
 ### Part 3: EU basics
 
@@ -270,7 +275,9 @@ message, the same way it handles `banned_word`. *My call* on the numbers.
 2. Check the hourly email limit in Supabase Auth → Rate Limits.
 3. Before part 4, tell current members their recipes will become visible
    to everyone, so they can tidy up or delete things first.
-4. Deploy the new `moderate` Edge Function after the merge.
+4. Add a Vault secret `app_url` (the GitHub Pages address, for example
+   `https://masetto96.github.io/cookbook`), and redeploy `translate-recipe`
+   after the merge.
 5. On opening day, turn off the "Before User Created" hook, after the
    names migration from part 4 has run.
 
@@ -280,8 +287,7 @@ message, the same way it handles `banned_word`. *My call* on the numbers.
   filter hidden rows, and the limit triggers.
 - Where "Delete my account" sits, and how the name step fits the router
   (`router.dart` redirects).
-- The look of the moderation confirmation page (plain HTML, notebook
-  colours).
+- The look of the moderation page (notebook style, like the other pages).
 - Splitting the work into commits and PRs, and whether parts 1–3 merge to
   `develop` before part 4.
 - Tests: RLS tests for hidden rows, limits, account deletion and reports;
