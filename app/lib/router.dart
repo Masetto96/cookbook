@@ -11,6 +11,7 @@ import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/leaving/unsaved_work.dart';
+import 'ui/legal_screens.dart';
 import 'ui/login_screen.dart';
 import 'ui/moderate_screen.dart';
 import 'ui/new_recipe_screen.dart';
@@ -61,7 +62,7 @@ Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void
     );
 
 /// Pages anyone can open, signed in or not, and never redirected.
-const _openPaths = {'/moderate'};
+const _openPaths = {'/moderate', '/privacy', '/rules'};
 
 /// All pages but the login live inside the notebook (its tabs and page).
 /// '/' is the notebook shut (its front cover), '/about' its back cover.
@@ -93,6 +94,9 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           body: SafeArea(child: ModerateScreen(token: s.uri.queryParameters['t'], action: s.uri.queryParameters['a'])),
         ),
       ),
+      // The privacy and rules pages: from the login screen and from About.
+      GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),
+      GoRoute(path: '/rules', builder: (_, __) => const RulesScreen()),
       ShellRoute(
         builder: (_, __, child) => NotebookShell(child: child),
         routes: [

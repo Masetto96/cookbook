@@ -321,5 +321,41 @@
   "moderateKeep": "Va bene così",
   "moderateUnhide": "Mostra di nuovo",
   "moderateDone": "Fatto.",
-  "moderateBadLink": "Questo link non funziona più. Forse è più vecchio di 30 giorni."
+  "moderateBadLink": "Questo link non funziona più. Forse è più vecchio di 30 giorni.",
+  "aboutPrivacy": "Privacy",
+  "aboutRules": "Regole",
+  "privacyTitle": "Privacy",
+  "rulesTitle": "Regole",
+  "privacyWhoHeading": "Chi è responsabile",
+  "privacyWho": "Responsabile dei tuoi dati è Stefano Scola, che fa questo ricettario. Per qualsiasi cosa sui tuoi dati scrivi a ricettario.cookbook.app@gmail.com.",
+  "privacyWhatHeading": "Cosa conserviamo",
+  "privacyWhat": "La tua email, il tuo nome, la tua bio, le ricette e i commenti che scrivi, chi segui, i tuoi preferiti e le sessioni di accesso sui tuoi dispositivi.\n\nQuando aggiungi una ricetta con la voce o da uno screenshot, viene elaborata per ricavarne il testo e poi buttata via. Non la conserviamo.",
+  "privacyHelpersHeading": "Chi ci aiuta",
+  "privacyHelpers": "Il ricettario funziona grazie a pochi servizi:\n• Supabase conserva i dati (nell'UE).\n• Groq o DeepInfra trasformano voce e screenshot in ricette (Stati Uniti).\n• DeepL traduce le ricette (Germania).\n• Google Gmail manda i codici di accesso.\n• Resend manda le email a chi cura il ricettario (Stati Uniti).\n• GitHub ospita l'app web e il file dell'app Android.",
+  "privacyVisibleHeading": "Chi può vederlo",
+  "privacyVisible": "Tutto ciò che pubblichi (ricette, commenti, nome e bio) è visibile a tutt* i membri. Non pubblicare nulla che vuoi tenere privato.",
+  "privacyKeepHeading": "Per quanto tempo lo conserviamo",
+  "privacyKeep": "Finché non elimini il tuo account. Puoi eliminarlo nell'app, oppure scrivici. Le copie delle tue ricette fatte da altri membri restano a loro.",
+  "privacyRightsHeading": "I tuoi diritti",
+  "privacyRights": "Puoi vedere, correggere, eliminare e scaricare i tuoi dati: scrivi a ricettario.cookbook.app@gmail.com e ti aiutiamo. Se pensi che i tuoi dati siano stati trattati male, puoi fare reclamo al Garante per la protezione dei dati personali o alla tua autorità di protezione dei dati.",
+  "privacyNoTrackingHeading": "Nessun tracciamento",
+  "privacyNoTracking": "Niente statistiche, niente pubblicità e nessun cookie, a parte quello che ti tiene conness*. Per questo non c'è nessun banner dei cookie.",
+  "rulesAge": "Devi avere almeno 16 anni per usare il ricettario.",
+  "rulesContent": "Condividi ricette e parole gentili. Niente di offensivo, di odio o illegale, e niente spam. Ricorda che tutto ciò che pubblichi è visibile a tutt* i membri.",
+  "rulesModeration": "Chi cura il ricettario può nascondere un contenuto che non rispetta queste regole: perché è offensivo, spam, illegale o comunque inadatto. Se qualcosa di tuo viene nascosto, lo vedrai insieme al motivo, e se non sei d'accordo puoi scriverci.",
+  "rulesReport": "Chiunque può segnalare una ricetta, un commento o un profilo: usa il pulsante di segnalazione e scegli un motivo.",
+  "rulesContact": "Domande, o qualcosa da dirci? Scrivi a ricettario.cookbook.app@gmail.com.",
+  "loginAccept": "Entrando accetti le {rules} e la pagina {privacy}.",
+  "@loginAccept": {
+    "placeholders": {
+      "rules": {
+        "type": "String"
+      },
+      "privacy": {
+        "type": "String"
+      }
+    }
+  },
+  "loginAcceptRules": "regole",
+  "loginAcceptPrivacy": "privacy"
 }

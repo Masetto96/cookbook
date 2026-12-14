@@ -510,7 +510,13 @@
   "nameIntro": "Your name is shown next to your recipes and comments. You can change it later.",
   "nameRequired": "Write a name.",
   "hiddenBy": "Hidden by the moderator: {reason}",
-  "@hiddenBy": {"placeholders": {"reason": {"type": "String"}}},
+  "@hiddenBy": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "hiddenAppeal": "Only you can see this. If you think it's a mistake, write to ricettario.cookbook.app@gmail.com.",
   "hiddenProfile": "Your name or bio was hidden. Change them and others will see your profile again.",
   "moderateTitle": "Moderation",
@@ -518,5 +524,41 @@
   "moderateKeep": "It's fine",
   "moderateUnhide": "Show it again",
   "moderateDone": "Done.",
-  "moderateBadLink": "This link no longer works. It may be older than 30 days."
+  "moderateBadLink": "This link no longer works. It may be older than 30 days.",
+  "aboutPrivacy": "Privacy",
+  "aboutRules": "Rules",
+  "privacyTitle": "Privacy",
+  "rulesTitle": "Rules",
+  "privacyWhoHeading": "Who is responsible",
+  "privacyWho": "The person responsible for your data is Stefano Scola, who makes this cookbook. For anything about your data, write to ricettario.cookbook.app@gmail.com.",
+  "privacyWhatHeading": "What we keep",
+  "privacyWhat": "Your email, your name, your bio, the recipes and comments you write, who you follow, your favorites, and the sign-in sessions on your devices.\n\nWhen you add a recipe by voice or from a screenshot, it is processed to make the text and then thrown away. We don't keep it.",
+  "privacyHelpersHeading": "Who helps us",
+  "privacyHelpers": "The cookbook works thanks to a few services:\n• Supabase keeps the data (in the EU).\n• Groq or DeepInfra turn voice and screenshots into recipes (United States).\n• DeepL translates recipes (Germany).\n• Google Gmail sends the sign-in codes.\n• Resend sends emails to the person who looks after the cookbook (United States).\n• GitHub hosts the web app and the Android app file.",
+  "privacyVisibleHeading": "Who can see it",
+  "privacyVisible": "Everything you post (recipes, comments, your name and bio) is visible to all members. Don't post anything you want to keep private.",
+  "privacyKeepHeading": "How long we keep it",
+  "privacyKeep": "Until you delete your account. You can delete it in the app, or write to us. Copies other members made of your recipes stay with them.",
+  "privacyRightsHeading": "Your rights",
+  "privacyRights": "You can see, correct, delete and download your data: write to ricettario.cookbook.app@gmail.com and we'll help. If you think your data was handled badly, you can complain to your data protection authority.",
+  "privacyNoTrackingHeading": "No tracking",
+  "privacyNoTracking": "No analytics, no ads, and no cookies except the one that keeps you signed in. That is why there is no cookie banner.",
+  "rulesAge": "You must be at least 16 to use the cookbook.",
+  "rulesContent": "Share recipes and kind words. Nothing offensive, hateful or illegal, and no spam. Remember that everything you post is visible to all members.",
+  "rulesModeration": "The person who looks after the cookbook may hide a post that breaks these rules: because it is offensive, spam, illegal, or otherwise not okay. If something of yours is hidden, you'll see that and why, and you can write to us if you disagree.",
+  "rulesReport": "Anyone can report a recipe, a comment or a profile: use the report button on it and pick a reason.",
+  "rulesContact": "Questions, or something to tell us? Write to ricettario.cookbook.app@gmail.com.",
+  "loginAccept": "By joining you accept the {rules} and the {privacy} page.",
+  "@loginAccept": {
+    "placeholders": {
+      "rules": {
+        "type": "String"
+      },
+      "privacy": {
+        "type": "String"
+      }
+    }
+  },
+  "loginAcceptRules": "rules",
+  "loginAcceptPrivacy": "privacy"
 }

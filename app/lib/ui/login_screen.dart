@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -278,6 +279,50 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       });
 
+  /// "By joining you accept the rules and the privacy page", the two names
+  /// being links. The sentence comes from one string per language, so each
+  /// keeps its own word order; the placeholders mark where the links go.
+  Widget _acceptLine(AppLocalizations l) => Builder(builder: (context) {
+        final n = context.notebook;
+        const rules = '\u0001', privacy = '\u0002';
+        // Dart's split drops what it splits on, so walk the matches instead.
+        final sentence = l.loginAccept(rules, privacy);
+        final parts = <String>[];
+        var from = 0;
+        for (final m in RegExp('[$rules$privacy]').allMatches(sentence)) {
+          parts..add(sentence.substring(from, m.start))..add(m[0]!);
+          from = m.end;
+        }
+        parts.add(sentence.substring(from));
+        InlineSpan link(String label, String path) => WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: TextButton(
+                onPressed: () => context.push(path),
+                style: TextButton.styleFrom(
+                  foregroundColor: n.pencil,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  minimumSize: const Size(0, 48),
+                ),
+                child: Text(label, style: n.small.copyWith(color: n.pencil, decoration: TextDecoration.underline)),
+              ),
+            );
+        return Text.rich(
+          TextSpan(
+            style: n.small,
+            children: [
+              for (final p in parts)
+                if (p == rules)
+                  link(l.loginAcceptRules, '/rules')
+                else if (p == privacy)
+                  link(l.loginAcceptPrivacy, '/privacy')
+                else
+                  TextSpan(text: p),
+            ],
+          ),
+        );
+      });
+
   /// The sign-in, written on the cover next to the label.
   Widget _form(AppLocalizations l, {required bool wide}) => Builder(builder: (context) {
         final n = context.notebook;
@@ -359,6 +404,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 _link(l.loginResend, () => _sendCode(again: true)),
                 _link(l.loginOtherEmail, _otherEmail),
               ],
+              const Gap(),
+              _acceptLine(l),
             ])
               OnRules(child: c),
           ],
