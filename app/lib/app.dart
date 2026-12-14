@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/name_screen.dart';
 import 'ui/page_language.dart';
 import 'ui/password_screen.dart';
 import 'ui/session.dart';
@@ -45,8 +46,7 @@ class _CookbookAppState extends State<CookbookApp> {
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn) {
         _loadLocale();
-        reloadMyProfile();
-        offerPasswordIfNeeded(_router, const SupabasePasswordAccount());
+        _afterSignIn();
       }
       if (state.event == AuthChangeEvent.signedOut) {
         appLocale.value = null;
@@ -54,6 +54,15 @@ class _CookbookAppState extends State<CookbookApp> {
         myProfileFailed.value = false;
       }
     });
+  }
+
+  /// A new member is asked for a name first (which then offers the password);
+  /// everyone else goes straight to the password offer.
+  Future<void> _afterSignIn() async {
+    await reloadMyProfile();
+    await askForNameIfNeeded(_router);
+    if (myProfile.value?.nameChosen == false) return;
+    offerPasswordIfNeeded(_router, const SupabasePasswordAccount());
   }
 
   Future<void> _loadLocale() async {

@@ -24,6 +24,9 @@ class Profile {
   /// How they like to cook: keys from [TasteTag.all], in that order.
   final List<String> tasteTags;
 
+  /// Whether the person picked their name (false: still the placeholder).
+  final bool nameChosen;
+
   const Profile({
     required this.id,
     required this.username,
@@ -33,6 +36,7 @@ class Profile {
     this.avatarColor = 'ink',
     this.preferredLocale = 'it',
     this.tasteTags = const [],
+    this.nameChosen = true,
   });
 
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
@@ -44,6 +48,7 @@ class Profile {
         avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         preferredLocale: (m['preferred_locale'] as String?) ?? 'it',
         tasteTags: _known(m['taste_tags'], TasteTag.all),
+        nameChosen: m['name_chosen'] as bool? ?? true,
       );
 }
 

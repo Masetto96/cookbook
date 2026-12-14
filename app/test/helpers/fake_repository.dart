@@ -194,10 +194,19 @@ class FakeRepository extends Repository {
     String? avatarColor,
     String? preferredLocale,
     List<String>? tasteTags,
+    bool? nameChosen,
   }) async {
+    if (updateError != null) throw updateError!;
+    if (displayName != null) nameUpdates.add((displayName, nameChosen));
     if (tasteTags != null) myTastes = tasteTags;
     if (avatarKey != null || avatarColor != null) savedAvatar = (avatarKey, avatarColor);
   }
+
+  /// Each name saved with [updateMyProfile], with the nameChosen sent along.
+  final nameUpdates = <(String, bool?)>[];
+
+  /// When set, [updateMyProfile] throws it.
+  Object? updateError;
 
   /// The drawing and ink last saved on my page, if any.
   (String?, String?)? savedAvatar;

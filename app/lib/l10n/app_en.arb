@@ -496,5 +496,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "nameTitle": "What should we call you?",
+  "nameIntro": "Your name is shown next to your recipes and comments. You can change it later.",
+  "nameRequired": "Write a name."
 }

@@ -300,5 +300,8 @@
   "translatedFrom": "{language, select, en{Traducida del inglés} it{Traducida del italiano} es{Traducida del español} fr{Traducida del francés} other{Traducida}}",
   "showOriginal": "ver el original",
   "translationSameLanguage": "Esta receta ya está en español.",
-  "translationUnavailable": "La traducción no está disponible ahora. Vuelve a intentarlo más tarde."
+  "translationUnavailable": "La traducción no está disponible ahora. Vuelve a intentarlo más tarde.",
+  "nameTitle": "¿Cómo te llamamos?",
+  "nameIntro": "Tu nombre aparece junto a tus recetas y comentarios. Puedes cambiarlo más tarde.",
+  "nameRequired": "Escribe un nombre."
 }

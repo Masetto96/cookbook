@@ -45,6 +45,7 @@ class Repository {
     String? avatarColor,
     String? preferredLocale,
     List<String>? tasteTags,
+    bool? nameChosen,
   }) async {
     await _db.from('profiles').update({
       if (displayName != null) 'display_name': displayName,
@@ -53,6 +54,7 @@ class Repository {
       if (avatarColor != null) 'avatar_color': avatarColor,
       if (preferredLocale != null) 'preferred_locale': preferredLocale,
       if (tasteTags != null) 'taste_tags': tasteTags,
+      if (nameChosen != null) 'name_chosen': nameChosen,
     }).eq('id', myId);
   }
 

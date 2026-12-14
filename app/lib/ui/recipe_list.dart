@@ -275,13 +275,13 @@ List<RecipeCard> filterRecipes(Iterable<RecipeCard> recipes, String query) {
   return [for (final r in recipes) if (_hasAll(r, words)) r];
 }
 
-/// The [people] whose name or username holds every word of [query],
+/// The [people] whose name holds every word of [query],
 /// ignoring case and accents, in their order. A blank query keeps everyone.
 List<PersonResult> filterPeople(Iterable<PersonResult> people, String query) {
   final words = _filterWords(query);
   return [
     for (final p in people)
-      if (words.every(foldForFilter('${p.displayName} ${p.username}').contains)) p,
+      if (words.every(foldForFilter(p.displayName).contains)) p,
   ];
 }
 
