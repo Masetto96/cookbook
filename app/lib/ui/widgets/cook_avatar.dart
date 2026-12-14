@@ -23,6 +23,7 @@ const avatarKeys = [
   'broccoli',
   'carrot',
   'olives',
+  'apple',
 ];
 
 /// The name of an avatar drawing (one of [avatarKeys]), in the app's language.
@@ -40,6 +41,7 @@ String avatarLabel(AppLocalizations l, String key) => switch (key) {
       'broccoli' => l.avatarBroccoli,
       'carrot' => l.avatarCarrot,
       'olives' => l.avatarOlives,
+      'apple' => l.avatarApple,
       _ => key,
     };
 
@@ -243,6 +245,7 @@ class AvatarPicker extends StatefulWidget {
     'broccoli': 'Broccoli',
     'carrot': 'Carrot',
     'olives': 'Olives',
+    'apple': 'Apple',
   };
 
   static const defaultColorNames = {

@@ -23,17 +23,17 @@ Finder _option(String label) =>
     find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true && w.properties.label == label);
 
 void main() {
-  test('thirteen drawings to pick from, each with a name in the four languages', () {
+  test('fourteen drawings to pick from, each with a name in the four languages', () {
     expect(avatarKeys, [
       // The first five keep their place: a cook's ring is drawn from it.
       'spoon', 'whisk', 'moka', 'lemon', 'garlic',
-      'tomato', 'chili', 'mushroom', 'cheese', 'rolling_pin', 'broccoli', 'carrot', 'olives',
+      'tomato', 'chili', 'mushroom', 'cheese', 'rolling_pin', 'broccoli', 'carrot', 'olives', 'apple',
     ]);
     expect(AvatarPicker.defaultDrawingNames.keys, avatarKeys);
     for (final locale in AppLocalizations.supportedLocales) {
       final l = lookupAppLocalizations(locale);
       final names = {for (final k in avatarKeys) avatarLabel(l, k)};
-      expect(names, hasLength(avatarKeys.length), reason: '${locale.languageCode}: 13 different names');
+      expect(names, hasLength(avatarKeys.length), reason: '${locale.languageCode}: 14 different names');
       expect(names.intersection(avatarKeys.toSet()), isEmpty, reason: '${locale.languageCode}: no raw keys');
     }
     expect(avatarLabel(lookupAppLocalizations(const Locale('en')), 'cleaver'), 'cleaver');
