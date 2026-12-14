@@ -20,6 +20,8 @@
 --    the request comes from the API (current_user = 'authenticated').
 --  * Daily limits: 20 recipes, 50 comments, 20 reports in a rolling 24 hours
 --    per member, counted from the rows' own created_at (nothing is tracked).
+--    Members can't set created_at on recipes and comments (the same trigger
+--    dates them now), so they can't back-date posts to dodge the limit.
 --    Over the limit: error 'daily_limit', detail recipes|comments|reports.
 
 -- ---------------------------------------------------------------------------
@@ -48,7 +50,8 @@ create table private.hidden_profiles (
 revoke all on private.hidden_profiles from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Members can't set the moderation columns
+-- Members can't set the moderation columns, nor when a post was made (the
+-- daily limits count created_at, so back-dating would dodge them)
 -- ---------------------------------------------------------------------------
 
 create function private.keep_moderation_columns()
@@ -61,9 +64,11 @@ begin
     if tg_op = 'INSERT' then
       new.hidden_at := null;
       new.hidden_reason := null;
+      new.created_at := now();
     else
       new.hidden_at := old.hidden_at;
       new.hidden_reason := old.hidden_reason;
+      new.created_at := old.created_at;
     end if;
   end if;
   return new;

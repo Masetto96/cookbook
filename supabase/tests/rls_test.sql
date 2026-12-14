@@ -1611,21 +1611,46 @@ delete from net.sent;
 set role authenticated;
 select t.login('00000000-0000-0000-0000-0000000000c1');
 do $$ begin
-  for i in 1..20 loop insert into public.recipes (title) values ('Ricetta ' || i); end loop;
+  for i in 1..19 loop insert into public.recipes (title) values ('Ricetta ' || i); end loop;
 end $$;
+-- A client can't dodge the limit by saying when a post was made.
+insert into public.recipes (id, title, created_at)
+values ('30000000-0000-0000-0000-0000000000c1', 'Ricetta 20', '2000-01-01');
+select t.ok((select created_at > now() - interval '1 minute' from public.recipes
+              where id = '30000000-0000-0000-0000-0000000000c1'),
+            'a new recipe is dated now, whatever the client sends');
 select t.ok((select count(*) = 20 from public.recipes where author_id = '00000000-0000-0000-0000-0000000000c1'),
             '20 recipes in a day are fine');
 select t.limited($$insert into public.recipes (title) values ('Ventunesima')$$, 'recipes',
                  'the 21st recipe in 24 hours is refused');
+update public.recipes set created_at = '2000-01-01'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+select t.ok((select bool_and(created_at > now() - interval '1 minute') from public.recipes
+              where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            'members cannot back-date their recipes');
+select t.limited($$insert into public.recipes (title) values ('Ventunesima')$$, 'recipes',
+                 'still refused after trying to back-date');
 do $$ begin
-  for i in 1..50 loop
+  for i in 1..49 loop
     insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Commento ' || i);
   end loop;
 end $$;
+insert into public.comments (id, recipe_id, body, created_at)
+values ('31000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-000000000002', 'Commento 50', '2000-01-01');
+select t.ok((select created_at > now() - interval '1 minute' from public.comments
+              where id = '31000000-0000-0000-0000-0000000000c1'),
+            'a new comment is dated now, whatever the client sends');
 select t.ok((select count(*) = 50 from public.comments where author_id = '00000000-0000-0000-0000-0000000000c1'),
             '50 comments in a day are fine');
 select t.limited($$insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Troppi')$$,
                  'comments', 'the 51st comment in 24 hours is refused');
+update public.comments set created_at = '2000-01-01'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+select t.ok((select bool_and(created_at > now() - interval '1 minute') from public.comments
+              where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            'members cannot back-date their comments');
+select t.limited($$insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Troppi')$$,
+                 'comments', 'still refused after trying to back-date');
 do $$ begin
   for i in 1..20 loop
     insert into public.reports (kind, target_id, reason)
