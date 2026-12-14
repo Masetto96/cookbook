@@ -97,7 +97,8 @@ abstract final class TasteTag {
 abstract final class RecipeIcons {
   static const all = [
     'pot', 'pasta', 'soup', 'bread', 'pizza', 'fish', //
-    'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar',
+    'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar', //
+    'rice', 'legumes', 'ovendish', 'greens', 'burger', 'saucepan',
   ];
 
   static String fallback(String kind) => kind == RecipeKind.sweet ? 'cake' : 'pot';

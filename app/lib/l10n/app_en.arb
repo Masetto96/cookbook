@@ -302,6 +302,12 @@
   "recipeIconBiscuits": "Biscuits",
   "recipeIconTart": "Tart",
   "recipeIconJar": "Jar",
+  "recipeIconRice": "Rice",
+  "recipeIconLegumes": "Pulses",
+  "recipeIconOvenDish": "Oven dish",
+  "recipeIconGreens": "Greens",
+  "recipeIconBurger": "Burger",
+  "recipeIconSaucepan": "Saucepan",
   "recipeIconChange": "Change the drawing",
   "recipeIconAutomatic": "{name} (automatic)",
   "@recipeIconAutomatic": {

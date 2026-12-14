@@ -20,6 +20,12 @@ String recipeIconLabel(AppLocalizations l, String key) => switch (key) {
       'biscuits' => l.recipeIconBiscuits,
       'tart' => l.recipeIconTart,
       'jar' => l.recipeIconJar,
+      'rice' => l.recipeIconRice,
+      'legumes' => l.recipeIconLegumes,
+      'ovendish' => l.recipeIconOvenDish,
+      'greens' => l.recipeIconGreens,
+      'burger' => l.recipeIconBurger,
+      'saucepan' => l.recipeIconSaucepan,
       _ => key,
     };
 
@@ -50,7 +56,7 @@ class RecipeIcon extends StatelessWidget {
 }
 
 /// The recipe's drawing, big, with a pencil mark: tapping it opens a menu of
-/// the twelve to pick from ([RecipeIconPicker]); picking one closes it.
+/// them all to pick from ([RecipeIconPicker]); picking one closes it.
 /// Faint while it is the automatic one ([selected] null, showing [fallback]).
 /// Drawn in [color] (a key of [RecipeIconColors.all]; null for ink); with
 /// [onColorChanged] the menu also offers the inks ([RecipeInkPicker]), and
@@ -103,9 +109,11 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          // 8 at the sides: with the menu's own margin, six still fit a row
+          // on the narrowest phone (320 wide).
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
           child: SizedBox(
-            // Six to a row: the drawings are 46 each, 2 apart; the inks 48.
+            // Six to a row: drawings and inks are 48 each.
             width: 6 * 48,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,7 +189,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
   }
 }
 
-/// Pick the recipe's drawing from the twelve. The chosen one is circled in
+/// Pick the recipe's drawing from [RecipeIcons.all]. The chosen one is circled in
 /// ink; tapping it again goes back to automatic ([selected] null), where the
 /// kind's default ([fallback]) is circled faintly. With [autofocus], the
 /// circled one takes the focus when it appears. The drawings are in [color]
@@ -206,7 +214,6 @@ class RecipeIconPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Wrap(
-      spacing: 2,
       runSpacing: 12,
       children: [
         for (final (i, key) in RecipeIcons.all.indexed)

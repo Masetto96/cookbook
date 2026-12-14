@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cookbook/ui/about_screen.dart';
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/recipe_draft.dart';
@@ -147,8 +149,67 @@ void main() {
     for (final locale in AppLocalizations.supportedLocales) {
       final l = lookupAppLocalizations(locale);
       final names = {for (final k in RecipeIcons.all) recipeIconLabel(l, k)};
-      expect(names, hasLength(RecipeIcons.all.length), reason: '${locale.languageCode}: 12 different names');
+      expect(names, hasLength(RecipeIcons.all.length), reason: '${locale.languageCode}: 18 different names');
       expect(names.intersection(RecipeIcons.all.toSet()), isEmpty, reason: 'no raw keys');
+    }
+  });
+
+  test('eighteen recipe drawings, each a small line drawing', () {
+    expect(RecipeIcons.all, [
+      // New ones go at the end.
+      'pot', 'pasta', 'soup', 'bread', 'pizza', 'fish', 'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar',
+      'rice', 'legumes', 'ovendish', 'greens', 'burger', 'saucepan',
+    ]);
+    for (final k in RecipeIcons.all) {
+      final svg = File('assets/recipe_icons/$k.svg').readAsStringSync();
+      expect(svg, contains('viewBox="0 0 48 48"'), reason: k);
+      expect(svg, contains('stroke-width="2.5"'), reason: k);
+      expect(svg, isNot(contains('fill="#')), reason: '$k: lines only');
+      expect(svg.length, lessThan(4000), reason: '$k: small');
+    }
+  });
+
+  testWidgets('a drawing this app does not know is shown as the pot, an unknown ink as ink', (tester) async {
+    await tester.pumpWidget(_app(const RecipeIcon('sushi', colorKey: 'neon')));
+    final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+    expect(_asset(svg), 'assets/recipe_icons/pot.svg');
+    expect(svg.colorFilter, const ColorFilter.mode(Palette.twilightIndigo, BlendMode.srcIn));
+    expect(tester.takeException(), isNull);
+
+    // The editor's menu opens on it all the same: nothing circled, anything can be picked.
+    String? selected = 'sushi';
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeIconMenu(
+        selected: selected,
+        fallback: 'pot',
+        color: 'neon',
+        onChanged: (key) => setState(() => selected = key),
+        onColorChanged: (_) {},
+      ),
+    )));
+    await tester.tap(_choice('Change the drawing'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(_choice('Saucepan'));
+    await tester.pumpAndSettle();
+    expect(selected, 'saucepan');
+  });
+
+  testWidgets('the drawing menu shows eighteen drawings, six to a row, on a small phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(RecipeIconMenu(selected: 'rice', fallback: 'pot', onChanged: (_) {})));
+    await tester.tap(_choice('Change the drawing'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final l = lookupAppLocalizations(const Locale('en'));
+    final rects = [for (final k in RecipeIcons.all) tester.getRect(_choice(recipeIconLabel(l, k)))];
+    expect({for (final r in rects) r.top}, hasLength(3), reason: 'three rows');
+    for (final r in rects) {
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(320));
+      expect(r.height, greaterThanOrEqualTo(44));
     }
   });
 
@@ -168,7 +229,7 @@ void main() {
 
     // Nothing chosen: the kind's drawing is the automatic one.
     expect(_choice('Cake (automatic)'), findsOneWidget);
-    expect(find.byType(SvgPicture), findsNWidgets(12));
+    expect(find.byType(SvgPicture), findsNWidgets(18));
 
     await tester.tap(_choice('Tart'));
     await tester.pump();
@@ -270,7 +331,7 @@ void main() {
     expect(find.text('From a link'), findsNothing);
     expect(find.text('Drawing'), findsNothing, reason: 'no section of drawings on the page');
 
-    // Only the drawing itself, faint; the twelve are behind it.
+    // Only the drawing itself, faint; the eighteen are behind it.
     final drawing = _choice('Change the drawing');
     expect(drawing, findsOneWidget);
     expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
