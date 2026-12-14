@@ -104,7 +104,8 @@ abstract final class TasteTag {
 abstract final class RecipeIcons {
   static const all = [
     'pot', 'pasta', 'soup', 'bread', 'pizza', 'fish', //
-    'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar',
+    'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar', //
+    'rice', 'legumes', 'ovendish', 'greens', 'burger', 'saucepan',
   ];
 
   static String fallback(String kind) => kind == RecipeKind.sweet ? 'cake' : 'pot';
@@ -114,7 +115,10 @@ abstract final class RecipeIcons {
 /// A recipe without one is drawn in [RecipeIconColors.ink], the notebook's.
 abstract final class RecipeIconColors {
   static const ink = 'ink';
-  static const all = [ink, 'tomato', 'basil', 'saffron', 'plum', 'olive'];
+  static const all = [
+    ink, 'tomato', 'basil', 'saffron', 'plum', 'olive', //
+    'berry', 'paprika', 'cocoa', 'sea', 'blueberry', 'lavender',
+  ];
 }
 
 /// Values of recipes.utensils: a fixed set (checked by the database).
@@ -154,11 +158,14 @@ class RecipeCard {
   /// (1 to [maxTotalMinutes]); null when the author didn't say.
   final int? totalMinutes;
 
-  /// A key from [RecipeIcons.all], or null to use the kind's default.
+  /// The chosen drawing, or null to use the kind's default. Usually a key of
+  /// [RecipeIcons.all], but it may be one this app doesn't know (saved by a
+  /// newer one), kept so a save doesn't erase it: draw [iconKey] instead.
   final String? icon;
 
-  /// The ink its drawing is in: a key from [RecipeIconColors.all], never
-  /// [RecipeIconColors.ink]; null for the notebook's ink.
+  /// The ink its drawing is in, never [RecipeIconColors.ink]; null for the
+  /// notebook's ink. Like [icon], it may be a key this app doesn't know:
+  /// it is drawn in ink.
   final String? iconColor;
 
   /// Keys from [Utensil.all], in the author's order.
@@ -222,10 +229,10 @@ class RecipeCard {
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
         totalMinutes: validTotalMinutes(m['total_minutes']),
-        icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
-        iconColor: RecipeIconColors.all.contains(m['icon_color']) && m['icon_color'] != RecipeIconColors.ink
-            ? m['icon_color'] as String
-            : null,
+        // Kept even when this app doesn't know them (a newer one saved them):
+        // they are drawn as the pot, in ink, and an edit here doesn't erase them.
+        icon: _key(m['icon']),
+        iconColor: m['icon_color'] == RecipeIconColors.ink ? null : _key(m['icon_color']),
         utensils: [
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,
@@ -265,7 +272,9 @@ class RecipeCard {
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.
-  String get iconKey => icon ?? RecipeIcons.fallback(kind);
+  /// The drawing to show: [icon], or the kind's default when there is none
+  /// or this app doesn't know it.
+  String get iconKey => RecipeIcons.all.contains(icon) ? icon! : RecipeIcons.fallback(kind);
 }
 
 /// One free-text ingredient line, e.g. "200 g farina" or "sale q.b.".
@@ -395,3 +404,6 @@ class CookSuggestion {
         sharedTags: _known(m['shared_tags'], TasteTag.all),
       );
 }
+
+/// [v] when it is a key (a non-empty string), else null.
+String? _key(Object? v) => v is String && v.isNotEmpty ? v : null;

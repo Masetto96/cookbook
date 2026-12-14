@@ -12,6 +12,7 @@ import 'session.dart';
 import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
+import 'widgets/recipe_icon.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
@@ -328,14 +329,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
     }
   }
 
-  Map<String, String> _inkNames(AppLocalizations l) => {
-        'ink': l.inkInk,
-        'tomato': l.inkTomato,
-        'basil': l.inkBasil,
-        'saffron': l.inkSaffron,
-        'plum': l.inkPlum,
-        'olive': l.inkOlive,
-      };
+  Map<String, String> _inkNames(AppLocalizations l) => {for (final key in avatarColors.keys) key: inkLabel(l, key)};
 
   /// The drawings and inks, starting from what is picked so far.
   Widget _picker(AppLocalizations l, {required bool preview, double choiceSize = 52}) => AvatarPicker(

@@ -314,9 +314,21 @@ update public.profiles set avatar_key = 'olives'
 select t.ok((select avatar_key = 'olives' from public.profiles
               where id = '00000000-0000-0000-0000-00000000000a'), 'user picks one of the later drawings');
 select t.ok((select pg_get_constraintdef(oid) ~ all (array['spoon','whisk','moka','lemon','garlic','tomato',
-               'chili','mushroom','cheese','rolling_pin','broccoli','carrot','olives'])
+               'chili','mushroom','cheese','rolling_pin','broccoli','carrot','olives','apple'])
                from pg_constraint where conname = 'profiles_avatar_key_check'),
-            'the thirteen drawings are allowed');
+            'the fourteen drawings are allowed');
+
+-- The apple and the six later inks (migration 20261214000019).
+update public.profiles set avatar_key = 'apple', avatar_color = 'lavender'
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select avatar_key = 'apple' and avatar_color = 'lavender' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'), 'the apple and a later ink can be picked');
+select t.ok((select pg_get_constraintdef(oid) ~ all (array['ink','tomato','basil','saffron','plum','olive',
+               'berry','paprika','cocoa','sea','blueberry','lavender'])
+               from pg_constraint where conname = 'profiles_avatar_color_check'),
+            'the twelve inks are allowed for avatars');
+select t.fails($$update public.profiles set avatar_color = 'neon'
+                  where id = '00000000-0000-0000-0000-00000000000a'$$, 'an unknown ink is refused');
 
 update public.profiles set avatar_key = 'whisk', avatar_color = 'basil'
  where id = '00000000-0000-0000-0000-00000000000a';
@@ -391,7 +403,7 @@ update public.recipes set icon = null where id = '10000000-0000-0000-0000-000000
 select t.ok((select icon is null from public.recipes
               where id = '10000000-0000-0000-0000-00000000000a'), 'icon can be set back to null');
 delete from public.recipes where id = '10000000-0000-0000-0000-00000000000a';
-select t.fails($$insert into public.recipes (title, icon) values ('x', 'burger')$$, 'unknown icon rejected');
+select t.fails($$insert into public.recipes (title, icon) values ('x', 'sushi')$$, 'unknown icon rejected');
 select t.fails($$insert into public.recipes (title, icon) values ('x', 'Pizza')$$, 'icon keys are case-sensitive');
 select t.fails($$insert into public.recipes (title, icon) values ('x', '')$$, 'empty icon rejected');
 select t.fails($$update public.recipes set icon = 'spoon'
@@ -399,9 +411,10 @@ select t.fails($$update public.recipes set icon = 'spoon'
 insert into public.recipes (title, icon)
 select 'Icon test ' || k, k
   from unnest(array['pot','pasta','soup','bread','pizza','fish','meat',
-                    'salad','cake','biscuits','tart','jar']) k;
-select t.ok((select count(distinct icon) = 12 from public.recipes where title like 'Icon test %'),
-            'all 12 icon keys accepted');
+                    'salad','cake','biscuits','tart','jar',
+                    'rice','legumes','ovendish','greens','burger','saucepan']) k;
+select t.ok((select count(distinct icon) = 18 from public.recipes where title like 'Icon test %'),
+            'all 18 icon keys accepted');
 delete from public.recipes where title like 'Icon test %';
 select t.ok((select icon = 'pizza' from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon');
@@ -427,9 +440,10 @@ select t.fails($$insert into public.recipes (title, icon_color) values ('x', 'To
 select t.fails($$insert into public.recipes (title, icon_color) values ('x', '')$$, 'empty icon_color rejected');
 insert into public.recipes (title, icon_color)
 select 'Ink test ' || k, k
-  from unnest(array['ink','tomato','basil','saffron','plum','olive']) k;
-select t.ok((select count(distinct icon_color) = 6 from public.recipes where title like 'Ink test %'),
-            'all 6 inks accepted');
+  from unnest(array['ink','tomato','basil','saffron','plum','olive',
+                    'berry','paprika','cocoa','sea','blueberry','lavender']) k;
+select t.ok((select count(distinct icon_color) = 12 from public.recipes where title like 'Ink test %'),
+            'all 12 inks accepted');
 delete from public.recipes where title like 'Ink test %';
 select t.ok((select icon = 'pizza' from public.search_recipes('pizza')), 'search_recipes returns icon');
 
