@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cookbook/ui/widgets/paper.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,12 @@ void main() {
       maxLines: null,
       style: _style,
       strutStyle: Ruling.strut(_style),
-      decoration: RuledInputBorder.decoration(style: _style, bleed: 20, helperText: 'help'),
+      decoration: RuledInputBorder.decoration(
+        style: _style,
+        scaler: TextScaler.noScaling,
+        bleed: 20,
+        helperText: 'help',
+      ),
     )));
 
     final pitch = Ruling.pitch(_style);
@@ -143,4 +150,66 @@ void main() {
     final eye = tester.getCenter(find.byIcon(Icons.visibility_outlined)).dy;
     expect(eye, closeTo(text, 1));
   });
+
+  // The phone's text size enlarges (or shrinks) the line height with the
+  // letters: a field's second line then drifted off the page's rules (32 px
+  // lines on 28 px rules at 1.15x), and its own rules with it.
+  for (final scale in [0.85, 1.15, 1.5, 2.0]) {
+    testWidgets('text at ${scale}x: every line of a field and of wrapped text stands on a page rule', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_app(SizedBox(
+        width: 300,
+        height: 700,
+        child: RuledPaper(
+          child: PageScroll(
+            sides: (left: 0, right: 0),
+            children: [
+              RuledField(controller: TextEditingController(text: 'one\ntwo\nthree'), style: _style, maxLines: null),
+              const Lines('Beat the yolks with the sugar until pale and fluffy, then fold in the whites',
+                  style: _style),
+            ],
+          ),
+        ),
+      )));
+      const pitch = Rules.pitch;
+      final paperTop = tester.getTopLeft(find.byType(RuledPaper)).dy;
+      void onRule(double baseline, String what) {
+        final off = (baseline - paperTop - Rules.baseline) % pitch;
+        expect(math.min(off, pitch - off), lessThan(0.5), reason: '$what stands on a rule');
+      }
+
+      // The field: its first baseline on a rule, every line whole rules tall.
+      final editable = tester.allRenderObjects.whereType<RenderEditable>().single;
+      final editableTop = editable.localToGlobal(Offset.zero).dy;
+      onRule(
+          editableTop + editable.computeDistanceToActualBaseline(TextBaseline.alphabetic), 'the field\'s first line');
+      final line = editable.size.height / 3;
+      expect(line % pitch, closeTo(0, 0.01), reason: 'a line of the field is $line px, not whole rules');
+
+      // Its own rules on the page's, one under each line.
+      final scaler = MediaQuery.textScalerOf(tester.element(find.byType(EditableText)));
+      final field = tester.getRect(find.byType(InputDecorator));
+      final rules = Ruling.rules(_style, field.top, field.bottom, scaler: scaler).toList();
+      expect(rules, hasLength(3));
+      for (final y in rules) {
+        final off = (y - 0.5 - paperTop - Rules.rule) % pitch;
+        expect(math.min(off, pitch - off), lessThan(1), reason: 'the field\'s rule at $y is on a page rule');
+      }
+
+      // Wrapped text: every line on a rule.
+      final paragraph = tester
+          .renderObjectList<RenderParagraph>(find.byType(RichText))
+          .singleWhere((p) => p.text.toPlainText().startsWith('Beat'));
+      final all = TextSelection(baseOffset: 0, extentOffset: paragraph.text.toPlainText().length);
+      final lines = {for (final b in paragraph.getBoxesForSelection(all)) b.top.roundToDouble()}.length;
+      expect(lines, greaterThan(1), reason: 'the text wraps');
+      final top = paragraph.localToGlobal(Offset.zero).dy;
+      final first = top + paragraph.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+      final step = paragraph.size.height / lines;
+      for (var i = 0; i < lines; i++) {
+        onRule(first + i * step, 'line ${i + 1} of the wrapped text');
+      }
+    });
+  }
 }

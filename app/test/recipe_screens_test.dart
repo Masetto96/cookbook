@@ -1000,7 +1000,7 @@ void main() {
         expect(tester.takeException(), isNull);
         // (The page's small time boxes rule out the whole-page guideline.)
         final words = find.descendant(of: find.byType(WordToggles), matching: find.byType(TextButton));
-        expect(words, findsNWidgets(9));
+        expect(words, findsNWidgets(RecipeTag.all.length));
         for (final e in words.evaluate()) {
           expect(e.size!.height, greaterThanOrEqualTo(44));
           expect(e.size!.width, greaterThanOrEqualTo(44));

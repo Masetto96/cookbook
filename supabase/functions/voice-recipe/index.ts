@@ -14,9 +14,10 @@
 // Privacy: audio and transcript live only in this request's memory. Nothing is
 // written to storage, the database or the logs (only error codes are logged).
 
-import { pickProvider, type Provider } from "../_shared/provider.ts";
-import { callProvider, CORS, Fail, json, requireUser, structureDraft } from "../_shared/server.ts";
-import { parseLanguage, systemPrompt, type VoiceLanguage, whisperPrompt } from "./prompts.ts";
+import { pickProvider } from "../_shared/provider.ts";
+import { CORS, Fail, json, requireUser } from "../_shared/server.ts";
+import { structure, transcribe } from "./pipeline.ts";
+import { parseLanguage, type VoiceLanguage } from "./prompts.ts";
 import { MAX_AUDIO_BYTES, whisperFileName } from "./schema.ts";
 
 // All provider calls of one request share this budget: Supabase gives up on a
@@ -51,32 +52,6 @@ async function readAudio(
   const name = whisperFileName(file.type, file.name);
   if (!name) throw new Fail(400, "no_audio", "Unsupported audio format.");
   return { file, name, language: parseLanguage(form.get("language")) };
-}
-
-async function transcribe(
-  file: File,
-  name: string,
-  p: Provider,
-  language: VoiceLanguage | null,
-  deadline: AbortSignal,
-): Promise<string> {
-  const form = new FormData();
-  form.append("file", file, name);
-  form.append("model", p.whisperModel);
-  form.append("response_format", "json");
-  if (language) form.append("language", language);
-  form.append("prompt", whisperPrompt(language));
-  const out = await callProvider(p, "/audio/transcriptions", form, false, deadline) as { text?: unknown };
-  return typeof out.text === "string" ? out.text.trim() : "";
-}
-
-function structure(
-  transcript: string,
-  p: Provider,
-  language: VoiceLanguage | null,
-  deadline: AbortSignal,
-) {
-  return structureDraft(p, p.chatModel, systemPrompt(language), `Transcript:\n"""\n${transcript}\n"""`, deadline);
 }
 
 Deno.serve(async (req) => {
