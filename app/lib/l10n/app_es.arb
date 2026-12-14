@@ -315,5 +315,11 @@
   "nameRequired": "Escribe un nombre.",
   "hiddenBy": "Oculto por la moderación: {reason}",
   "hiddenAppeal": "Solo tú puedes verlo. Si crees que es un error, escribe a ricettario.cookbook.app@gmail.com.",
-  "hiddenProfile": "Tu nombre o tu bio se han ocultado. Cámbialos y el resto volverá a ver tu perfil."
+  "hiddenProfile": "Tu nombre o tu bio se han ocultado. Cámbialos y el resto volverá a ver tu perfil.",
+  "moderateTitle": "Moderación",
+  "moderateHide": "Ocultar",
+  "moderateKeep": "Está bien",
+  "moderateUnhide": "Mostrar de nuevo",
+  "moderateDone": "Hecho.",
+  "moderateBadLink": "Este enlace ya no funciona. Puede tener más de 30 días."
 }

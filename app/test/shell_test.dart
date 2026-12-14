@@ -85,6 +85,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  testWidgets('signed out, /moderate is not redirected to /login', (tester) async {
+    final router = await pumpNotebook(tester, location: '/moderate?t=x', signedIn: () => false);
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/moderate');
+  });
+
   for (final (name, size) in [('wide', const Size(1440, 900))]) {
     testWidgets('$name: opens on the cover; the tabs open their pages, and the open one is marked', (tester) async {
       final router = await pumpNotebook(tester, size: size);

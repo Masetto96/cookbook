@@ -512,5 +512,11 @@
   "hiddenBy": "Hidden by the moderator: {reason}",
   "@hiddenBy": {"placeholders": {"reason": {"type": "String"}}},
   "hiddenAppeal": "Only you can see this. If you think it's a mistake, write to ricettario.cookbook.app@gmail.com.",
-  "hiddenProfile": "Your name or bio was hidden. Change them and others will see your profile again."
+  "hiddenProfile": "Your name or bio was hidden. Change them and others will see your profile again.",
+  "moderateTitle": "Moderation",
+  "moderateHide": "Hide it",
+  "moderateKeep": "It's fine",
+  "moderateUnhide": "Show it again",
+  "moderateDone": "Done.",
+  "moderateBadLink": "This link no longer works. It may be older than 30 days."
 }

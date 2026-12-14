@@ -376,6 +376,27 @@ class FakeRepository extends Repository {
   Future<void> report(ReportKind kind, String targetId, {required String reason, String? note}) async =>
       reports.add((kind: kind, targetId: targetId, reason: reason, note: note));
 
+  /// What [moderationReport] answers; set [moderationError] to make it throw.
+  ModerationReport moderationAnswer = const ModerationReport(kind: 'recipe', excerpt: 'Soup', authorName: 'Ann');
+  Object? moderationError;
+  final moderationReads = <String>[];
+
+  /// What [moderate] was given, in order.
+  final moderations = <({String token, String action, String? reason})>[];
+
+  @override
+  Future<ModerationReport> moderationReport(String token) async {
+    moderationReads.add(token);
+    if (moderationError != null) throw moderationError!;
+    return moderationAnswer;
+  }
+
+  @override
+  Future<void> moderate(String token, String action, {String? reason}) async {
+    moderations.add((token: token, action: action, reason: reason));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+
   /// What [report] was given, in order.
   final reports = <({ReportKind kind, String targetId, String reason, String? note})>[];
 

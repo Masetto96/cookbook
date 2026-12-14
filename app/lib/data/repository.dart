@@ -21,6 +21,44 @@ String? dailyLimitOf(Object error) {
   return null;
 }
 
+/// True when the database says a moderation link's token is unknown, expired
+/// (older than 30 days) or missing.
+bool isBadToken(Object error) => error is PostgrestException && error.message == 'bad_token';
+
+/// What the moderator sees behind a report email's link.
+class ModerationReport {
+  const ModerationReport({
+    required this.kind,
+    required this.excerpt,
+    required this.authorName,
+    this.reason,
+    this.note,
+    this.hidden = false,
+    this.resolved = false,
+  });
+
+  factory ModerationReport.fromJson(Map<String, dynamic> j) => ModerationReport(
+        kind: j['kind'] as String? ?? '',
+        excerpt: j['excerpt'] as String? ?? '',
+        authorName: j['author_name'] as String? ?? '',
+        reason: j['reason'] as String?,
+        note: j['note'] as String?,
+        hidden: j['hidden'] as bool? ?? false,
+        resolved: j['resolved'] as bool? ?? false,
+      );
+
+  /// 'recipe', 'comment' or 'profile'.
+  final String kind;
+  final String excerpt;
+  final String authorName;
+
+  /// 'offensive', 'spam', 'illegal' or 'other'; null when not given.
+  final String? reason;
+  final String? note;
+  final bool hidden;
+  final bool resolved;
+}
+
 /// What can be reported.
 enum ReportKind { recipe, comment, profile }
 
@@ -276,6 +314,18 @@ class Repository {
       if (e.code != '23505') rethrow; // unique_violation: already reported
     }
   }
+
+  /// What the report behind [token] is about. Only reads.
+  Future<ModerationReport> moderationReport(String token) async {
+    final rows = await _db.rpc('moderation_report', params: {'t': token}) as List;
+    if (rows.isEmpty) throw const PostgrestException(message: 'bad_token');
+    return ModerationReport.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  /// The moderator's decision: [action] is 'hide' (with a [reason]), 'keep'
+  /// or 'unhide'.
+  Future<void> moderate(String token, String action, {String? reason}) =>
+      _db.rpc('moderate', params: {'t': token, 'action': action, 'hide_reason': reason});
 
   Future<void> deleteRecipe(String id) =>
       _db.from('recipes').delete().eq('id', id);
