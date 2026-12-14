@@ -62,8 +62,8 @@ void main() {
     expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.twilightIndigo, BlendMode.srcIn));
     expect(tester.getSize(find.byType(AppLogo)), const Size.square(32));
 
-    await tester.pumpWidget(_app(const AppLogo(color: Palette.eggshell)));
-    expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.eggshell, BlendMode.srcIn));
+    await tester.pumpWidget(_app(const AppLogo(color: Palette.cream)));
+    expect(_svg(tester).colorFilter, const ColorFilter.mode(Palette.cream, BlendMode.srcIn));
   });
 
   testWidgets('the coloured logo keeps its own colours', (tester) async {

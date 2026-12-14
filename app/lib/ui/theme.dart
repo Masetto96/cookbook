@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// [Notebook] of the current theme, which picks the day or night version.
 abstract final class Palette {
   // The five colours of the app, the emails and the app icon (knife, pencil, spoon).
-  static const eggshell = Color(0xFFF4F1DE); // the paper
+  static const cream = Color(0xFFF6ECD6); // the paper (eggshell F4F1DE until 2026-12)
   static const burntPeach = Color(0xFFE07A5F); // the spoon, the eraser
   static const twilightIndigo = Color(0xFF3D405B); // the ink, the pencil's lead
   static const mutedTeal = Color(0xFF81B29A); // the knife
@@ -17,7 +17,7 @@ abstract final class Palette {
   static const deepPeach = Color(0xFFA8452C);
 
   /// The table the notebook lies on.
-  static const table = Color(0xFFE8E2C6);
+  static const table = Color(0xFFEADCBE);
 
   /// The ruled lines: muted teal, faded, like the app icon's.
   static const paleTeal = Color(0xFFB5CEB9);
@@ -32,7 +32,7 @@ abstract final class Palette {
 /// Everything the notebook is drawn with, for one theme (day or night).
 ///
 /// Text colours and their WCAG contrast on [paper]:
-/// day: ink 8.9, pencil 5.3, error 5.2; night: ink 8.9, pencil 6.8, error 7.0.
+/// day: ink 8.6, pencil 5.2, error 5.0; night: ink 8.9, pencil 6.8, error 7.0.
 /// [margin] and [rule] are decoration, never text.
 /// The writing on the wide tabs is large (20 px bold), so 3:1 is enough; the
 /// lowest is on the day peach and teal tabs (3.4 and 4.2). The phone's tabs
@@ -126,7 +126,7 @@ class Notebook extends ThemeExtension<Notebook> {
   ];
   static const _dayOnTabs = [
     Palette.twilightIndigo, Palette.twilightIndigo, Palette.twilightIndigo, Palette.twilightIndigo, //
-    Palette.eggshell, Palette.eggshell,
+    Palette.cream, Palette.cream,
   ];
   static const _nightTabs = [
     Color(0xFFC9A56C), Color(0xFF6E9A84), Color(0xFFC56A52), Color(0xFFC9A56C), //
@@ -148,7 +148,7 @@ class Notebook extends ThemeExtension<Notebook> {
   static Notebook day({String? titleFamily, String? bodyFamily}) => Notebook(
         brightness: Brightness.light,
         table: Palette.table,
-        paper: Palette.eggshell,
+        paper: Palette.cream,
         sheets: const [Color(0xFFE6E0C6), Color(0xFFECE7D0), Color(0xFFF0ECD7)],
         ink: Palette.twilightIndigo,
         pencil: const Color(0xFF5F6178),
@@ -163,7 +163,7 @@ class Notebook extends ThemeExtension<Notebook> {
         toggleTab: const Color(0xFFE2DCC2),
         cover: Palette.twilightIndigo,
         spine: const Color(0xFF2B2D42),
-        onCover: Palette.eggshell,
+        onCover: Palette.cream,
         band: Palette.burntPeach,
         titleFamily: titleFamily,
         bodyFamily: bodyFamily,

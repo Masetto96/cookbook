@@ -161,7 +161,7 @@ class ClothPainter extends CustomPainter {
 }
 
 /// The label pasted on the front cover, like the one on a school exercise
-/// book: paper with a double border and the logo in colour. Eggshell paper and
+/// book: paper with a double border and the logo in colour. Cream paper and
 /// indigo ink by day and by night, like the app icon: on the night
 /// paper the logo's indigo pencil tip would vanish.
 ///
@@ -180,7 +180,7 @@ class CoverLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Palette.eggshell,
+        color: Palette.cream,
         borderRadius: const BorderRadius.all(Radius.circular(10)),
         boxShadow: [
           BoxShadow(color: n.shadow.withValues(alpha: n.isNight ? 0.5 : 0.3), blurRadius: 4, offset: const Offset(0, 2)),
