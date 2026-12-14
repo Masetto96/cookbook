@@ -219,10 +219,10 @@ class RecipeCard {
         kind: (m['kind'] as String?) ?? RecipeKind.savoury,
         servings: _int(m['servings']) ?? 4,
         totalMinutes: validTotalMinutes(m['total_minutes']),
-        icon: RecipeIcons.all.contains(m['icon']) ? m['icon'] as String : null,
-        iconColor: RecipeIconColors.all.contains(m['icon_color']) && m['icon_color'] != RecipeIconColors.ink
-            ? m['icon_color'] as String
-            : null,
+        // Kept even when this app doesn't know them (a newer one saved them):
+        // they are drawn as the pot, in ink, and an edit here doesn't erase them.
+        icon: _key(m['icon']),
+        iconColor: m['icon_color'] == RecipeIconColors.ink ? null : _key(m['icon_color']),
         utensils: [
           for (final u in (m['utensils'] as List?) ?? const [])
             if (Utensil.all.contains(u)) u as String,
@@ -392,3 +392,6 @@ class CookSuggestion {
         sharedTags: _known(m['shared_tags'], TasteTag.all),
       );
 }
+
+/// [v] when it is a key (a non-empty string), else null.
+String? _key(Object? v) => v is String && v.isNotEmpty ? v : null;

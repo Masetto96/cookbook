@@ -187,7 +187,7 @@ class AppLogo extends StatelessWidget {
       );
 }
 
-/// Pick a drawing and an ink: a live preview, the drawings and the six
+/// Pick a drawing and an ink: a live preview, the drawings and the
 /// inks. The chosen drawing and ink are circled, as if by pen.
 ///
 /// Without [showPreview] the preview is left to the caller, e.g. the profile

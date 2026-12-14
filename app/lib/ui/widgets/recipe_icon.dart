@@ -26,7 +26,8 @@ String recipeIconLabel(AppLocalizations l, String key) => switch (key) {
       'greens' => l.recipeIconGreens,
       'burger' => l.recipeIconBurger,
       'saucepan' => l.recipeIconSaucepan,
-      _ => key,
+      // One this app doesn't know is drawn as the pot.
+      _ => l.recipeIconPot,
     };
 
 /// A recipe's drawing, in its ink ([colorKey], one of [RecipeIconColors.all];

@@ -285,19 +285,32 @@ void main() {
     expect(svgs, contains('assets/recipe_icons/pot.svg'));
   });
 
-  test('a recipe card reads its ink; anything unknown, or ink itself, is the default', () {
-    RecipeCard card(Object? color) => RecipeCard.fromMap({
+  test('a recipe card keeps a drawing or ink this app does not know, so that an edit does not erase it', () {
+    RecipeCard card({Object? icon, Object? color}) => RecipeCard.fromMap({
           'id': 'r',
           'author_id': 'u',
           'author_username': 'u',
           'author_display_name': 'U',
           'title': 'T',
+          'icon': icon,
           'icon_color': color,
         });
-    expect(card('plum').iconColor, 'plum');
-    for (final odd in ['Tomato', '', 'blue', 'ink', null, 3]) {
-      expect(card(odd).iconColor, isNull, reason: '$odd');
+    expect(card(color: 'plum').iconColor, 'plum');
+    expect(card(icon: 'rice').icon, 'rice');
+    // Saved by a newer app: kept as they are (drawn as the pot, in ink).
+    expect(card(icon: 'sushi').icon, 'sushi');
+    expect(card(color: 'neon').iconColor, 'neon');
+    // Ink itself is the default; what is not a key at all is dropped.
+    for (final odd in ['', 'ink', null, 3]) {
+      expect(card(color: odd).iconColor, isNull, reason: '$odd');
     }
+    for (final odd in ['', null, 3]) {
+      expect(card(icon: odd).icon, isNull, reason: '$odd');
+    }
+    // Never read out by its raw key: by what is drawn.
+    final l = lookupAppLocalizations(const Locale('en'));
+    expect(recipeIconLabel(l, 'sushi'), 'Pot');
+    expect(inkLabel(l, 'neon'), 'Blue-black');
   });
 
   ColorFilter? drawnIn(WidgetTester tester, Finder icon) =>
