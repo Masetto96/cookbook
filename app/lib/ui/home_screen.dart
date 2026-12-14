@@ -589,7 +589,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     return NotebookPages(
-      left: PageScroll(children: [...search, if (_idle) PencilNote(l.searchStart), ...people]),
+      left: PageScroll(children: [...search, ...people]),
       right: PageScroll(
         onNearEnd: _recipes.loadMore,
         children: [const Gap(3), ...recipes],

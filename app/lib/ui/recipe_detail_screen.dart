@@ -300,8 +300,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       if (description?.isNotEmpty == true) Lines(description!, style: n.bodyItalic),
       if (card.tags.isNotEmpty) TagWords([for (final t in card.tags) recipeTagName(l, t)]),
       if (card.sourceUrl != null) _SourceLine(card: card),
-      // No empty line before the actions: the row of drawings is centred in
-      // the two lines it takes, which leaves air enough above it.
+      // My own recipe: no empty line before the actions, the row of drawings
+      // is centred in the two lines it takes, which leaves air enough above
+      // it. Anyone else's: the "Make it my way" pill is taller than a line
+      // and its label stands on a rule, so it reaches up into the line above;
+      // an empty line keeps it off the text there.
+      if (!_isMine) const Gap(),
       _actions(recipe),
       _ServingsLine(
         kind: card.kind,
@@ -337,7 +341,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               TextSpan(text: forkNote!),
             ]),
             style: n.body,
-            strutStyle: strutFor(n.body),
+            strutStyle: strutFor(context, n.body),
           ),
         ),
       ],
@@ -592,7 +596,7 @@ class _FoldState extends State<_Fold> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(n.heading))),
+                    Flexible(child: Text(widget.title, style: n.heading, strutStyle: strutFor(context, n.heading))),
                     const SizedBox(width: 6),
                     AnimatedRotation(
                       turns: _open ? 0.25 : 0,
@@ -659,7 +663,7 @@ class _Header extends StatelessWidget {
         ),
         Semantics(
           header: true,
-          child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(title))),
+          child: OnRules(child: Text(card.title, style: title, strutStyle: strutFor(context, title))),
         ),
         if (recipe.parent != null)
           OnRules(

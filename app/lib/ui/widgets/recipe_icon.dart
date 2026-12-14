@@ -20,7 +20,14 @@ String recipeIconLabel(AppLocalizations l, String key) => switch (key) {
       'biscuits' => l.recipeIconBiscuits,
       'tart' => l.recipeIconTart,
       'jar' => l.recipeIconJar,
-      _ => key,
+      'rice' => l.recipeIconRice,
+      'legumes' => l.recipeIconLegumes,
+      'ovendish' => l.recipeIconOvenDish,
+      'greens' => l.recipeIconGreens,
+      'burger' => l.recipeIconBurger,
+      'saucepan' => l.recipeIconSaucepan,
+      // One this app doesn't know is drawn as the pot.
+      _ => l.recipeIconPot,
     };
 
 /// A recipe's drawing, in its ink ([colorKey], one of [RecipeIconColors.all];
@@ -50,7 +57,7 @@ class RecipeIcon extends StatelessWidget {
 }
 
 /// The recipe's drawing, big, with a pencil mark: tapping it opens a menu of
-/// the twelve to pick from ([RecipeIconPicker]); picking one closes it.
+/// them all to pick from ([RecipeIconPicker]); picking one closes it.
 /// Faint while it is the automatic one ([selected] null, showing [fallback]).
 /// Drawn in [color] (a key of [RecipeIconColors.all]; null for ink); with
 /// [onColorChanged] the menu also offers the inks ([RecipeInkPicker]), and
@@ -93,9 +100,11 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    final shown = widget.selected ?? widget.fallback;
+    // A drawing this app doesn't know shows as the automatic one.
+    final known = RecipeIcons.all.contains(widget.selected) ? widget.selected : null;
+    final shown = known ?? widget.fallback;
     final ink = avatarInk(context, widget.color ?? RecipeIconColors.ink);
-    final name = widget.selected == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
+    final name = known == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
 
     return MenuAnchor(
       controller: _menu,
@@ -103,16 +112,16 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          // 8 at the sides: with the menu's own margin, six still fit a row
+          // on the narrowest phone (320 wide).
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
           child: SizedBox(
-            // Six to a row: 46 each, 2 apart.
-            width: 6 * 46 + 5 * 2,
+            // Six to a row: drawings and inks are 48 each.
+            width: 6 * 48,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(l.recipeIconHelper, style: n.small.copyWith(color: n.pencil, height: 1.3)),
-                const SizedBox(height: 10),
                 RecipeIconPicker(
                   selected: widget.selected,
                   fallback: widget.fallback,
@@ -126,9 +135,12 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
                 ),
                 if (widget.onColorChanged case final onColorChanged?) ...[
                   const SizedBox(height: 12),
-                  Text(l.avatarInk, style: n.small.copyWith(color: n.pencil, height: 1.3)),
-                  const SizedBox(height: 4),
-                  RecipeInkPicker(selected: widget.color, onChanged: onColorChanged),
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: l.avatarInk,
+                    child: RecipeInkPicker(selected: widget.color, onChanged: onColorChanged),
+                  ),
                 ],
               ],
             ),
@@ -180,7 +192,7 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
   }
 }
 
-/// Pick the recipe's drawing from the twelve. The chosen one is circled in
+/// Pick the recipe's drawing from [RecipeIcons.all]. The chosen one is circled in
 /// ink; tapping it again goes back to automatic ([selected] null), where the
 /// kind's default ([fallback]) is circled faintly. With [autofocus], the
 /// circled one takes the focus when it appears. The drawings are in [color]
@@ -204,21 +216,23 @@ class RecipeIconPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // A drawing this app doesn't know (saved by a newer one) shows as the
+    // automatic one; it stays saved until another is picked.
+    final known = RecipeIcons.all.contains(selected) ? selected : null;
     return Wrap(
-      spacing: 2,
       runSpacing: 12,
       children: [
         for (final (i, key) in RecipeIcons.all.indexed)
           _IconChoice(
-            label: selected == null && key == fallback
+            label: known == null && key == fallback
                 ? l.recipeIconAutomatic(recipeIconLabel(l, key))
                 : recipeIconLabel(l, key),
             iconKey: key,
             ink: avatarInk(context, color ?? RecipeIconColors.ink),
             seed: i,
-            selected: key == selected,
-            automatic: selected == null && key == fallback,
-            autofocus: autofocus && key == (selected ?? fallback),
+            selected: key == known,
+            automatic: known == null && key == fallback,
+            autofocus: autofocus && key == (known ?? fallback),
             onTap: () => onChanged(key == selected ? null : key),
           ),
       ],
@@ -276,20 +290,15 @@ class _IconChoiceState extends State<_IconChoice> {
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
-              ),
-              child: SizedBox.square(
-                dimension: 48,
-                child: CustomPaint(
-                  painter: ring,
-                  child: Center(
-                    child: RecipeIcon(
-                      widget.iconKey,
-                      size: 28,
-                      color: widget.selected || widget.automatic ? widget.ink : widget.ink.withValues(alpha: 0.72),
-                    ),
+            child: _OptionCircle(
+              focused: _focused,
+              child: CustomPaint(
+                painter: ring,
+                child: Center(
+                  child: RecipeIcon(
+                    widget.iconKey,
+                    size: 28,
+                    color: widget.selected || widget.automatic ? widget.ink : widget.ink.withValues(alpha: 0.72),
                   ),
                 ),
               ),
@@ -308,10 +317,16 @@ String inkLabel(AppLocalizations l, String key) => switch (key) {
       'saffron' => l.inkSaffron,
       'plum' => l.inkPlum,
       'olive' => l.inkOlive,
+      'berry' => l.inkBerry,
+      'paprika' => l.inkPaprika,
+      'cocoa' => l.inkCocoa,
+      'sea' => l.inkSea,
+      'blueberry' => l.inkBlueberry,
+      'lavender' => l.inkLavender,
       _ => l.inkInk,
     };
 
-/// Pick the ink of the recipe's drawing: six dots of ink, the chosen one
+/// Pick the ink of the recipe's drawing: a dot of each ink, six to a row, the chosen one
 /// circled by hand. Ink is the default: it shows chosen when [selected] is
 /// null, and picking it gives null.
 class RecipeInkPicker extends StatelessWidget {
@@ -323,9 +338,10 @@ class RecipeInkPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final current = selected ?? RecipeIconColors.ink;
+    // An ink this app doesn't know is drawn in ink: that one is circled.
+    final current = RecipeIconColors.all.contains(selected) ? selected : RecipeIconColors.ink;
     return Wrap(
-      spacing: 2,
+      spacing: 0,
       runSpacing: 4,
       children: [
         for (final (i, key) in RecipeIconColors.all.indexed)
@@ -365,7 +381,6 @@ class _InkChoiceState extends State<_InkChoice> {
 
   @override
   Widget build(BuildContext context) {
-    final n = context.notebook;
     return Semantics(
       container: true,
       button: true,
@@ -380,20 +395,15 @@ class _InkChoiceState extends State<_InkChoice> {
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
-              ),
-              child: SizedBox.square(
-                dimension: 48,
-                child: CustomPaint(
-                  painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CustomPaint(
-                        painter: HandRing(color: widget.ink, seed: widget.label.length, fill: widget.ink),
-                      ),
+            child: _OptionCircle(
+              focused: _focused,
+              child: CustomPaint(
+                painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CustomPaint(
+                      painter: HandRing(color: widget.ink, seed: widget.label.length, fill: widget.ink),
                     ),
                   ),
                 ),
@@ -404,4 +414,34 @@ class _InkChoiceState extends State<_InkChoice> {
       ),
     );
   }
+}
+
+/// One 48 px option of the drawing menu, with a ring while it has the
+/// keyboard focus. The options touch (six to a row on the narrowest phone),
+/// so the ring is drawn a little inside the edge, clear of the next one.
+class _OptionCircle extends StatelessWidget {
+  const _OptionCircle({required this.focused, required this.child});
+
+  final bool focused;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 48,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (focused)
+              Padding(
+                padding: const EdgeInsets.all(2),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: CircleBorder(side: BorderSide(color: context.notebook.ink, width: 2)),
+                  ),
+                ),
+              ),
+            child,
+          ],
+        ),
+      );
 }

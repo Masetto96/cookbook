@@ -83,7 +83,7 @@ void main() {
       expect(find.text('A blog, a recipe site, Instagram'), findsOneWidget);
       expect(find.text('Start with a blank page'), findsOneWidget);
 
-      final note = find.textContaining('Nothing is saved until you press Save.');
+      final note = find.textContaining('link back to where they came from');
       if (name == 'wide') {
         expect(tester.getTopLeft(note).dx, greaterThan(tester.getTopLeft(find.text(_ways.first)).dx + 200),
             reason: 'on the right page');

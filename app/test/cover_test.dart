@@ -19,7 +19,7 @@ void main() {
 
   // The logo's indigo pencil tip would vanish on the night paper.
   for (final brightness in Brightness.values) {
-    testWidgets('the cover label is eggshell paper and indigo ink ($brightness)', (tester) async {
+    testWidgets('the cover label is cream paper and indigo ink ($brightness)', (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: buildNotebookTheme(brightness),
         home: const Center(child: CoverLabel(logoSize: 120)),
@@ -28,7 +28,7 @@ void main() {
           .widgetList<Container>(find.descendant(of: find.byType(CoverLabel), matching: find.byType(Container)))
           .map((c) => c.decoration! as BoxDecoration)
           .toList();
-      expect(boxes.first.color, Palette.eggshell);
+      expect(boxes.first.color, Palette.cream);
       expect((boxes.last.border! as Border).top.color, Palette.twilightIndigo.withValues(alpha: 0.55));
     });
   }

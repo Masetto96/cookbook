@@ -32,7 +32,9 @@ class AboutScreen extends StatelessWidget {
           maxWidth: 460,
           sides: (left: side, right: side),
           children: [
-            PageTitle(l.tabAbout),
+            // No title on the page: the tab already says what it is. Screen
+            // readers still get a heading to land on.
+            Semantics(header: true, label: l.tabAbout, child: const Gap(2)),
             Lines(l.aboutBody),
             Lines(l.aboutSupport),
             const Gap(),
@@ -126,7 +128,6 @@ class _FeedbackNoteState extends State<FeedbackNote> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeading(l.feedbackHeading),
-        Lines(l.feedbackWho, style: n.small),
         RuledField(
           controller: _text,
           hint: l.feedbackHint,
