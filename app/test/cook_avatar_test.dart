@@ -165,6 +165,32 @@ void main() {
     expect(changes, hasLength(2));
   });
 
+  testWidgets('an ink or drawing this app does not know is kept when only the other one changes', (tester) async {
+    final changes = <(String, String)>[];
+    await tester.pumpWidget(_app(AvatarPicker(
+      initialKey: 'cleaver',
+      initialColor: 'mint',
+      onChanged: (k, c) => changes.add((k, c)),
+    )));
+    // Shown, and circled, as the spoon in ink.
+    expect(tester.widget<Semantics>(_option('Wooden spoon')).properties.selected, isTrue);
+    expect(tester.widget<Semantics>(_option('Ink')).properties.selected, isTrue);
+
+    await tester.tap(_option('Whisk'));
+    await tester.pump();
+    expect(changes.last, ('whisk', 'mint'));
+
+    await tester.pumpWidget(_app(AvatarPicker(
+      key: const ValueKey('again'),
+      initialKey: 'cleaver',
+      initialColor: 'mint',
+      onChanged: (k, c) => changes.add((k, c)),
+    )));
+    await tester.tap(_option('Sea'));
+    await tester.pump();
+    expect(changes.last, ('cleaver', 'sea'));
+  });
+
   testWidgets('the tomato is a drawing and an ink: each is picked on its own row', (tester) async {
     final changes = <(String, String)>[];
     await tester.pumpWidget(_app(AvatarPicker(onChanged: (k, c) => changes.add((k, c)))));

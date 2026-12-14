@@ -100,9 +100,11 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
-    final shown = widget.selected ?? widget.fallback;
+    // A drawing this app doesn't know shows as the automatic one.
+    final known = RecipeIcons.all.contains(widget.selected) ? widget.selected : null;
+    final shown = known ?? widget.fallback;
     final ink = avatarInk(context, widget.color ?? RecipeIconColors.ink);
-    final name = widget.selected == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
+    final name = known == null ? l.recipeIconAutomatic(recipeIconLabel(l, shown)) : recipeIconLabel(l, shown);
 
     return MenuAnchor(
       controller: _menu,
@@ -214,20 +216,23 @@ class RecipeIconPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // A drawing this app doesn't know (saved by a newer one) shows as the
+    // automatic one; it stays saved until another is picked.
+    final known = RecipeIcons.all.contains(selected) ? selected : null;
     return Wrap(
       runSpacing: 12,
       children: [
         for (final (i, key) in RecipeIcons.all.indexed)
           _IconChoice(
-            label: selected == null && key == fallback
+            label: known == null && key == fallback
                 ? l.recipeIconAutomatic(recipeIconLabel(l, key))
                 : recipeIconLabel(l, key),
             iconKey: key,
             ink: avatarInk(context, color ?? RecipeIconColors.ink),
             seed: i,
-            selected: key == selected,
-            automatic: selected == null && key == fallback,
-            autofocus: autofocus && key == (selected ?? fallback),
+            selected: key == known,
+            automatic: known == null && key == fallback,
+            autofocus: autofocus && key == (known ?? fallback),
             onTap: () => onChanged(key == selected ? null : key),
           ),
       ],
@@ -333,7 +338,8 @@ class RecipeInkPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final current = selected ?? RecipeIconColors.ink;
+    // An ink this app doesn't know is drawn in ink: that one is circled.
+    final current = RecipeIconColors.all.contains(selected) ? selected : RecipeIconColors.ink;
     return Wrap(
       spacing: 0,
       runSpacing: 4,

@@ -79,9 +79,13 @@ names in the four .arb files. Alternatives considered and dropped:
   the app icon matches the app. The web page's theme colour and manifest
   follow too. The sign-in emails keep their eggshell for now: they are set
   in the Supabase dashboard, not shipped with the app.
-- **Old app versions:** already draw an unknown icon as the pot and an
-  unknown ink as plain ink, so nothing breaks; they just can't pick the new
-  ones. Ship the migration before the app build.
+- **Old app versions:** draw an unknown icon as the pot and an unknown ink
+  as plain ink, so nothing crashes, but they also save what they show:
+  editing a recipe on an old build resets its drawing and ink, and changing
+  one half of an avatar there resets the other. That can't be fixed in
+  builds already installed. From this build on, a key the app doesn't know
+  is kept (shown as the kind's drawing, in ink) until someone picks another.
+  Ship the migration before the app build.
 
 ## Left to the builder
 

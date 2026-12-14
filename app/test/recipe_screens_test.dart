@@ -307,6 +307,12 @@ void main() {
     for (final odd in ['', null, 3]) {
       expect(card(icon: odd).icon, isNull, reason: '$odd');
     }
+    // A sweet recipe shows the cake for a drawing it doesn't know, as before.
+    final sweet = RecipeCard.fromMap({
+      'id': 'r', 'author_id': 'u', 'author_username': 'u', 'author_display_name': 'U', 'title': 'T',
+      'kind': 'sweet', 'icon': 'cupcake',
+    });
+    expect((sweet.icon, sweet.iconKey), ('cupcake', 'cake'));
     // Never read out by its raw key: by what is drawn.
     final l = lookupAppLocalizations(const Locale('en'));
     expect(recipeIconLabel(l, 'sushi'), 'Pot');
@@ -640,6 +646,34 @@ void main() {
       expect(color, 'sea');
     });
   }
+
+  testWidgets('a drawing or ink this app does not know: the menu offers what is shown, focused and circled',
+      (tester) async {
+    // Saved by a newer app: drawn as the kind's drawing (the cake) in ink.
+    await tester.pumpWidget(_app(RecipeIconMenu(
+      selected: 'sushi',
+      fallback: 'cake',
+      color: 'neon',
+      onChanged: (_) {},
+      onColorChanged: (_) {},
+    )));
+    final drawing = _choice('Change the drawing');
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Cake (automatic)');
+    expect(_asset(tester.widget<SvgPicture>(
+            find.descendant(of: find.byType(RecipeIconMenu), matching: find.byType(SvgPicture)).first)),
+        'assets/recipe_icons/cake.svg');
+
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
+    // The keyboard lands in the menu, on the drawing shown.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(focused, isNotNull);
+    expect(
+        find.ancestor(of: find.byElementPredicate((e) => e == focused), matching: _choice('Cake (automatic)')),
+        findsOneWidget);
+    // The ink shown is the one circled.
+    expect(tester.widget<Semantics>(_choice('Blue-black')).properties.selected, isTrue);
+  });
 
   testWidgets('the keyboard focus ring sits inside the option, clear of its neighbours', (tester) async {
     // The options touch (six to a row on a 320 px phone), so a ring drawn on

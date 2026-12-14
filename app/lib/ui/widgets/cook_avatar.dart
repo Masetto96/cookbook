@@ -268,8 +268,10 @@ class AvatarPicker extends StatefulWidget {
 }
 
 class _AvatarPickerState extends State<AvatarPicker> {
-  late String _key = knownAvatarKey(widget.initialKey);
-  late String _color = knownAvatarColor(widget.initialColor);
+  // As given, even a key this app doesn't know (saved by a newer one): it is
+  // shown as the fallback, and kept unless that half is changed.
+  late String _key = widget.initialKey;
+  late String _color = widget.initialColor;
 
   void _set({String? key, String? color}) {
     final k = key ?? _key, c = color ?? _color;
@@ -295,7 +297,7 @@ class _AvatarPickerState extends State<AvatarPicker> {
         for (final k in avatarKeys)
           _Choice(
             label: _drawingName(k),
-            selected: k == _key,
+            selected: k == knownAvatarKey(_key),
             size: widget.choiceSize,
             ringColor: ink,
             seed: avatarKeys.indexOf(k),
@@ -318,7 +320,7 @@ class _AvatarPickerState extends State<AvatarPicker> {
         for (final c in avatarColors.keys)
           _Choice(
             label: _colorName(c),
-            selected: c == _color,
+            selected: c == knownAvatarColor(_color),
             size: widget.choiceSize,
             ringColor: avatarInk(context, c),
             seed: avatarColors.keys.toList().indexOf(c) + 7,
@@ -340,7 +342,7 @@ class _AvatarPickerState extends State<AvatarPicker> {
         if (widget.showPreview) ...[
           Semantics(
             liveRegion: true,
-            label: '${widget.previewLabel}: ${_drawingName(_key)}, ${_colorName(_color)}',
+            label: '${widget.previewLabel}: ${_drawingName(knownAvatarKey(_key))}, ${_colorName(knownAvatarColor(_color))}',
             child: CookAvatar(avatarKey: _key, colorKey: _color, size: 96),
           ),
           const SizedBox(height: 20),

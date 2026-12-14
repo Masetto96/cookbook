@@ -3,7 +3,10 @@
 -- six (recipes.icon_color and profiles.avatar_color), and an apple among the
 -- avatar drawings (profiles.avatar_key).
 -- An app from before this shows the pot for a recipe drawing it doesn't know,
--- plain ink for an ink, and the wooden spoon for an avatar.
+-- plain ink for an ink, and the wooden spoon for an avatar. It also saves what
+-- it shows: editing a recipe there resets its drawing and ink, and changing
+-- one half of an avatar resets the other half. Apps from this one on keep
+-- what they don't know.
 
 alter table public.recipes
   drop constraint recipes_icon_check,

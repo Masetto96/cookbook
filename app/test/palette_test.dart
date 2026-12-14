@@ -13,6 +13,19 @@ void main() {
     expect(Notebook.night().paper, Palette.nightPaper);
   });
 
+  test('the sheets under the day paper and the toggle tab are tints of the cream', () {
+    final n = Notebook.day();
+    final paper = HSLColor.fromColor(n.paper).hue;
+    for (final (name, c) in [
+      for (final (i, s) in n.sheets.indexed) ('sheet $i', s),
+      ('toggle tab', n.toggleTab),
+      ('table', n.table),
+    ]) {
+      expect((HSLColor.fromColor(c).hue - paper).abs(), lessThan(3), reason: name);
+      expect(c.computeLuminance(), lessThan(n.paper.computeLuminance()), reason: '$name: darker than the paper');
+    }
+  });
+
   test('everything written on the day paper keeps 4.5:1 on cream', () {
     final n = Notebook.day();
     for (final (name, c) in [('ink', n.ink), ('pencil', n.pencil), ('error', n.error)]) {

@@ -151,11 +151,14 @@ class RecipeCard {
   /// (1 to [maxTotalMinutes]); null when the author didn't say.
   final int? totalMinutes;
 
-  /// A key from [RecipeIcons.all], or null to use the kind's default.
+  /// The chosen drawing, or null to use the kind's default. Usually a key of
+  /// [RecipeIcons.all], but it may be one this app doesn't know (saved by a
+  /// newer one), kept so a save doesn't erase it: draw [iconKey] instead.
   final String? icon;
 
-  /// The ink its drawing is in: a key from [RecipeIconColors.all], never
-  /// [RecipeIconColors.ink]; null for the notebook's ink.
+  /// The ink its drawing is in, never [RecipeIconColors.ink]; null for the
+  /// notebook's ink. Like [icon], it may be a key this app doesn't know:
+  /// it is drawn in ink.
   final String? iconColor;
 
   /// Keys from [Utensil.all], in the author's order.
@@ -262,7 +265,9 @@ class RecipeCard {
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.
-  String get iconKey => icon ?? RecipeIcons.fallback(kind);
+  /// The drawing to show: [icon], or the kind's default when there is none
+  /// or this app doesn't know it.
+  String get iconKey => RecipeIcons.all.contains(icon) ? icon! : RecipeIcons.fallback(kind);
 }
 
 /// One free-text ingredient line, e.g. "200 g farina" or "sale q.b.".
