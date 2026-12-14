@@ -18,6 +18,7 @@ import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/paper.dart';
+import 'widgets/report_dialog.dart';
 import 'tag_names.dart';
 import 'widgets/recipe_icon.dart';
 import 'widgets/tag_words.dart';
@@ -206,17 +207,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   bool get _isMine => _recipe?.card.authorId == _repo.myId;
 
   /// Flags this recipe for the people who run the cookbook.
-  Future<void> _report() async {
-    final l = AppLocalizations.of(context);
-    final reason = await showDialog<String>(context: context, builder: (_) => const _ReportDialog());
-    if (reason == null || !mounted) return;
-    try {
-      await _repo.reportRecipe(widget.recipeId, reason: reason.isEmpty ? null : reason);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.reportThanks)));
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
+  Future<void> _report() => reportWithDialog(context, ReportKind.recipe, widget.recipeId);
 
   /// The recipe as text on the clipboard, for the servings on the page,
   /// ready to paste into a message.
@@ -937,6 +928,12 @@ class _CommentsSectionState extends State<_CommentsSection> {
                   ],
                 ),
               ),
+              if (c.authorId != myId)
+                IconButton(
+                  icon: Icon(Icons.flag_outlined, size: 20, color: n.pencil),
+                  tooltip: l.reportComment,
+                  onPressed: () => reportWithDialog(context, ReportKind.comment, c.id, title: l.reportComment),
+                ),
               if (c.authorId == myId || canModerate)
                 IconButton(
                   icon: Icon(Icons.delete_outline, size: 20, color: n.pencil),
@@ -1012,52 +1009,6 @@ class _SourceLine extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Asks what's wrong (optional). Pops the reason ('' for none), or null
-/// when cancelled.
-class _ReportDialog extends StatefulWidget {
-  const _ReportDialog();
-
-  @override
-  State<_ReportDialog> createState() => _ReportDialogState();
-}
-
-class _ReportDialogState extends State<_ReportDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l.reportTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l.reportIntro),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reason,
-            minLines: 2,
-            maxLines: 5,
-            maxLength: 500,
-            decoration: InputDecoration(hintText: l.reportReasonHint),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-        FilledButton(onPressed: () => Navigator.of(context).pop(_reason.text.trim()), child: Text(l.reportSend)),
-      ],
     );
   }
 }

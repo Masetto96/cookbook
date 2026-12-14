@@ -373,11 +373,11 @@ class FakeRepository extends Repository {
   RecipeCard _find(String id) => _rewritten[id] ?? [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
 
   @override
-  Future<void> reportRecipe(String recipeId, {String? reason}) async =>
-      reports.add((recipeId: recipeId, reason: reason));
+  Future<void> report(ReportKind kind, String targetId, {required String reason, String? note}) async =>
+      reports.add((kind: kind, targetId: targetId, reason: reason, note: note));
 
-  /// What [reportRecipe] was given, in order.
-  final reports = <({String recipeId, String? reason})>[];
+  /// What [report] was given, in order.
+  final reports = <({ReportKind kind, String targetId, String reason, String? note})>[];
 
   @override
   Future<void> deleteRecipe(String id) async {}

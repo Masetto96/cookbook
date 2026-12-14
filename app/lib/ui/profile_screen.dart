@@ -15,6 +15,7 @@ import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/report_dialog.dart';
 import 'widgets/tag_words.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
@@ -199,6 +200,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         if (!_following) Lines(l.followHint(profile.displayName), style: n.small),
+        // Quiet and last: rarely needed, never in the way.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => reportWithDialog(context, ReportKind.profile, profile.id, title: l.reportProfile),
+            style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
+            child: Text(l.reportProfile),
+          ),
+        ),
       ],
       if (_isMe) ...[
         const Gap(),

@@ -641,24 +641,28 @@ void main() {
       await pumpNotebook(tester, location: '/recipe/r2');
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
       expect(find.text('Report this recipe'), findsOneWidget);
+      await tapIt(tester, find.widgetWithText(TextButton, 'Spam'));
       await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
           '  Copied word for word from a blog  ');
       await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
 
-      expect(repo.reports, [(recipeId: 'r2', reason: 'Copied word for word from a blog')]);
+      expect(repo.reports, [
+        (kind: ReportKind.recipe, targetId: 'r2', reason: 'spam', note: 'Copied word for word from a blog')
+      ]);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text("Thanks, we'll take a look."), findsOneWidget);
     });
 
-    testWidgets('Report without a reason, or cancelled', (tester) async {
+    testWidgets('Report without a note, or cancelled', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
       await tapIt(tester, find.widgetWithText(TextButton, 'Cancel'));
       expect(repo.reports, isEmpty);
 
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(TextButton, 'Illegal'));
       await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
-      expect(repo.reports, [(recipeId: 'r2', reason: null)]);
+      expect(repo.reports, [(kind: ReportKind.recipe, targetId: 'r2', reason: 'illegal', note: null)]);
     });
 
     for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {

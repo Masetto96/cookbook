@@ -12,6 +12,18 @@ String? bannedWordOf(Object error) {
   return null;
 }
 
+/// Which daily limit ('recipes', 'comments' or 'reports') the database says
+/// was reached, or null when [error] isn't about a limit.
+String? dailyLimitOf(Object error) {
+  if (error is PostgrestException && error.message == 'daily_limit') {
+    return error.details?.toString().trim();
+  }
+  return null;
+}
+
+/// What can be reported.
+enum ReportKind { recipe, comment, profile }
+
 /// All database access goes through here. Access control lives in the
 /// database (RLS), so this class never has to filter for permissions.
 class Repository {
@@ -254,11 +266,12 @@ class Repository {
     return recipeId;
   }
 
-  /// Flags someone else's recipe for a look in the dashboard. Reporting the
-  /// same recipe again changes nothing (and is not an error).
-  Future<void> reportRecipe(String recipeId, {String? reason}) async {
+  /// Flags someone else's recipe, comment or profile for a look by the people
+  /// who run the cookbook. Reporting the same thing again changes nothing
+  /// (and is not an error).
+  Future<void> report(ReportKind kind, String targetId, {required String reason, String? note}) async {
     try {
-      await _db.from('recipe_reports').insert({'recipe_id': recipeId, 'reason': reason});
+      await _db.from('reports').insert({'kind': kind.name, 'target_id': targetId, 'reason': reason, 'note': note});
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow; // unique_violation: already reported
     }
