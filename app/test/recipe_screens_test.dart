@@ -641,6 +641,34 @@ void main() {
     });
   }
 
+  testWidgets('the keyboard focus ring sits inside the option, clear of its neighbours', (tester) async {
+    // The options touch (six to a row on a 320 px phone), so a ring drawn on
+    // the edge would meet the next option's circle.
+    final focusRing = find.byWidgetPredicate((w) =>
+        w is DecoratedBox &&
+        w.decoration is ShapeDecoration &&
+        (w.decoration as ShapeDecoration).shape is CircleBorder &&
+        ((w.decoration as ShapeDecoration).shape as CircleBorder).side != BorderSide.none);
+    void expectInside(String option) {
+      expect(focusRing, findsOneWidget, reason: option);
+      final ring = tester.getRect(focusRing);
+      final box = tester.getRect(_choice(option));
+      expect(ring.left - box.left, greaterThanOrEqualTo(2), reason: option);
+      expect(box.right - ring.right, greaterThanOrEqualTo(2), reason: option);
+      expect(ring.top - box.top, greaterThanOrEqualTo(2), reason: option);
+      expect(box.bottom - ring.bottom, greaterThanOrEqualTo(2), reason: option);
+    }
+
+    await tester.pumpWidget(_app(RecipeIconPicker(selected: null, fallback: 'pot', autofocus: true, onChanged: (_) {})));
+    await tester.pump();
+    expectInside('Pot (automatic)');
+
+    await tester.pumpWidget(_app(RecipeInkPicker(selected: null, onChanged: (_) {})));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expectInside('Blue-black');
+  });
+
   testWidgets('the drawing menu works from the keyboard', (tester) async {
     String? selected;
     await tester.pumpWidget(_app(StatefulBuilder(

@@ -285,20 +285,15 @@ class _IconChoiceState extends State<_IconChoice> {
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
-              ),
-              child: SizedBox.square(
-                dimension: 48,
-                child: CustomPaint(
-                  painter: ring,
-                  child: Center(
-                    child: RecipeIcon(
-                      widget.iconKey,
-                      size: 28,
-                      color: widget.selected || widget.automatic ? widget.ink : widget.ink.withValues(alpha: 0.72),
-                    ),
+            child: _OptionCircle(
+              focused: _focused,
+              child: CustomPaint(
+                painter: ring,
+                child: Center(
+                  child: RecipeIcon(
+                    widget.iconKey,
+                    size: 28,
+                    color: widget.selected || widget.automatic ? widget.ink : widget.ink.withValues(alpha: 0.72),
                   ),
                 ),
               ),
@@ -380,7 +375,6 @@ class _InkChoiceState extends State<_InkChoice> {
 
   @override
   Widget build(BuildContext context) {
-    final n = context.notebook;
     return Semantics(
       container: true,
       button: true,
@@ -395,20 +389,15 @@ class _InkChoiceState extends State<_InkChoice> {
           onFocusChange: (f) => setState(() => _focused = f),
           customBorder: const CircleBorder(),
           child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: CircleBorder(side: _focused ? BorderSide(color: n.ink, width: 2) : BorderSide.none),
-              ),
-              child: SizedBox.square(
-                dimension: 48,
-                child: CustomPaint(
-                  painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CustomPaint(
-                        painter: HandRing(color: widget.ink, seed: widget.label.length, fill: widget.ink),
-                      ),
+            child: _OptionCircle(
+              focused: _focused,
+              child: CustomPaint(
+                painter: widget.selected ? HandRing(color: widget.ink, seed: widget.seed, inset: 1) : null,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CustomPaint(
+                      painter: HandRing(color: widget.ink, seed: widget.label.length, fill: widget.ink),
                     ),
                   ),
                 ),
@@ -419,4 +408,34 @@ class _InkChoiceState extends State<_InkChoice> {
       ),
     );
   }
+}
+
+/// One 48 px option of the drawing menu, with a ring while it has the
+/// keyboard focus. The options touch (six to a row on the narrowest phone),
+/// so the ring is drawn a little inside the edge, clear of the next one.
+class _OptionCircle extends StatelessWidget {
+  const _OptionCircle({required this.focused, required this.child});
+
+  final bool focused;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 48,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (focused)
+              Padding(
+                padding: const EdgeInsets.all(2),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: CircleBorder(side: BorderSide(color: context.notebook.ink, width: 2)),
+                  ),
+                ),
+              ),
+            child,
+          ],
+        ),
+      );
 }
