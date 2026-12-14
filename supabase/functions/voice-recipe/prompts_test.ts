@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { parseLanguage, systemPrompt, VOICE_LANGUAGES, whisperPrompt } from "./prompts.ts";
+import { parseLanguage, systemPrompt, VOICE_LANGUAGES } from "./prompts.ts";
 import { UTENSILS } from "../_shared/draft.ts";
 import { MAX_AUDIO_BYTES } from "./schema.ts";
 
@@ -41,18 +41,12 @@ Deno.test("systemPrompt without a language keeps the speaker's language", () => 
   assertEquals(VOICE_LANGUAGES.some((l) => systemPrompt(l) === p), false);
 });
 
-Deno.test("whisperPrompt differs per language and falls back to the bilingual hint", () => {
-  const all = VOICE_LANGUAGES.map(whisperPrompt);
-  assertEquals(new Set(all).size, 4);
-  assertStringIncludes(whisperPrompt(null), "Ricetta dettata a voce");
-});
-
 Deno.test("3 minutes of 16 kHz mono WAV fits the upload limit", () => {
   assertEquals(3 * 60 * 16000 * 2 + 44 < MAX_AUDIO_BYTES, true);
 });
 
-// A food named in a prompt can come back as an ingredient nobody said: Whisper
-// repeats its hint over pauses, and a small chat model copies its examples.
+// A food named in the instructions can come back as an ingredient nobody said:
+// a small chat model copies its examples.
 Deno.test("no prompt names a food or gives an example quantity", () => {
   const foods = {
     it: ["farina", "uova", "uovo", "zucchero", "sale", "mele", "torta"],
@@ -68,10 +62,8 @@ Deno.test("no prompt names a food or gives an example quantity", () => {
     assertEquals(/\d+\s?(g|kg|ml|l)(?!\p{L})/u.test(text), false, `${where} gives a quantity`);
   };
   for (const lang of VOICE_LANGUAGES) {
-    check(whisperPrompt(lang), foods[lang], `${lang} Whisper hint`);
     check(systemPrompt(lang), foods[lang], `${lang} instructions`);
   }
-  check(whisperPrompt(null), [...foods.it, ...foods.en], "bilingual Whisper hint");
   check(systemPrompt(null), foods.en, "instructions without a language");
 });
 
