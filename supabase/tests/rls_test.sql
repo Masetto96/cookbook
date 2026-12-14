@@ -61,12 +61,18 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@example.com', '{"display_name":"Alice"}'),
   ('00000000-0000-0000-0000-00000000000b', 'bob@example.com', '{"display_name":"Roberto 100%"}'),
   ('00000000-0000-0000-0000-00000000000c', 'alice@other.org', '{}');
+-- Confirmed, so the people lists show them.
+update auth.users set email_confirmed_at = now()
+ where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
+              '00000000-0000-0000-0000-00000000000c');
 
 select t.ok((select count(*) = 3 from public.profiles), 'profiles created by trigger');
-select t.ok((select username = 'alice' and display_name = 'Alice' from public.profiles
-              where id = '00000000-0000-0000-0000-00000000000a'), 'profile username/display name');
-select t.ok((select username like 'alice\_%' from public.profiles
-              where id = '00000000-0000-0000-0000-00000000000c'), 'duplicate username gets suffix');
+select t.ok((select username ~ '^cook_[a-z0-9]{6}$' and display_name = 'Alice' and name_chosen
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'random username; a sign-up name counts as chosen');
+select t.ok((select display_name = 'Cook' and not name_chosen and username not like '%alice%'
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'no name given: placeholder, asked later, nothing from the email');
 
 -- Alice creates two recipes ------------------------------------------------------
 set role authenticated;
@@ -151,19 +157,20 @@ select t.ok((select title = 'Ragù' from public.search_recipes(null) limit 1), '
 select t.ok((select count(*) = 2 from public.search_recipes('  ', null, 20, 0)), 'blank search = all recipes');
 
 -- People search
-select t.ok((select count(*) = 2 from public.search_people('ALI')), 'search_people by username (case-insensitive)');
-select t.ok((select username = 'alice' and display_name = 'Alice' and recipe_count = 2
+select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000a')
+               from public.search_people('ALI')), 'search_people by display name (case-insensitive)');
+select t.ok((select display_name = 'Alice' and recipe_count = 2
                from public.search_people('ali') limit 1),
             'search_people: most recipes first, counts every recipe');
-select t.ok((select recipe_count = 0 from public.search_people('ali')
+select t.ok((select recipe_count = 0 from public.search_people('coo')
               where id = '00000000-0000-0000-0000-00000000000c'), 'search_people: zero recipes counted as 0');
 select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000b')
                from public.search_people('rob')), 'search_people by display name');
-select t.ok((select count(*) = 1 and bool_and(username = 'bob') from public.search_people('%')),
+select t.ok((select count(*) = 1 and bool_and(display_name = 'Roberto 100%') from public.search_people('%')),
             'search_people: % is literal (only the name containing %)');
 select t.ok((select count(*) = 0 from public.search_people('a_i')), 'search_people: _ is literal');
-select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000c')
-               from public.search_people('e_')), 'search_people: matches literal _ in username');
+select t.ok((select count(*) = 0 from public.search_people('cook_')),
+            'search_people: a query matching only a username finds nobody');
 select t.ok((select count(*) = 1 from public.search_people('0%')), 'search_people: matches literal % in name');
 select t.ok((select count(*) = 0 from public.search_people('1%0')), 'search_people: % is not a wildcard mid-string');
 select t.ok((select count(*) = 0 from public.search_people('')), 'search_people: empty q returns nothing');
@@ -200,7 +207,7 @@ select t.ok((select author_id = '00000000-0000-0000-0000-00000000000b'
                     and parent_recipe_id = '10000000-0000-0000-0000-000000000001'
                from public.recipes where id = '10000000-0000-0000-0000-00000000000b'),
             'fork is bob recipe linked to the original');
-select t.ok((select count(*) = 1 from public.search_people('bob') where recipe_count = 1),
+select t.ok((select count(*) = 1 from public.search_people('rob') where recipe_count = 1),
             'search_people: bob fork counted');
 
 -- Favorites
@@ -284,19 +291,19 @@ select t.ok((select count(*) = 0 from information_schema.columns where table_sch
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000d', 'zed@example.com', '{"display_name":"Che cazzo"}'),
   ('00000000-0000-0000-0000-00000000000e', 'merda@example.com', '{}');
-select t.ok((select display_name = 'zed' from public.profiles
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles
               where id = '00000000-0000-0000-0000-00000000000d'),
-            'banned invite display name falls back to the username');
-select t.ok((select username = 'merda' and display_name = 'Cook' from public.profiles
+            'banned sign-up display name falls back to "Cook", not chosen');
+select t.ok((select display_name = 'Cook' and username <> 'merda' from public.profiles
               where id = '00000000-0000-0000-0000-00000000000e'),
-            'banned e-mail name and username fall back to "Cook"');
+            'no name given: "Cook", nothing from the e-mail');
 
 -- A sign-up name of only spaces counts as no name.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000f', 'spaces@example.com', '{"display_name":"   "}');
-select t.ok((select display_name = 'spaces' from public.profiles
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles
               where id = '00000000-0000-0000-0000-00000000000f'),
-            'a sign-up name of only spaces falls back to the e-mail name');
+            'a sign-up name of only spaces counts as no name');
 
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
@@ -660,7 +667,7 @@ select t.ok((select count(*) = 1
                   and body ->> 'from' = 'Cookbook <onboarding@resend.dev>'
                   and body ->> 'reply_to' = 'bob@example.com'
                   and body ->> 'subject' = 'Cookbook feedback from Roberto 100%'
-                  and body ->> 'text' = E'Feedback from Roberto 100% (@bob, bob@example.com):\n\nIl timer ora va benissimo.')
+                  and body ->> 'text' = E'Feedback from Roberto 100% (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') || E', bob@example.com):\n\nIl timer ora va benissimo.')
                from net.sent), 'feedback is emailed to the maker, replying to the sender');
 -- A failing send still stores the feedback
 alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_ok;
@@ -680,7 +687,7 @@ set role authenticated;
 -- Bob (logged in above) follows Alice; Carol (c) follows nobody.
 select t.login('00000000-0000-0000-0000-00000000000b');
 select t.ok((select count(*) = 0 from public.following_recipes()), 'following nobody: no recipes');
-select t.ok((select count(*) = (select count(*) - 1 from public.profiles) and bool_and(not following)
+select t.ok((select count(*) = (select count(*) - 1 from public.profiles where email_confirmed) and bool_and(not following)
                and bool_and(id <> '00000000-0000-0000-0000-00000000000b') from public.list_people()),
             'list_people: everyone but me, nobody followed yet');
 insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a');
@@ -787,7 +794,7 @@ select t.ok((select count(*) = 1 and bool_and(reporter_id = '00000000-0000-0000-
 select t.ok((select count(*) = 1
                 and bool_and(body ->> 'subject' = 'Cookbook: recipe reported: Pasta e ceci'
                   and body ->> 'reply_to' = 'bob@example.com'
-                  and body ->> 'text' = E'Roberto 100% (@bob, bob@example.com) reported "Pasta e ceci" by Alice (@alice, alice@example.com).\n'
+                  and body ->> 'text' = E'Roberto 100% (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') || E', bob@example.com) reported "Pasta e ceci" by Alice (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000a') || E', alice@example.com).\n'
                                      || E'Recipe id: 10000000-0000-0000-0000-0000000000a1\n\n'
                                      || E'Reason:\nCopiata parola per parola da un blog')
                from net.sent), 'reports are emailed to the maker');
@@ -833,10 +840,10 @@ reset role;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f1', 'maria@example.com'),
   ('00000000-0000-0000-0000-0000000000f2', 'nina@example.com');
-select t.ok((select display_name = 'Zia Maria' from public.profiles where id = '00000000-0000-0000-0000-0000000000f1'),
+select t.ok((select display_name = 'Zia Maria' and name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000f1'),
             'a new member is called by their name on the invite list');
-select t.ok((select display_name = 'nina' from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
-            'without a name on the list, the part of the email before the @');
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
+            'without a name on the list: "Cook", nothing from the email');
 insert into private.allowed_emails (email, name) values ('ugo@example.com', 'Zio Ugo');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000f3', 'ugo@example.com', '{"display_name":"Ugo"}');
@@ -964,6 +971,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000f0', 'fede@example.com', '{"display_name":"Fede"}'),
   ('00000000-0000-0000-0000-0000000000d3', 'gina@example.com', '{"display_name":"Gina"}'),
   ('00000000-0000-0000-0000-0000000000d4', 'hugo@example.com', '{"display_name":"Hugo"}');
+update auth.users set email_confirmed_at = now()
+ where id in ('00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-0000000000e0',
+              '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000d3',
+              '00000000-0000-0000-0000-0000000000d4');
 set role authenticated;
 
 select t.login('00000000-0000-0000-0000-0000000000d0');
@@ -1161,6 +1172,64 @@ values ('10000000-0000-0000-0000-0000000000f1', 'fr', 'x', 'it');
 delete from public.recipes where id = '10000000-0000-0000-0000-0000000000f1';
 select t.ok((select count(*) = 0 from public.recipe_translations
               where recipe_id = '10000000-0000-0000-0000-0000000000f1'), 'translations go with the recipe');
+
+-- Private names ------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000b1', 'gemma@example.com', '{"display_name":"Gemma"}');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from public.list_people() where id = '00000000-0000-0000-0000-0000000000b1')
+            and (select count(*) = 0 from public.search_people('gemma'))
+            and (select count(*) = 0 from public.suggest_cooks() where id = '00000000-0000-0000-0000-0000000000b1'),
+            'unconfirmed: not listed or found');
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000b1';
+select t.ok((select email_confirmed from public.profiles where id = '00000000-0000-0000-0000-0000000000b1'),
+            'confirming flips email_confirmed');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 1 from public.list_people() where id = '00000000-0000-0000-0000-0000000000b1')
+            and (select count(*) = 1 from public.search_people('gemma')),
+            'confirmed: listed and found');
+update public.profiles set name_chosen = false, email_confirmed = false
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select name_chosen and email_confirmed from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'bookkeeping columns ignored');
+select t.login('00000000-0000-0000-0000-00000000000c');
+select t.ok((select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'placeholder name not chosen yet');
+update public.profiles set display_name = 'Cook', name_chosen = true
+ where id = '00000000-0000-0000-0000-00000000000c';
+select t.ok((select name_chosen from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'keeping the placeholder on purpose counts as chosen');
+-- An old app edits the name without knowing name_chosen.
+reset role;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000b2', 'ugo2@example.com', now());
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000b2');
+select t.ok((select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'),
+            'a new account without a name is not chosen');
+update public.profiles set display_name = 'Ugo Due' where id = '00000000-0000-0000-0000-0000000000b2';
+select t.ok((select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'),
+            'a changed name counts as chosen without name_chosen sent');
+-- Existing members: only names that are the e-mail or old username are unchosen.
+reset role;
+do $$
+begin
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('00000000-0000-0000-0000-0000000000b3', 'mario.rossi@example.com', '{"display_name":"Mario.Rossi"}'),
+    ('00000000-0000-0000-0000-0000000000b4', 'pina@example.com', '{"display_name":"Nonna Pina"}');
+  perform private.mark_unchosen_names();
+  if not (select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b3') then
+    raise exception 'FAIL: a name that is the e-mail prefix is unchosen';
+  end if;
+  if not (select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b4') then
+    raise exception 'FAIL: a different name stays chosen';
+  end if;
+end $$;
 
 -- Anonymous ----------------------------------------------------------------------
 reset role;
