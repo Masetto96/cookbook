@@ -79,10 +79,17 @@ abstract final class RecipeTag {
     'gluten_free',
     'fish',
     'meat',
+    'pasta',
+    'soups',
+    'snacks',
     'spicy',
+    'comfort',
     'quick',
     'slow',
+    'one_pot',
     'baking',
+    'budget',
+    'leftovers',
   ];
 }
 

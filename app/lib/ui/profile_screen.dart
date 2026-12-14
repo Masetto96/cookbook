@@ -455,30 +455,27 @@ class _ProfileEditorState extends State<_ProfileEditor> {
       ],
     );
 
+    // The page is longer than the screen, on a phone and on a spread's left
+    // page: Save and Cancel (and what went wrong) stay pinned at its foot.
+    final page = Column(
+      children: [
+        Expanded(child: PageScroll(children: words)),
+        _SaveBar(error: _error, buttons: buttons),
+      ],
+    );
+
     return NotebookPages(
-      left: PageScroll(children: [
-        ...words,
-        if (_error != null) ErrorLines(_error!),
-        const Gap(),
-        OnRules(child: buttons),
-      ]),
+      left: page,
       right: PageScroll(children: [
         const Gap(3),
         OnRules(child: _picker(l, preview: false, choiceSize: _bigChoice)),
       ]),
-      // On a phone the page is longer than the screen: Save and Cancel (and
-      // what went wrong) stay pinned at its foot, above the tabs.
-      phone: Column(
-        children: [
-          Expanded(child: PageScroll(children: words)),
-          _SaveBar(error: _error, buttons: buttons),
-        ],
-      ),
+      phone: page,
     );
   }
 }
 
-/// A phone's Save and Cancel, pinned at the foot of the page over the
+/// Save and Cancel, pinned at the foot of the page over the
 /// writing that scrolls under it, with what went wrong above them.
 class _SaveBar extends StatelessWidget {
   const _SaveBar({required this.error, required this.buttons});
