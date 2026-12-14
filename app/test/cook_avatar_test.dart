@@ -65,14 +65,17 @@ void main() {
     }
   });
 
-  testWidgets('a later ink is drawn in its night colour at night', (tester) async {
-    const nightSea = ColorFilter.mode(Color(0xFF8FCBD6), BlendMode.srcIn);
+  testWidgets('every ink is drawn in its night colour at night, on avatars and recipe drawings', (tester) async {
     Widget night(Widget child) =>
         MaterialApp(theme: buildNotebookTheme(Brightness.dark), home: Scaffold(body: Center(child: child)));
-    await tester.pumpWidget(night(const CookAvatar(avatarKey: 'spoon', colorKey: 'sea')));
-    expect(_svg(tester).colorFilter, nightSea);
-    await tester.pumpWidget(night(const RecipeIcon('pot', colorKey: 'sea')));
-    expect(_svg(tester).colorFilter, nightSea);
+    expect(avatarColorsNight['sea'], const Color(0xFF8FCBD6));
+    for (final MapEntry(key: k, value: c) in avatarColorsNight.entries) {
+      final filter = ColorFilter.mode(c, BlendMode.srcIn);
+      await tester.pumpWidget(night(CookAvatar(avatarKey: 'spoon', colorKey: k)));
+      expect(_svg(tester).colorFilter, filter, reason: '$k avatar');
+      await tester.pumpWidget(night(RecipeIcon('pot', colorKey: k)));
+      expect(_svg(tester).colorFilter, filter, reason: '$k recipe');
+    }
   });
 
   for (final scale in [1.0, 2.0]) {
@@ -91,10 +94,16 @@ void main() {
         ),
       ));
       expect(tester.takeException(), isNull);
-      for (final name in AvatarPicker.defaultColorNames.values) {
-        final size = tester.getSize(_option(name).last);
-        expect(size.width, greaterThanOrEqualTo(44), reason: name);
-        expect(size.height, greaterThanOrEqualTo(44), reason: name);
+      // Every drawing and every ink (the tomato is both: .first and .last).
+      for (final option in [
+        for (final name in AvatarPicker.defaultDrawingNames.values) _option(name).first,
+        for (final name in AvatarPicker.defaultColorNames.values) _option(name).last,
+      ]) {
+        final rect = tester.getRect(option);
+        expect(rect.width, greaterThanOrEqualTo(44), reason: '$option');
+        expect(rect.height, greaterThanOrEqualTo(44), reason: '$option');
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$option');
+        expect(rect.right, lessThanOrEqualTo(320), reason: '$option');
       }
       expect(_option('Lavender'), findsOneWidget);
     });
