@@ -43,21 +43,31 @@ String avatarLabel(AppLocalizations l, String key) => switch (key) {
       _ => key,
     };
 
-/// The inks an avatar can be drawn in (`profiles.avatar_color`), on the day
-/// notebook. Every ink is text-safe on the paper (WCAG contrast on eggshell):
-/// ink 8.9, tomato 5.2, basil 5.1, saffron 5.0, plum 6.9, olive 5.6.
+/// The inks an avatar or a recipe's drawing can be drawn in
+/// (`profiles.avatar_color`, `recipes.icon_color`), on the day notebook.
+/// New ones go at the end. Every ink is text-safe on the paper (WCAG
+/// contrast on cream, 5 or more): ink 8.6, tomato 5.0, basil 5.0,
+/// saffron 5.0, plum 6.6, olive 5.4, berry 5.8, paprika 5.0, cocoa 6.7,
+/// sea 5.3, blueberry 5.4, lavender 5.8.
 const avatarColors = <String, Color>{
   'ink': Palette.twilightIndigo,
   'tomato': Palette.deepPeach,
-  'basil': Color(0xFF3A6F57),
-  'saffron': Color(0xFF85600F),
+  'basil': Color(0xFF3A6E57),
+  'saffron': Color(0xFF825E0F),
   'plum': Color(0xFF73416B),
   'olive': Color(0xFF5E6428),
+  'berry': Color(0xFFA1305A),
+  'paprika': Color(0xFF9F4E0F),
+  'cocoa': Color(0xFF70482E),
+  'sea': Color(0xFF1F6A7A),
+  'blueberry': Color(0xFF33609E),
+  'lavender': Color(0xFF5C4FA0),
 };
 
 /// The same inks on the night notebook: lighter, so they read on the dark
 /// paper (contrast on it: ink 8.9, tomato 6.2, basil 7.3, saffron 9.0,
-/// plum 6.5, olive 7.9).
+/// plum 6.5, olive 7.9, berry 6.5, paprika 6.9, cocoa 6.9, sea 7.6,
+/// blueberry 7.3, lavender 6.9).
 const avatarColorsNight = <String, Color>{
   'ink': Palette.nightInk,
   'tomato': Color(0xFFEC9A84),
@@ -65,6 +75,12 @@ const avatarColorsNight = <String, Color>{
   'saffron': Palette.apricotCream,
   'plum': Color(0xFFD9A2CF),
   'olive': Color(0xFFC5C97F),
+  'berry': Color(0xFFEE9BB8),
+  'paprika': Color(0xFFF0A868),
+  'cocoa': Color(0xFFD9B093),
+  'sea': Color(0xFF8FCBD6),
+  'blueberry': Color(0xFF9DBFF0),
+  'lavender': Color(0xFFB9B0EE),
 };
 
 /// The colour of the ink [key] on the current notebook (day or night).
@@ -236,6 +252,12 @@ class AvatarPicker extends StatefulWidget {
     'saffron': 'Saffron',
     'plum': 'Plum',
     'olive': 'Olive',
+    'berry': 'Berry',
+    'paprika': 'Paprika',
+    'cocoa': 'Cocoa',
+    'sea': 'Sea',
+    'blueberry': 'Blueberry',
+    'lavender': 'Lavender',
   };
 
   @override

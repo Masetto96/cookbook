@@ -526,6 +526,47 @@ void main() {
     });
   });
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the drawing menu shows twelve inks, six to a row, on a small phone, text at ${scale}x', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String? color;
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(scale)),
+        child: _app(StatefulBuilder(
+          builder: (context, setState) => RecipeIconMenu(
+            selected: null,
+            fallback: 'pot',
+            onChanged: (_) {},
+            color: color,
+            onColorChanged: (c) => setState(() => color = c),
+          ),
+        )),
+      ));
+      await tester.tap(_choice('Change the drawing'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      const names = [
+        'Blue-black', 'Tomato', 'Basil', 'Saffron', 'Plum', 'Olive', //
+        'Berry', 'Paprika', 'Cocoa', 'Sea', 'Blueberry', 'Lavender',
+      ];
+      final rects = [for (final n in names) tester.getRect(_choice(n))];
+      expect({for (final r in rects) r.top}, hasLength(2), reason: 'two rows');
+      expect(rects.where((r) => r.top == rects.first.top), hasLength(6));
+      for (final r in rects) {
+        expect(r.left, greaterThanOrEqualTo(0));
+        expect(r.right, lessThanOrEqualTo(320));
+        expect(r.width, greaterThanOrEqualTo(44));
+      }
+
+      await tester.tap(_choice('Sea'));
+      await tester.pumpAndSettle();
+      expect(color, 'sea');
+    });
+  }
+
   testWidgets('the drawing menu works from the keyboard', (tester) async {
     String? selected;
     await tester.pumpWidget(_app(StatefulBuilder(

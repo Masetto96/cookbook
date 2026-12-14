@@ -105,8 +105,8 @@ class _RecipeIconMenuState extends State<RecipeIconMenu> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           child: SizedBox(
-            // Six to a row: 46 each, 2 apart.
-            width: 6 * 46 + 5 * 2,
+            // Six to a row: the drawings are 46 each, 2 apart; the inks 48.
+            width: 6 * 48,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -309,10 +309,16 @@ String inkLabel(AppLocalizations l, String key) => switch (key) {
       'saffron' => l.inkSaffron,
       'plum' => l.inkPlum,
       'olive' => l.inkOlive,
+      'berry' => l.inkBerry,
+      'paprika' => l.inkPaprika,
+      'cocoa' => l.inkCocoa,
+      'sea' => l.inkSea,
+      'blueberry' => l.inkBlueberry,
+      'lavender' => l.inkLavender,
       _ => l.inkInk,
     };
 
-/// Pick the ink of the recipe's drawing: six dots of ink, the chosen one
+/// Pick the ink of the recipe's drawing: a dot of each ink, six to a row, the chosen one
 /// circled by hand. Ink is the default: it shows chosen when [selected] is
 /// null, and picking it gives null.
 class RecipeInkPicker extends StatelessWidget {
@@ -326,7 +332,7 @@ class RecipeInkPicker extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final current = selected ?? RecipeIconColors.ink;
     return Wrap(
-      spacing: 2,
+      spacing: 0,
       runSpacing: 4,
       children: [
         for (final (i, key) in RecipeIconColors.all.indexed)

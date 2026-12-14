@@ -107,7 +107,10 @@ abstract final class RecipeIcons {
 /// A recipe without one is drawn in [RecipeIconColors.ink], the notebook's.
 abstract final class RecipeIconColors {
   static const ink = 'ink';
-  static const all = [ink, 'tomato', 'basil', 'saffron', 'plum', 'olive'];
+  static const all = [
+    ink, 'tomato', 'basil', 'saffron', 'plum', 'olive', //
+    'berry', 'paprika', 'cocoa', 'sea', 'blueberry', 'lavender',
+  ];
 }
 
 /// Values of recipes.utensils: a fixed set (checked by the database).

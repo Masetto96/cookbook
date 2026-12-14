@@ -1,12 +1,16 @@
 import 'dart:io';
 
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/theme.dart';
 import 'package:cookbook/ui/widgets/cook_avatar.dart';
+import 'package:cookbook/ui/widgets/recipe_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'helpers/contrast.dart';
 
 Widget _app(Widget child) => MaterialApp(home: Scaffold(body: Center(child: child)));
 
@@ -34,6 +38,67 @@ void main() {
     }
     expect(avatarLabel(lookupAppLocalizations(const Locale('en')), 'cleaver'), 'cleaver');
   });
+
+  const inkKeys = [
+    'ink', 'tomato', 'basil', 'saffron', 'plum', 'olive', //
+    'berry', 'paprika', 'cocoa', 'sea', 'blueberry', 'lavender',
+  ];
+
+  test('twelve inks, the same for avatars and recipes, readable on both papers', () {
+    // The first six keep their place: an ink's ring is drawn from it.
+    expect(avatarColors.keys, inkKeys);
+    expect(avatarColorsNight.keys, inkKeys);
+    expect(RecipeIconColors.all, inkKeys);
+    expect(AvatarPicker.defaultColorNames.keys, inkKeys);
+    for (final k in inkKeys) {
+      expect(contrast(avatarColors[k]!, Palette.cream), greaterThanOrEqualTo(5.0), reason: '$k by day');
+      expect(contrast(avatarColorsNight[k]!, Palette.nightPaper), greaterThanOrEqualTo(6.0), reason: '$k by night');
+    }
+  });
+
+  test('every ink has its own name in the four languages', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      final names = {for (final k in inkKeys) inkLabel(l, k)};
+      expect(names, hasLength(12), reason: locale.languageCode);
+      expect(names.intersection(inkKeys.toSet()), isEmpty, reason: '${locale.languageCode}: no raw keys');
+    }
+  });
+
+  testWidgets('a later ink is drawn in its night colour at night', (tester) async {
+    const nightSea = ColorFilter.mode(Color(0xFF8FCBD6), BlendMode.srcIn);
+    Widget night(Widget child) =>
+        MaterialApp(theme: buildNotebookTheme(Brightness.dark), home: Scaffold(body: Center(child: child)));
+    await tester.pumpWidget(night(const CookAvatar(avatarKey: 'spoon', colorKey: 'sea')));
+    expect(_svg(tester).colorFilter, nightSea);
+    await tester.pumpWidget(night(const RecipeIcon('pot', colorKey: 'sea')));
+    expect(_svg(tester).colorFilter, nightSea);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the picker fits a small phone with every drawing and ink, text at ${scale}x', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) =>
+            MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: AvatarPicker(onChanged: (k, c) {}),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      for (final name in AvatarPicker.defaultColorNames.values) {
+        final size = tester.getSize(_option(name).last);
+        expect(size.width, greaterThanOrEqualTo(44), reason: name);
+        expect(size.height, greaterThanOrEqualTo(44), reason: name);
+      }
+      expect(_option('Lavender'), findsOneWidget);
+    });
+  }
 
   testWidgets('every drawing renders in every ink', (tester) async {
     for (final key in avatarKeys) {
