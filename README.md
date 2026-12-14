@@ -266,7 +266,9 @@ The script uses Chrome, or Brave/Edge when Chrome isn't installed.
 - Local Studio (table editor, SQL): http://localhost:54323. Emails the local auth sends
   land in http://localhost:54324 instead of a real inbox.
 - Voice recipes: copy `supabase/functions/.env.example` to `supabase/functions/.env`, add
-  a key, and run `supabase functions serve` in a second terminal.
+  a key, and run `supabase functions serve` in a second terminal. With the same key,
+  `scripts/voice_try.ts` sends a recording through the two steps (Whisper, then the chat
+  model) and prints the transcript and the draft: use it to check a prompt or model change.
 - Run `supabase db reset` after adding a migration, or whenever you want clean data.
   `supabase stop` shuts everything down.
 
