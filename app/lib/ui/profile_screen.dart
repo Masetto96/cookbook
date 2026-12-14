@@ -13,6 +13,7 @@ import 'tag_names.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/hidden_note.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
 import 'widgets/report_dialog.dart';
@@ -165,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     return [
+      if (_isMe && profile.hiddenReason != null) HiddenNote(reason: profile.hiddenReason!, what: HiddenWhat.profile),
       SizedBox(
         height: Rules.lines(3),
         child: Align(

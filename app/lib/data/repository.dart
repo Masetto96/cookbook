@@ -286,7 +286,7 @@ class Repository {
     final data = await _db
         .from('comments')
         .select(
-            'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
+            'id, author_id, body, created_at, hidden_reason, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
         .order('created_at', ascending: true);
     return _rows(data).map(Comment.fromMap).toList();

@@ -508,5 +508,9 @@
   },
   "nameTitle": "What should we call you?",
   "nameIntro": "Your name is shown next to your recipes and comments. You can change it later.",
-  "nameRequired": "Write a name."
+  "nameRequired": "Write a name.",
+  "hiddenBy": "Hidden by the moderator: {reason}",
+  "@hiddenBy": {"placeholders": {"reason": {"type": "String"}}},
+  "hiddenAppeal": "Only you can see this. If you think it's a mistake, write to ricettario.cookbook.app@gmail.com.",
+  "hiddenProfile": "Your name or bio was hidden. Change them and others will see your profile again."
 }

@@ -17,6 +17,7 @@ import 'session.dart';
 import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/hidden_note.dart';
 import 'widgets/paper.dart';
 import 'widgets/report_dialog.dart';
 import 'tag_names.dart';
@@ -279,6 +280,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
     final n = context.notebook;
     final left = <Widget>[
+      if (card.hiddenReason != null && _isMine) HiddenNote(reason: card.hiddenReason!, what: HiddenWhat.recipe),
       _Header(recipe: recipe, compact: !wide),
       if (_offersTranslation || _translation != null || _translationNote != null)
         _TranslateLine(
@@ -925,6 +927,11 @@ class _CommentsSectionState extends State<_CommentsSection> {
                       ),
                     ),
                     Padding(padding: const EdgeInsets.only(left: 34), child: Lines(c.body)),
+                    if (c.hiddenReason != null && c.authorId == myId)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 34),
+                        child: HiddenNote(reason: c.hiddenReason!, what: HiddenWhat.comment),
+                      ),
                   ],
                 ),
               ),

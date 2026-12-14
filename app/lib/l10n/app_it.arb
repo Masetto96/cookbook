@@ -312,5 +312,8 @@
   "translationUnavailable": "La traduzione non è disponibile ora. Riprova più tardi.",
   "nameTitle": "Come ti chiamiamo?",
   "nameIntro": "Il tuo nome appare accanto alle tue ricette e ai tuoi commenti. Potrai cambiarlo più tardi.",
-  "nameRequired": "Scrivi un nome."
+  "nameRequired": "Scrivi un nome.",
+  "hiddenBy": "Nascosto dal moderatore: {reason}",
+  "hiddenAppeal": "Solo tu puoi vederlo. Se pensi sia un errore, scrivi a ricettario.cookbook.app@gmail.com.",
+  "hiddenProfile": "Il tuo nome o la tua bio sono stati nascosti. Cambiali e gli altri rivedranno il tuo profilo."
 }
