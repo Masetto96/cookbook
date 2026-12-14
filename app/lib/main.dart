@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/semantics.dart' show SemanticsBinding;
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -38,5 +39,7 @@ Future<void> main() async {
 
   await recipesSort.load();
 
+  // Fonts ship in assets/google_fonts: never fetch from Google (visitors' IPs).
+  GoogleFonts.config.allowRuntimeFetching = false;
   runApp(const CookbookApp());
 }

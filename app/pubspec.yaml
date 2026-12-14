@@ -38,6 +38,7 @@ flutter:
   assets:
     - assets/avatars/
     - assets/recipe_icons/
+    - assets/google_fonts/
     - assets/logo.svg
     - assets/logo_colour.svg
     - assets/make_it_mine.svg
