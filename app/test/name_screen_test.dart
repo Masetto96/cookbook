@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'helpers/fake_repository.dart';
+import 'password_screen_test.dart' show FakePasswordAccount;
 
 Profile _me({required bool nameChosen, String name = 'Cook'}) =>
     Profile(id: 'u1', username: 'cook_abc123', displayName: name, nameChosen: nameChosen);
@@ -18,6 +19,7 @@ Profile _me({required bool nameChosen, String name = 'Cook'}) =>
 GoRouter _router() => GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('home'))),
       GoRoute(path: '/recipe/abc', builder: (_, __) => const Scaffold(body: Text('recipe'))),
+      GoRoute(path: '/password', builder: (_, __) => const Scaffold(body: Text('password'))),
       GoRoute(
           path: '/name',
           builder: (_, s) => Scaffold(body: NameScreen(next: s.uri.queryParameters['next']))),
@@ -100,5 +102,42 @@ void main() {
     final l = await AppLocalizations.delegate.load(const Locale('en'));
     expect(find.text(errorMessage(l, refused)), findsOneWidget);
     expect(_path(router), '/name');
+  });
+
+  group('afterSignIn (a restored session or a sign-in)', () {
+    testWidgets('no name yet: goes to /name, no password offer', (tester) async {
+      final router = await _pump(tester);
+      final account = FakePasswordAccount();
+      await afterSignIn(router,
+          account: account, loadProfile: () async => myProfile.value = _me(nameChosen: false));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/name');
+      expect(account.marked, isFalse);
+    });
+
+    testWidgets('name chosen: the password is offered as before', (tester) async {
+      final router = await _pump(tester);
+      final account = FakePasswordAccount();
+      await afterSignIn(router,
+          account: account, loadProfile: () async => myProfile.value = _me(nameChosen: true, name: 'Pina'));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/password');
+      expect(account.marked, isTrue);
+    });
+
+    testWidgets('two triggers at once run it once', (tester) async {
+      final router = await _pump(tester);
+      var loads = 0;
+      Future<void> load() async {
+        loads++;
+        myProfile.value = _me(nameChosen: false);
+      }
+
+      await Future.wait([
+        afterSignIn(router, account: FakePasswordAccount(), loadProfile: load),
+        afterSignIn(router, account: FakePasswordAccount(), loadProfile: load),
+      ]);
+      expect(loads, 1);
+    });
   });
 }

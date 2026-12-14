@@ -25,6 +25,29 @@ Future<void> askForNameIfNeeded(GoRouter router) async {
   router.go('/name$here');
 }
 
+/// On sign-in and on start-up with a restored session: load my profile, ask a
+/// member without a name for one (the name page then offers the password), and
+/// otherwise offer the password. One run at a time, so the two triggers can't
+/// race and put the password offer before the name.
+Future<void> afterSignIn(
+  GoRouter router, {
+  PasswordAccount account = const SupabasePasswordAccount(),
+  Future<void> Function() loadProfile = reloadMyProfile,
+}) async {
+  if (_runningAfterSignIn) return;
+  _runningAfterSignIn = true;
+  try {
+    await loadProfile();
+    await askForNameIfNeeded(router);
+    if (myProfile.value?.nameChosen == false) return;
+    await offerPasswordIfNeeded(router, account);
+  } finally {
+    _runningAfterSignIn = false;
+  }
+}
+
+bool _runningAfterSignIn = false;
+
 /// "What should we call you?": the name shown next to recipes and comments.
 class NameScreen extends StatefulWidget {
   const NameScreen({super.key, this.next, this.account});
