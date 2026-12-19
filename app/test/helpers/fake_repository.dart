@@ -412,6 +412,17 @@ class FakeRepository extends Repository {
   @override
   Future<void> sendFeedback(String body) async => feedback.add(body.trim());
 
+  /// How many times my account was deleted, and what to do then (a test signs
+  /// out here, as the real repository does).
+  int accountsDeleted = 0;
+  void Function()? onAccountDeleted;
+
+  @override
+  Future<void> deleteMyAccount() async {
+    accountsDeleted++;
+    onAccountDeleted?.call();
+  }
+
   @override
   Future<void> setFavorite(String recipeId, bool favorite) async =>
       favorite ? favorites.add(recipeId) : favorites.remove(recipeId);

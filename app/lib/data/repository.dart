@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
@@ -351,6 +352,17 @@ class Repository {
   /// Sends private feedback about the app (only the developer can read it).
   Future<void> sendFeedback(String body) =>
       _db.from('feedback').insert({'body': body.trim()});
+
+  /// Deletes my account and everything of mine, for good, then signs out.
+  /// The session may already be gone with the account; that is not an error.
+  Future<void> deleteMyAccount() async {
+    await _db.rpc('delete_my_account');
+    try {
+      await _db.auth.signOut();
+    } catch (e) {
+      debugPrint('Signing out after deleting the account: $e');
+    }
+  }
 
   // --------------------------------------------------------------- favorites
 

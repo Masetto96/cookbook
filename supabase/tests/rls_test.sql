@@ -1708,6 +1708,54 @@ reset role;
 delete from public.recipes where author_id = '00000000-0000-0000-0000-0000000000c1';
 delete from net.sent;
 
+-- Delete account ----------------------------------------------------------------
+-- Hana (e9) has a recipe, a comment, a follow, a report, feedback, a translation and a
+-- hidden profile; Alice made a variation of Hana's recipe.
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000e9', 'hana@example.com', '{"display_name":"Hana"}', now());
+insert into public.recipes (id, title, author_id)
+values ('30000000-0000-0000-0000-0000000000e9', 'Ricetta di Hana', '00000000-0000-0000-0000-0000000000e9');
+insert into public.recipes (id, title, author_id, parent_recipe_id)
+values ('30000000-0000-0000-0000-0000000000ea', 'Variante di Alice', '00000000-0000-0000-0000-00000000000a',
+        '30000000-0000-0000-0000-0000000000e9');
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
+values ('30000000-0000-0000-0000-0000000000e9', 'en', 'abc', 'it', 'Hana''s dish');
+insert into private.hidden_profiles (id, display_name, bio)
+values ('00000000-0000-0000-0000-0000000000e9', 'Hana', 'ciao');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000e9');
+insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Commento di Hana');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a');
+insert into public.reports (kind, target_id, reason)
+values ('recipe', '10000000-0000-0000-0000-000000000002', 'spam');
+insert into public.feedback (body) values ('Addio, e grazie.');
+select public.delete_my_account();
+reset role;
+select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000e9'),
+            'deleting my account removes the user');
+select t.ok(not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the profile');
+select t.ok(not exists (select 1 from public.recipes where author_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the recipes');
+select t.ok(not exists (select 1 from public.comments where author_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the comments');
+select t.ok(not exists (select 1 from public.follows where follower_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the follows');
+select t.ok(not exists (select 1 from public.reports where reporter_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the reports');
+select t.ok(not exists (select 1 from public.feedback where user_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the feedback');
+select t.ok(not exists (select 1 from public.recipe_translations where recipe_id = '30000000-0000-0000-0000-0000000000e9'),
+            '... the translations');
+select t.ok(not exists (select 1 from private.hidden_profiles where id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the hidden-name copy');
+select t.ok((select parent_recipe_id is null and author_id = '00000000-0000-0000-0000-00000000000a'
+               from public.recipes where id = '30000000-0000-0000-0000-0000000000ea'),
+            'Alice''s variation stays hers, no longer linked to the deleted original');
+delete from net.sent;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -1734,6 +1782,7 @@ select t.fails($$select public.list_people()$$, 'anon cannot call list_people');
 select t.fails($$select public.suggest_cooks()$$, 'anon cannot call suggest_cooks');
 select t.fails($$select public.friends_have_recipes()$$, 'anon cannot call friends_have_recipes');
 select t.fails($$select * from public.reports$$, 'anon cannot read reports');
+select t.fails($$select public.delete_my_account()$$, 'anon cannot delete an account');
 select t.fails($$insert into public.reports (kind, target_id, reason)
                  values ('profile', '00000000-0000-0000-0000-00000000000a', 'spam')$$, 'anon cannot report');
 select t.fails($$select * from private.hidden_profiles$$, 'anon cannot read the hidden names');
