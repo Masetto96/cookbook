@@ -19,6 +19,7 @@
 import type { ModelOutput } from "../_shared/draft.ts";
 import { pickProvider, type Provider } from "../_shared/provider.ts";
 import { CORS, Fail, json, requireUser, structureDraft, type UserContent } from "../_shared/server.ts";
+import { dropRepeatedBrackets } from "./brackets.ts";
 import { type Input, readInput } from "./input.ts";
 import { readLink } from "./link.ts";
 import { pdfText } from "./pdf.ts";
@@ -72,8 +73,12 @@ Deno.serve(async (req) => {
     if (!is_recipe) throw new Fail(422, "not_a_recipe", "That doesn't look like a recipe.");
 
     const source = sourceUrl?.href ?? "";
+    // Web imports convert units (prompt.ts); a family document keeps its words.
+    const tidy = (lines: string[]) => input.kind === "pdf" ? lines : lines.map(dropRepeatedBrackets);
     return json(200, {
       ...draft,
+      ingredients: tidy(draft.ingredients),
+      steps: tidy(draft.steps),
       // We don't paraphrase a blogger's intro; a family writer's is theirs.
       description: input.kind === "pdf" ? draft.description : "",
       source_url: source.length <= MAX_SOURCE_URL ? source : "",
