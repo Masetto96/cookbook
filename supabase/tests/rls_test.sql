@@ -1756,6 +1756,36 @@ select t.ok((select parent_recipe_id is null and author_id = '00000000-0000-0000
             'Alice''s variation stays hers, no longer linked to the deleted original');
 delete from net.sent;
 
+-- Opening day -------------------------------------------------------------------
+-- Names nobody chose become the placeholder, so no email-like name is left.
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a3', 'pina@example.com', '{"display_name":"Pina"}', now()),
+  ('00000000-0000-0000-0000-0000000000a4', 'gino@example.com', '{"display_name":"Zio Gino"}', now()),
+  ('00000000-0000-0000-0000-0000000000a5', 'rosa@example.com', '{"display_name":"Rosa"}', null);
+update public.profiles set display_name = 'pina', name_chosen = false
+ where id = '00000000-0000-0000-0000-0000000000a3';
+update public.profiles set display_name = 'rosa', name_chosen = false
+ where id = '00000000-0000-0000-0000-0000000000a5';
+select private.replace_unchosen_names();
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles
+              where id = '00000000-0000-0000-0000-0000000000a3'),
+            'opening day: a confirmed unchosen name becomes Cook');
+select t.ok((select display_name = 'Cook' from public.profiles
+              where id = '00000000-0000-0000-0000-0000000000a5'),
+            '... also an unconfirmed one');
+select t.ok((select display_name = 'Zio Gino' and name_chosen from public.profiles
+              where id = '00000000-0000-0000-0000-0000000000a4'),
+            '... a chosen name is untouched');
+select t.ok(not exists (select 1 from public.profiles where not name_chosen and display_name <> 'Cook'),
+            '... no unchosen name is left');
+select t.ok(not has_function_privilege('authenticated', 'private.replace_unchosen_names()', 'execute'),
+            '... members cannot run it');
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000000a3',
+  '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000a5');
+delete from net.sent;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);

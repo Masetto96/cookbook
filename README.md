@@ -78,11 +78,14 @@ public anon key and never filters for permissions itself.
    `supabase/templates/sign_in_code.html` into **Magic Link** (every code asked for after).
    Subjects are in the checklist below.
 5. **Authentication → Hooks → Add hook → Before User Created**: Postgres, function
-   `private.before_user_created`. It refuses every address that isn't on the invite list.
+   `private.before_user_created`. While the cookbook is invite-only it refuses every
+   address that isn't on the invite list. On opening day you turn it off (see the
+   checklist below); the function and the invite list stay.
 6. **Authentication → Sign In / Providers**: keep Email enabled and **"Confirm email" on**,
-   then turn **on** "Allow new users to sign up". The hook does the gatekeeping. Do this
-   last, after step 5. "Confirm email" matters: it's what stops a stranger from claiming
-   an invited address with a password before its owner joins (see the migration).
+   then turn **on** "Allow new users to sign up". While invite-only, the hook does the
+   gatekeeping, so do this last, after step 5. "Confirm email" matters: it's what stops a
+   stranger from claiming an address with a password before its owner joins (see the
+   migration).
 
 **Inviting someone** is one line in the SQL editor (`name` is what the cookbook calls
 them until they change it):
@@ -115,7 +118,27 @@ Production dashboard checklist (the owner does this once; the local stack reads 
 2. Authentication → URL Configuration: Site URL `https://masetto96.github.io/cookbook`; add the same to Redirect URLs.
 3. Authentication → Emails: paste `supabase/templates/welcome.html` into "Confirm sign up" (subject "Benvenut* nel Ricettario / Welcome to the Ricettario") and `supabase/templates/sign_in_code.html` into "Magic Link" (subject "Entra nel Ricettario / Log in to the Ricettario").
 4. Vault: `project_url` and `anon_key`, as above.
-5. Afterwards, `supabase config diff` should show only the SMTP lines.
+5. Authentication → Rate Limits: the hourly email limit (`email_sent`) is project-wide, so it
+   caps how many emails a bot can make Gmail send. Keep it low, around 30 an hour.
+6. Vault: `app_url`, the GitHub Pages address, for the links in report emails:
+   `select vault.create_secret('https://masetto96.github.io/cookbook', 'app_url');`
+7. Monthly spending caps at Groq or DeepInfra and at DeepL (voice, import and translation are paid).
+8. Afterwards, `supabase config diff` should show only the SMTP lines.
+
+Opening day (anyone can sign up), in this order:
+
+1. Tell current members first that their recipes will be visible to everyone, so they can tidy
+   up or delete things.
+2. Merge to `main`. Migrations apply by themselves, including `20261220000004_opening_day.sql`,
+   which turns every name nobody chose into "Cook". Check it ran before the next step.
+3. Redeploy the edge functions by hand (`translate-recipe` at least; functions are not
+   deployed on merge).
+4. Authentication → Hooks: turn off **Before User Created**, only after step 2. Keep
+   "Allow new users to sign up" and "Confirm email" on. The hook is no longer the gate: the
+   email rate limit is the protection that remains. Keep the function and the invite list,
+   because `handle_new_user` still reads names from it.
+5. After the release, delete one throwaway test account in production with the new "Delete my
+   account" button, to confirm it works there.
 
 ## 2. Flutter app
 
