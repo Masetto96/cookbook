@@ -85,7 +85,7 @@ create trigger comments_keep_moderation_columns
   before insert or update on public.comments
   for each row execute function private.keep_moderation_columns();
 
--- As in 20261214000018 (email_confirmed kept, name_chosen only false → true
+-- As in 20261220000001 (email_confirmed kept, name_chosen only false → true
 -- or set by a changed name), plus hidden_reason: members can't set or clear
 -- it, except that saving a new name or bio clears a hide (the copy kept in
 -- private.hidden_profiles goes with it, in profiles_forget_hidden below).

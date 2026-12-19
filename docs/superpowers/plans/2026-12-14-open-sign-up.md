@@ -22,7 +22,7 @@
 - **Moderation tokens:** random, one per report, valid 30 days after the report.
 - **New text** goes in all four `.arb` files (it, en, es, fr). It's gender-neutral: it `*`, es `-e`, fr `·`, French uses *tu*. Run `flutter gen-l10n` in `app/` after each `.arb` change (the generated files aren't in git). `test/l10n_test.dart` checks that every language has the same keys.
 - **Privacy contact:** controller **Stefano Scola**, contact `ricettario.cookbook.app@gmail.com`.
-- **New migrations** go in `supabase/migrations/`, named `20261214000018_…` upward, one per task that needs one.
+- **New migrations** go in `supabase/migrations/`, named `20261220000001_…` upward (renumbered after merging develop), one per task that needs one.
 - **RLS tests:** append new sections to `supabase/tests/rls_test.sql` just before `-- Anonymous ---`, and anonymous checks inside that section. Run them as in "Running the database tests" below.
 - **App checks:** `cd app && flutter analyze && flutter test` must pass at the end of every task. Baseline: 563 tests passing.
 
@@ -51,7 +51,7 @@ Expected: the script exits 0, and the last output line is `ALL RLS TESTS PASSED`
 ### Task 1: Random usernames, chosen names, confirmed accounts (database)
 
 **Files:**
-- Create: `supabase/migrations/20261214000018_private_names.sql`
+- Create: `supabase/migrations/20261220000001_private_names.sql`
 - Test: `supabase/tests/rls_test.sql` (update the sections at lines 60–69, 150–170, 284–300 and 807–866, and add a new section)
 
 **Interfaces:**
@@ -97,7 +97,7 @@ Expected: the script exits 0, and the last output line is `ALL RLS TESTS PASSED`
 
 - [ ] **Step 2: Run the tests and see them fail.** Run the command in "Running the database tests". Expected: `FAIL: random username; a sign-up name counts as chosen`.
 
-- [ ] **Step 3: Write the migration** `20261214000018_private_names.sql`:
+- [ ] **Step 3: Write the migration** `20261220000001_private_names.sql`:
   - Add the columns `name_chosen` and `email_confirmed`. Backfill `email_confirmed` from `auth.users.email_confirmed_at is not null`.
   - `private.random_username() returns text`: `'cook_'` followed by 6 characters from `[a-z0-9]`, retried until no profile has it. It must satisfy the existing check `^[a-z0-9_]{3,30}$`.
   - `public.handle_new_user()` (replace it). Username: `private.random_username()`. Display name: the trimmed sign-up `display_name` metadata, else the trimmed invite-list name, else `Cook`. Run each through `find_banned_word` as today, falling back to `Cook`. Set `name_chosen` to true only when the name came from metadata or the invite list. Set `email_confirmed = (new.email_confirmed_at is not null)`. Never read `split_part(new.email, …)` or `raw_user_meta_data ->> 'username'`.
@@ -116,7 +116,7 @@ Expected: the script exits 0, and the last output line is `ALL RLS TESTS PASSED`
 
 - [ ] **Step 5: Commit.**
   ```bash
-  git add supabase/migrations/20261214000018_private_names.sql supabase/tests/rls_test.sql
+  git add supabase/migrations/20261220000001_private_names.sql supabase/tests/rls_test.sql
   git commit -m "Names: random usernames, chosen display names, hide unconfirmed accounts"
   ```
 
@@ -171,7 +171,7 @@ Expected: the script exits 0, and the last output line is `ALL RLS TESTS PASSED`
 ### Task 3: Hidden posts, reports, moderation RPCs, daily limits (database)
 
 **Files:**
-- Create: `supabase/migrations/20261214000019_moderation.sql`
+- Create: `supabase/migrations/20261220000002_moderation.sql`
 - Test: `supabase/tests/rls_test.sql` (new sections `-- Moderation ---` and `-- Daily limits ---`, and anonymous checks)
 
 **Interfaces:**
