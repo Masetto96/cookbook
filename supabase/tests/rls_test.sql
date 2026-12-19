@@ -449,13 +449,21 @@ select t.fails($$insert into public.recipes (title, icon) values ('x', 'Pizza')$
 select t.fails($$insert into public.recipes (title, icon) values ('x', '')$$, 'empty icon rejected');
 select t.fails($$update public.recipes set icon = 'spoon'
                   where id = '10000000-0000-0000-0000-000000000004'$$, 'unknown icon rejected on update');
+-- In two batches of nine: the daily limit (migration 20261220000002) is 20
+-- recipes, and alice already has a few.
 insert into public.recipes (title, icon)
 select 'Icon test ' || k, k
   from unnest(array['pot','pasta','soup','bread','pizza','fish','meat',
-                    'salad','cake','biscuits','tart','jar',
+                    'salad','cake']) k;
+select t.ok((select count(distinct icon) = 9 from public.recipes where title like 'Icon test %'),
+            'the first nine icon keys accepted');
+delete from public.recipes where title like 'Icon test %';
+insert into public.recipes (title, icon)
+select 'Icon test ' || k, k
+  from unnest(array['biscuits','tart','jar',
                     'rice','legumes','ovendish','greens','burger','saucepan']) k;
-select t.ok((select count(distinct icon) = 18 from public.recipes where title like 'Icon test %'),
-            'all 18 icon keys accepted');
+select t.ok((select count(distinct icon) = 9 from public.recipes where title like 'Icon test %'),
+            'the other nine icon keys accepted (all 18 across both batches)');
 delete from public.recipes where title like 'Icon test %';
 select t.ok((select icon = 'pizza' from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon');
