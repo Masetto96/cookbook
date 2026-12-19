@@ -409,7 +409,7 @@ class PageTitle extends StatelessWidget {
               alignment: const Alignment(-1, 0.3),
               children: [
                 // An empty line of the title, so the bar keeps its place on the rules.
-                Opacity(opacity: 0, child: Text(' ', style: style, strutStyle: strutFor(style))),
+                Opacity(opacity: 0, child: Text(' ', style: style, strutStyle: strutFor(context, style))),
                 SkeletonBar(
                   width: 140,
                   height: MediaQuery.textScalerOf(context).scale(style.fontSize!) * 0.7,
@@ -418,7 +418,7 @@ class PageTitle extends StatelessWidget {
               ],
             ),
           )
-        : Text(text, style: style, strutStyle: strutFor(style));
+        : Text(text, style: style, strutStyle: strutFor(context, style));
     final trailing = this.trailing;
     // The title comes first: the action gets what is left of the line, and
     // at least a little, so a small action of its own (a drawing) still fits.
@@ -469,12 +469,11 @@ class PageTitle extends StatelessWidget {
   }
 }
 
-/// Forces every line of [style] to the same height, whatever the glyphs.
-StrutStyle strutFor(TextStyle style) => StrutStyle.fromTextStyle(
-      style,
-      forceStrutHeight: true,
-      leadingDistribution: TextLeadingDistribution.even,
-    );
+/// Forces every line of [style] to the same height, whatever the glyphs: a
+/// whole number of rules, at the text size the phone asks for (see
+/// [Ruling.style]).
+StrutStyle strutFor(BuildContext context, TextStyle style) =>
+    Ruling.strut(style, scaler: MediaQuery.textScalerOf(context));
 
 /// Text written on the lines: [style] (body text by default), every line
 /// one rule tall.
@@ -494,7 +493,7 @@ class Lines extends StatelessWidget {
       child: Text(
         text,
         style: s,
-        strutStyle: strutFor(s),
+        strutStyle: strutFor(context, s),
         maxLines: maxLines,
         overflow: overflow,
         semanticsLabel: semanticsLabel,
@@ -549,7 +548,7 @@ class SectionHeading extends StatelessWidget {
             if (trailing != null) TextSpan(text: '   $trailing', style: n.small),
           ]),
           style: n.heading,
-          strutStyle: strutFor(n.heading),
+          strutStyle: strutFor(context, n.heading),
         ),
       ),
     );
@@ -713,26 +712,82 @@ class DottedLeaderRow extends StatelessWidget {
 
 /// Geometry of text written on ruled lines, for [RuledInputBorder].
 abstract final class Ruling {
-  static final _offsets = <TextStyle, double>{};
+  static final _offsets = <(TextStyle, TextScaler), double>{};
+  static final _heights = <(TextStyle, double), double>{};
   static bool _listening = false;
 
-  /// Distance between two rules: the line height of [style].
-  static double pitch(TextStyle style) => style.fontSize! * style.height!;
+  /// Enlarged letters still fit in a line this much taller than their own
+  /// height (accents and descenders rarely meet).
+  static const _fit = 1.05;
 
-  /// Forces every line of [style] to the same height, whatever the glyphs.
-  static StrutStyle strut(TextStyle style) => strutFor(style);
+  static void _listen() {
+    if (_listening) return;
+    // Web fonts arrive after the first frame and change the metrics.
+    PaintingBinding.instance.systemFonts.addListener(() {
+      _offsets.clear();
+      _heights.clear();
+    });
+    _listening = true;
+  }
+
+  /// Distance between two lines of [style]: as many rules as the style asks
+  /// for, more if the phone enlarges the letters past them. At the normal
+  /// size, the style's own line height.
+  static double pitch(TextStyle style, {TextScaler scaler = TextScaler.noScaling}) {
+    final size = style.fontSize!;
+    final scaled = scaler.scale(size);
+    if (scaled == size) return size * style.height!;
+    final asked = math.max(1, (size * style.height! / Rules.pitch).round());
+    final needed = (_naturalHeight(style, scaled) / (Rules.pitch * _fit)).ceil();
+    return math.max(asked, needed) * Rules.pitch;
+  }
+
+  /// [style] with lines [pitch] tall at the phone's text size: without it,
+  /// the line height grows with the letters and lines drift off the rules.
+  static TextStyle style(TextStyle style, {TextScaler scaler = TextScaler.noScaling}) {
+    final scaled = scaler.scale(style.fontSize!);
+    if (scaled == style.fontSize) return style;
+    return style.copyWith(height: pitch(style, scaler: scaler) / scaled);
+  }
+
+  /// Forces every line of [style] to [pitch], whatever the glyphs.
+  static StrutStyle strut(TextStyle style, {TextScaler scaler = TextScaler.noScaling}) => StrutStyle.fromTextStyle(
+        Ruling.style(style, scaler: scaler),
+        forceStrutHeight: true,
+        leadingDistribution: TextLeadingDistribution.even,
+      );
+
+  /// The height of one line of [style]'s font at [size], without spacing.
+  static double _naturalHeight(TextStyle style, double size) {
+    _listen();
+    return _heights.putIfAbsent((style, size), () {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'Hg',
+          style: TextStyle(
+            fontFamily: style.fontFamily,
+            fontFamilyFallback: style.fontFamilyFallback,
+            fontSize: size,
+            fontWeight: style.fontWeight,
+            fontStyle: style.fontStyle,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    });
+  }
 
   /// Distance from the top of a line box to the alphabetic baseline.
-  static double baseline(TextStyle style) {
-    if (!_listening) {
-      // Web fonts arrive after the first frame and change the metrics.
-      PaintingBinding.instance.systemFonts.addListener(_offsets.clear);
-      _listening = true;
-    }
-    return _offsets.putIfAbsent(style, () {
+  static double baseline(TextStyle style, {TextScaler scaler = TextScaler.noScaling}) {
+    _listen();
+    return _offsets.putIfAbsent((style, scaler), () {
       final painter = TextPainter(
         text: TextSpan(text: 'Hg', style: style),
-        strutStyle: strut(style),
+        strutStyle: strut(style, scaler: scaler),
+        textScaler: scaler,
         textDirection: TextDirection.ltr,
       )..layout();
       final baseline = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
@@ -742,13 +797,15 @@ abstract final class Ruling {
   }
 
   /// Distance from the top of a line box to its rule, as on the page.
-  static double ruleOffset(TextStyle style) => baseline(style) + (Rules.rule - Rules.baseline);
+  static double ruleOffset(TextStyle style, {TextScaler scaler = TextScaler.noScaling}) =>
+      baseline(style, scaler: scaler) + (Rules.rule - Rules.baseline);
 
   /// The y positions of the rules for text starting at [top] and ending at
   /// [bottom]. Snapped to half pixels so 1 px lines stay crisp.
-  static Iterable<double> rules(TextStyle style, double top, double bottom) sync* {
-    final step = pitch(style);
-    for (var y = top + ruleOffset(style); y < bottom; y += step) {
+  static Iterable<double> rules(TextStyle style, double top, double bottom,
+      {TextScaler scaler = TextScaler.noScaling}) sync* {
+    final step = pitch(style, scaler: scaler);
+    for (var y = top + ruleOffset(style, scaler: scaler); y < bottom; y += step) {
       yield y.floorToDouble() + 0.5;
     }
   }
@@ -760,29 +817,36 @@ abstract final class Ruling {
 class RuledInputBorder extends InputBorder {
   const RuledInputBorder({
     required this.style,
+    this.scaler = TextScaler.noScaling,
     this.textTop = 0,
     this.bleed = 0,
     super.borderSide = const BorderSide(),
   });
 
   final TextStyle style;
+
+  /// The phone's text size, as the field's text is drawn at.
+  final TextScaler scaler;
   final double textTop;
   final double bleed;
 
-  /// The decoration of one ruled field, in the colours of [notebook].
+  /// The decoration of one ruled field, in the colours of [notebook], its
+  /// text drawn at [scaler] (the field's `MediaQuery.textScalerOf`).
   static InputDecoration decoration({
     required TextStyle style,
+    required TextScaler scaler,
     Notebook? notebook,
     double bleed = 0,
     String? hintText,
     String? helperText,
   }) {
     final n = notebook ?? Notebook.day();
-    RuledInputBorder border(Color color, [double width = 1]) =>
-        RuledInputBorder(style: style, bleed: bleed, borderSide: BorderSide(color: color, width: width));
+    RuledInputBorder border(Color color, [double width = 1]) => RuledInputBorder(
+        style: style, scaler: scaler, bleed: bleed, borderSide: BorderSide(color: color, width: width));
     return InputDecoration(
       hintText: hintText,
-      hintStyle: style.copyWith(color: n.pencil),
+      // A hint has no strut: its lines get the ruled height from the style.
+      hintStyle: Ruling.style(style, scaler: scaler).copyWith(color: n.pencil),
       hintMaxLines: 20,
       helperText: helperText,
       isDense: true,
@@ -804,8 +868,13 @@ class RuledInputBorder extends InputBorder {
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  RuledInputBorder copyWith({BorderSide? borderSide}) =>
-      RuledInputBorder(style: style, textTop: textTop, bleed: bleed, borderSide: borderSide ?? this.borderSide);
+  RuledInputBorder copyWith({BorderSide? borderSide}) => RuledInputBorder(
+        style: style,
+        scaler: scaler,
+        textTop: textTop,
+        bleed: bleed,
+        borderSide: borderSide ?? this.borderSide,
+      );
 
   @override
   RuledInputBorder scale(double t) => copyWith(borderSide: borderSide.scale(t));
@@ -838,7 +907,7 @@ class RuledInputBorder extends InputBorder {
     TextDirection? textDirection,
   }) {
     final paint = borderSide.toPaint()..strokeWidth = borderSide.width;
-    for (final y in Ruling.rules(style, rect.top + textTop, rect.bottom)) {
+    for (final y in Ruling.rules(style, rect.top + textTop, rect.bottom, scaler: scaler)) {
       canvas.drawLine(Offset(rect.left - bleed, y), Offset(rect.right + bleed, y), paint);
     }
   }
@@ -847,12 +916,13 @@ class RuledInputBorder extends InputBorder {
   bool operator ==(Object other) =>
       other is RuledInputBorder &&
       other.style == style &&
+      other.scaler == scaler &&
       other.textTop == textTop &&
       other.bleed == bleed &&
       other.borderSide == borderSide;
 
   @override
-  int get hashCode => Object.hash(style, textTop, bleed, borderSide);
+  int get hashCode => Object.hash(style, scaler, textTop, bleed, borderSide);
 }
 
 /// A field written on the page's lines: an optional quiet label on the line
@@ -922,7 +992,7 @@ class RuledField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       style: s,
-      strutStyle: strutFor(s),
+      strutStyle: strutFor(context, s),
       minLines: minLines,
       maxLines: maxLines,
       maxLength: maxLength,
@@ -940,7 +1010,7 @@ class RuledField extends StatelessWidget {
       validator: validator,
       onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
-      decoration: RuledInputBorder.decoration(style: s, notebook: n, hintText: hint).copyWith(
+      decoration: RuledInputBorder.decoration(style: s, scaler: MediaQuery.textScalerOf(context), notebook: n, hintText: hint).copyWith(
         labelText: null,
         semanticCounterText: '',
         prefixIcon: prefix,

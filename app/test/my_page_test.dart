@@ -96,7 +96,7 @@ void main() {
   testWidgets('on a spread, Save is on the page without scrolling', (tester) async {
     await pumpNotebook(tester, size: _wide, location: '/me');
     await _tap(tester, _edit);
-    final page = tester.getRect(find.ancestor(of: _save, matching: find.byType(PageScroll)));
+    final page = tester.getRect(find.ancestor(of: _save, matching: find.byType(RuledPaper)));
     expect(tester.getRect(_save).bottom, lessThanOrEqualTo(page.bottom));
   });
 
@@ -116,7 +116,7 @@ void main() {
       expect(_change, findsNothing);
       expect(find.textContaining('on the right'), findsNothing);
 
-      final leftPage = tester.getRect(find.ancestor(of: _save, matching: find.byType(PageScroll)));
+      final leftPage = tester.getRect(find.ancestor(of: _save, matching: find.byType(RuledPaper)));
       expect(tester.getRect(_option('Whisk')).left, greaterThan(leftPage.right));
       expect(tester.getSize(_option('Whisk')), const Size.square(72));
       expect(tester.getRect(_preview).right, lessThan(leftPage.right));

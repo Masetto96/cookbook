@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cookbook/ui/about_screen.dart';
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/recipe_draft.dart';
@@ -147,8 +149,67 @@ void main() {
     for (final locale in AppLocalizations.supportedLocales) {
       final l = lookupAppLocalizations(locale);
       final names = {for (final k in RecipeIcons.all) recipeIconLabel(l, k)};
-      expect(names, hasLength(RecipeIcons.all.length), reason: '${locale.languageCode}: 12 different names');
+      expect(names, hasLength(RecipeIcons.all.length), reason: '${locale.languageCode}: 18 different names');
       expect(names.intersection(RecipeIcons.all.toSet()), isEmpty, reason: 'no raw keys');
+    }
+  });
+
+  test('eighteen recipe drawings, each a small line drawing', () {
+    expect(RecipeIcons.all, [
+      // New ones go at the end.
+      'pot', 'pasta', 'soup', 'bread', 'pizza', 'fish', 'meat', 'salad', 'cake', 'biscuits', 'tart', 'jar',
+      'rice', 'legumes', 'ovendish', 'greens', 'burger', 'saucepan',
+    ]);
+    for (final k in RecipeIcons.all) {
+      final svg = File('assets/recipe_icons/$k.svg').readAsStringSync();
+      expect(svg, contains('viewBox="0 0 48 48"'), reason: k);
+      expect(svg, contains('stroke-width="2.5"'), reason: k);
+      expect(svg, isNot(contains('fill="#')), reason: '$k: lines only');
+      expect(svg.length, lessThan(4000), reason: '$k: small');
+    }
+  });
+
+  testWidgets('a drawing this app does not know is shown as the pot, an unknown ink as ink', (tester) async {
+    await tester.pumpWidget(_app(const RecipeIcon('sushi', colorKey: 'neon')));
+    final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+    expect(_asset(svg), 'assets/recipe_icons/pot.svg');
+    expect(svg.colorFilter, const ColorFilter.mode(Palette.twilightIndigo, BlendMode.srcIn));
+    expect(tester.takeException(), isNull);
+
+    // The editor's menu opens on it all the same: nothing circled, anything can be picked.
+    String? selected = 'sushi';
+    await tester.pumpWidget(_app(StatefulBuilder(
+      builder: (context, setState) => RecipeIconMenu(
+        selected: selected,
+        fallback: 'pot',
+        color: 'neon',
+        onChanged: (key) => setState(() => selected = key),
+        onColorChanged: (_) {},
+      ),
+    )));
+    await tester.tap(_choice('Change the drawing'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(_choice('Saucepan'));
+    await tester.pumpAndSettle();
+    expect(selected, 'saucepan');
+  });
+
+  testWidgets('the drawing menu shows eighteen drawings, six to a row, on a small phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(RecipeIconMenu(selected: 'rice', fallback: 'pot', onChanged: (_) {})));
+    await tester.tap(_choice('Change the drawing'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final l = lookupAppLocalizations(const Locale('en'));
+    final rects = [for (final k in RecipeIcons.all) tester.getRect(_choice(recipeIconLabel(l, k)))];
+    expect({for (final r in rects) r.top}, hasLength(3), reason: 'three rows');
+    for (final r in rects) {
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(320));
+      expect(r.height, greaterThanOrEqualTo(44));
     }
   });
 
@@ -168,7 +229,7 @@ void main() {
 
     // Nothing chosen: the kind's drawing is the automatic one.
     expect(_choice('Cake (automatic)'), findsOneWidget);
-    expect(find.byType(SvgPicture), findsNWidgets(12));
+    expect(find.byType(SvgPicture), findsNWidgets(18));
 
     await tester.tap(_choice('Tart'));
     await tester.pump();
@@ -224,19 +285,38 @@ void main() {
     expect(svgs, contains('assets/recipe_icons/pot.svg'));
   });
 
-  test('a recipe card reads its ink; anything unknown, or ink itself, is the default', () {
-    RecipeCard card(Object? color) => RecipeCard.fromMap({
+  test('a recipe card keeps a drawing or ink this app does not know, so that an edit does not erase it', () {
+    RecipeCard card({Object? icon, Object? color}) => RecipeCard.fromMap({
           'id': 'r',
           'author_id': 'u',
           'author_username': 'u',
           'author_display_name': 'U',
           'title': 'T',
+          'icon': icon,
           'icon_color': color,
         });
-    expect(card('plum').iconColor, 'plum');
-    for (final odd in ['Tomato', '', 'blue', 'ink', null, 3]) {
-      expect(card(odd).iconColor, isNull, reason: '$odd');
+    expect(card(color: 'plum').iconColor, 'plum');
+    expect(card(icon: 'rice').icon, 'rice');
+    // Saved by a newer app: kept as they are (drawn as the pot, in ink).
+    expect(card(icon: 'sushi').icon, 'sushi');
+    expect(card(color: 'neon').iconColor, 'neon');
+    // Ink itself is the default; what is not a key at all is dropped.
+    for (final odd in ['', 'ink', null, 3]) {
+      expect(card(color: odd).iconColor, isNull, reason: '$odd');
     }
+    for (final odd in ['', null, 3]) {
+      expect(card(icon: odd).icon, isNull, reason: '$odd');
+    }
+    // A sweet recipe shows the cake for a drawing it doesn't know, as before.
+    final sweet = RecipeCard.fromMap({
+      'id': 'r', 'author_id': 'u', 'author_username': 'u', 'author_display_name': 'U', 'title': 'T',
+      'kind': 'sweet', 'icon': 'cupcake',
+    });
+    expect((sweet.icon, sweet.iconKey), ('cupcake', 'cake'));
+    // Never read out by its raw key: by what is drawn.
+    final l = lookupAppLocalizations(const Locale('en'));
+    expect(recipeIconLabel(l, 'sushi'), 'Pot');
+    expect(inkLabel(l, 'neon'), 'Blue-black');
   });
 
   ColorFilter? drawnIn(WidgetTester tester, Finder icon) =>
@@ -270,7 +350,7 @@ void main() {
     expect(find.text('From a link'), findsNothing);
     expect(find.text('Drawing'), findsNothing, reason: 'no section of drawings on the page');
 
-    // Only the drawing itself, faint; the twelve are behind it.
+    // Only the drawing itself, faint; the eighteen are behind it.
     final drawing = _choice('Change the drawing');
     expect(drawing, findsOneWidget);
     expect(tester.widget<Semantics>(drawing).properties.value, 'Pot (automatic)');
@@ -524,6 +604,103 @@ void main() {
       await tester.pumpAndSettle();
       expect((text(tester, 'Hours'), text(tester, 'Minutes')), ('1', '15'));
     });
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the drawing menu shows twelve inks, six to a row, on a small phone, text at ${scale}x', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String? color;
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(scale)),
+        child: _app(StatefulBuilder(
+          builder: (context, setState) => RecipeIconMenu(
+            selected: null,
+            fallback: 'pot',
+            onChanged: (_) {},
+            color: color,
+            onColorChanged: (c) => setState(() => color = c),
+          ),
+        )),
+      ));
+      await tester.tap(_choice('Change the drawing'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      const names = [
+        'Blue-black', 'Tomato', 'Basil', 'Saffron', 'Plum', 'Olive', //
+        'Berry', 'Paprika', 'Cocoa', 'Sea', 'Blueberry', 'Lavender',
+      ];
+      final rects = [for (final n in names) tester.getRect(_choice(n))];
+      expect({for (final r in rects) r.top}, hasLength(2), reason: 'two rows');
+      expect(rects.where((r) => r.top == rects.first.top), hasLength(6));
+      for (final r in rects) {
+        expect(r.left, greaterThanOrEqualTo(0));
+        expect(r.right, lessThanOrEqualTo(320));
+        expect(r.width, greaterThanOrEqualTo(44));
+      }
+
+      await tester.tap(_choice('Sea'));
+      await tester.pumpAndSettle();
+      expect(color, 'sea');
+    });
+  }
+
+  testWidgets('a drawing or ink this app does not know: the menu offers what is shown, focused and circled',
+      (tester) async {
+    // Saved by a newer app: drawn as the kind's drawing (the cake) in ink.
+    await tester.pumpWidget(_app(RecipeIconMenu(
+      selected: 'sushi',
+      fallback: 'cake',
+      color: 'neon',
+      onChanged: (_) {},
+      onColorChanged: (_) {},
+    )));
+    final drawing = _choice('Change the drawing');
+    expect(tester.widget<Semantics>(drawing).properties.value, 'Cake (automatic)');
+    expect(_asset(tester.widget<SvgPicture>(
+            find.descendant(of: find.byType(RecipeIconMenu), matching: find.byType(SvgPicture)).first)),
+        'assets/recipe_icons/cake.svg');
+
+    await tester.tap(drawing);
+    await tester.pumpAndSettle();
+    // The keyboard lands in the menu, on the drawing shown.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(focused, isNotNull);
+    expect(
+        find.ancestor(of: find.byElementPredicate((e) => e == focused), matching: _choice('Cake (automatic)')),
+        findsOneWidget);
+    // The ink shown is the one circled.
+    expect(tester.widget<Semantics>(_choice('Blue-black')).properties.selected, isTrue);
+  });
+
+  testWidgets('the keyboard focus ring sits inside the option, clear of its neighbours', (tester) async {
+    // The options touch (six to a row on a 320 px phone), so a ring drawn on
+    // the edge would meet the next option's circle.
+    final focusRing = find.byWidgetPredicate((w) =>
+        w is DecoratedBox &&
+        w.decoration is ShapeDecoration &&
+        (w.decoration as ShapeDecoration).shape is CircleBorder &&
+        ((w.decoration as ShapeDecoration).shape as CircleBorder).side != BorderSide.none);
+    void expectInside(String option) {
+      expect(focusRing, findsOneWidget, reason: option);
+      final ring = tester.getRect(focusRing);
+      final box = tester.getRect(_choice(option));
+      expect(ring.left - box.left, greaterThanOrEqualTo(2), reason: option);
+      expect(box.right - ring.right, greaterThanOrEqualTo(2), reason: option);
+      expect(ring.top - box.top, greaterThanOrEqualTo(2), reason: option);
+      expect(box.bottom - ring.bottom, greaterThanOrEqualTo(2), reason: option);
+    }
+
+    await tester.pumpWidget(_app(RecipeIconPicker(selected: null, fallback: 'pot', autofocus: true, onChanged: (_) {})));
+    await tester.pump();
+    expectInside('Pot (automatic)');
+
+    await tester.pumpWidget(_app(RecipeInkPicker(selected: null, onChanged: (_) {})));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expectInside('Blue-black');
   });
 
   testWidgets('the drawing menu works from the keyboard', (tester) async {
@@ -827,7 +1004,7 @@ void main() {
         expect(tester.takeException(), isNull);
         // (The page's small time boxes rule out the whole-page guideline.)
         final words = find.descendant(of: find.byType(WordToggles), matching: find.byType(TextButton));
-        expect(words, findsNWidgets(9));
+        expect(words, findsNWidgets(RecipeTag.all.length));
         for (final e in words.evaluate()) {
           expect(e.size!.height, greaterThanOrEqualTo(44));
           expect(e.size!.width, greaterThanOrEqualTo(44));

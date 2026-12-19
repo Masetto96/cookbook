@@ -17,7 +17,7 @@ from PIL import Image
 
 APP = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "app"
 
-PAPER = "#F4F1DE"
+PAPER = "#F6ECD6"
 RULE = "#B5CEB9"
 
 KNIFE = (

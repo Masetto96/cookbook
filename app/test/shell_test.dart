@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
@@ -21,6 +20,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/contrast.dart';
 import 'helpers/fake_repository.dart';
 
 /// The app on fake data, at [size], starting at [location], in [locale];
@@ -291,11 +291,6 @@ void main() {
   // tab, closed or open, day and night. (The wide tabs' writing is large.)
   for (final (name, n) in [('day', Notebook.day()), ('night', Notebook.night())]) {
     test('$name: the writing on every phone tab has 4.5:1 contrast', () {
-      double contrast(Color a, Color b) {
-        final (x, y) = (a.computeLuminance(), b.computeLuminance());
-        return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
-      }
-
       // Search, mine, friends, recipes, new; What is this? is in the margin.
       for (var i = 0; i < 5; i++) {
         expect(contrast(n.onTabs[i], n.phoneTabs[i]), greaterThanOrEqualTo(4.5), reason: 'tab $i');
