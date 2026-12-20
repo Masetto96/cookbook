@@ -347,7 +347,9 @@ create trigger report_email
 -- ---------------------------------------------------------------------------
 
 -- The report a token belongs to, if the token is still valid; else bad_token.
-create function private.report_by_token(t uuid)
+-- The token arrives as text, straight from the link: one cut short or mangled
+-- by a mail client is a bad token too, not a uuid syntax error.
+create function private.report_by_token(t text)
 returns public.reports
 language plpgsql
 stable
@@ -356,9 +358,15 @@ set search_path = ''
 as $$
 declare
   rep public.reports;
+  tok uuid;
 begin
+  begin
+    tok := t::uuid;
+  exception when invalid_text_representation then
+    tok := null;
+  end;
   select * into rep from public.reports r
-   where r.token = t and r.created_at > now() - interval '30 days';
+   where r.token = tok and r.created_at > now() - interval '30 days';
   if rep.id is null then
     raise exception using message = 'bad_token', errcode = 'P0001';
   end if;
@@ -366,11 +374,11 @@ begin
 end;
 $$;
 
-revoke all on function private.report_by_token(uuid) from public, anon, authenticated;
+revoke all on function private.report_by_token(text) from public, anon, authenticated;
 
 -- Read only: opening the page (or a mail scanner opening the link) changes
 -- nothing.
-create function public.moderation_report(t uuid)
+create function public.moderation_report(t text)
 returns table (
   kind        text,
   excerpt     text,
@@ -410,7 +418,7 @@ $$;
 -- hide: hide the post with this reason and close the report.
 -- keep: close the report, nothing else.
 -- unhide: show the post again (and, for a profile, its own name and bio).
-create function public.moderate(t uuid, action text, hide_reason text default null)
+create function public.moderate(t text, action text, hide_reason text default null)
 returns void
 language plpgsql
 security definer
@@ -469,10 +477,10 @@ begin
 end;
 $$;
 
-revoke all on function public.moderation_report(uuid) from public;
-revoke all on function public.moderate(uuid, text, text) from public;
-grant execute on function public.moderation_report(uuid) to anon, authenticated;
-grant execute on function public.moderate(uuid, text, text) to anon, authenticated;
+revoke all on function public.moderation_report(text) from public;
+revoke all on function public.moderate(text, text, text) from public;
+grant execute on function public.moderation_report(text) to anon, authenticated;
+grant execute on function public.moderate(text, text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Daily limits

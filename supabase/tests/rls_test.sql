@@ -688,8 +688,8 @@ select t.ok((select count(*) = 0 from pg_proc p
               where p.pronamespace = 'public'::regnamespace and p.prosecdef
                 and has_function_privilege('anon', p.oid, 'execute')
                 -- The moderation page: the token is the key (tested below).
-                and p.oid not in ('public.moderation_report(uuid)'::regprocedure,
-                                  'public.moderate(uuid, text, text)'::regprocedure)),
+                and p.oid not in ('public.moderation_report(text)'::regprocedure,
+                                  'public.moderate(text, text, text)'::regprocedure)),
             'anon cannot execute any security definer function in public but the moderation page''s');
 
 -- Bob ---------------------------------------------------------------------------------
@@ -1600,11 +1600,20 @@ select t.ok((select resolved_at is not null from public.reports where token = :'
 
 -- Bad tokens and requests change nothing.
 set role authenticated;
-select t.raises($$select * from public.moderation_report(gen_random_uuid())$$, 'bad_token',
+select t.raises($$select * from public.moderation_report(gen_random_uuid()::text)$$, 'bad_token',
                 'moderation_report: unknown token');
-select t.raises($$select public.moderate(gen_random_uuid(), 'hide', 'spam')$$, 'bad_token',
+select t.raises($$select public.moderate(gen_random_uuid()::text, 'hide', 'spam')$$, 'bad_token',
                 'moderate: unknown token');
 select t.raises($$select * from public.moderation_report(null)$$, 'bad_token', 'moderation_report: no token');
+-- A link cut short or mangled by a mail client is a bad token, not a crash.
+select t.raises($$select * from public.moderation_report('not-a-token')$$, 'bad_token',
+                'moderation_report: junk token');
+select t.raises(format('select * from public.moderation_report(%L)', left(:'comment_token', 20)), 'bad_token',
+                'moderation_report: cut-off token');
+select t.raises($$select * from public.moderation_report('')$$, 'bad_token',
+                'moderation_report: empty token');
+select t.raises(format('select public.moderate(%L, %L, %L)', left(:'comment_token', 20), 'hide', 'spam'), 'bad_token',
+                'moderate: cut-off token');
 select t.raises(format('select public.moderate(%L, %L)', :'comment_token', 'delete'), 'bad_request',
                 'moderate: unknown action');
 select t.raises(format('select public.moderate(%L, %L)', :'comment_token', 'hide'), 'bad_request',
@@ -1831,7 +1840,9 @@ select t.ok((select kind = 'recipe' and author_name = 'Alice' and not hidden
                from public.moderation_report(:'recipe_token')),
             'anon can open the moderation page with a token');
 select public.moderate(:'recipe_token', 'hide', 'illegal');
-select t.raises($$select * from public.moderation_report(gen_random_uuid())$$, 'bad_token',
+select t.raises($$select * from public.moderation_report(gen_random_uuid()::text)$$, 'bad_token',
+                'anon with an unknown token learns nothing');
+select t.raises($$select * from public.moderation_report('junk')$$, 'bad_token',
                 'anon with a junk token learns nothing');
 reset role;
 select t.ok((select hidden_reason = 'illegal' and hidden_at is not null from public.recipes

@@ -81,6 +81,22 @@ void main() {
     expect(find.text(_l.moderateKeep), findsNothing);
   });
 
+  testWidgets('a junk or cut-off token is a bad link, not an empty page', (tester) async {
+    // What Postgres answers when a token isn't even uuid-shaped.
+    repo.moderationError = const PostgrestException(
+        message: 'invalid input syntax for type uuid: "3f2a-junk"', code: '22P02');
+    await open(tester, 't=3f2a-junk&a=hide');
+    expect(find.text(_l.moderateBadLink), findsOneWidget);
+    expect(find.text(_l.moderateHide), findsNothing);
+  });
+
+  test('isBadToken: bad_token and a malformed uuid, nothing else', () {
+    expect(isBadToken(const PostgrestException(message: 'bad_token')), isTrue);
+    expect(isBadToken(const PostgrestException(message: 'invalid input syntax for type uuid', code: '22P02')), isTrue);
+    expect(isBadToken(const PostgrestException(message: 'boom', code: '500')), isFalse);
+    expect(isBadToken(Exception('offline')), isFalse);
+  });
+
   testWidgets('no token at all is a bad link too', (tester) async {
     await open(tester, 'a=hide');
     expect(find.text(_l.moderateBadLink), findsOneWidget);

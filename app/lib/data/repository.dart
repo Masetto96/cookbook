@@ -23,8 +23,10 @@ String? dailyLimitOf(Object error) {
 }
 
 /// True when the database says a moderation link's token is unknown, expired
-/// (older than 30 days) or missing.
-bool isBadToken(Object error) => error is PostgrestException && error.message == 'bad_token';
+/// (older than 30 days), missing or malformed (a link cut short by a mail
+/// client: the database answers bad_token, or 22P02 for a non-uuid).
+bool isBadToken(Object error) =>
+    error is PostgrestException && (error.message == 'bad_token' || error.code == '22P02');
 
 /// What the moderator sees behind a report email's link.
 class ModerationReport {
