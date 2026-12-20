@@ -169,8 +169,10 @@ who reported it and why, who wrote it, and two buttons: **Hide it** and
 **It's fine**.
 
 - Each button is a link to a page **in the web app**,
-  `<app_url>/moderate?t=<token>`. `app_url` is the GitHub Pages address,
-  kept in a new Vault secret. The token is random, one per report, and
+  `<app_url>/#/moderate?t=<token>&a=hide|keep` (the web app routes after
+  the `#`, because GitHub Pages only serves real files). `app_url` is the
+  GitHub Pages address, with or without a trailing slash, kept in a new
+  Vault secret. The token is random, one per report, and
   valid for 30 days. The page can be opened signed out. It shows the
   reported text and a confirm button.
   On the free plan, Supabase Edge Functions can't serve HTML pages (they

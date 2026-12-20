@@ -3,7 +3,8 @@
 --  * Recipes, comments and profiles can be reported (public.reports). Old apps
 --    still insert into recipe_reports; each such row becomes a report too.
 --  * Every report is emailed to the maker with two links to the web app,
---    <app_url>/moderate?t=<token>&a=hide|keep. The token is random, one per
+--    <app_url>/#/moderate?t=<token>&a=hide|keep (the web app routes after the
+--    #: GitHub Pages only serves real files). The token is random, one per
 --    report, and valid for 30 days. The page calls moderation_report(token)
 --    to show the report (reading only: email scanners open links) and
 --    moderate(token, action, reason) when the maker confirms. No sign-in: the
@@ -315,8 +316,8 @@ begin
   if coalesce(app_url, '') = '' then
     links := 'Moderation token (no app_url in Vault): ' || new.token;
   else
-    links := 'Hide it: ' || app_url || '/moderate?t=' || new.token || E'&a=hide\n'
-          || 'It''s fine: ' || app_url || '/moderate?t=' || new.token || '&a=keep';
+    links := 'Hide it: ' || app_url || '/#/moderate?t=' || new.token || E'&a=hide\n'
+          || 'It''s fine: ' || app_url || '/#/moderate?t=' || new.token || '&a=keep';
   end if;
 
   perform private.email_admin(

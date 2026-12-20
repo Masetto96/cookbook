@@ -1346,15 +1346,17 @@ select t.ok((select count(*) = 1
                   and body ->> 'reply_to' = 'bob@example.com'
                   and strpos(body ->> 'text', E'Pasta alla Norma\nMelanzane fritte, pomodoro e ricotta salata.') > 0
                   and strpos(body ->> 'text', E'Reason: other\nNote: Non è una sua ricetta') > 0
-                  and strpos(body ->> 'text', 'Hide it: https://cook.example/app/moderate?t=' || :'recipe_token' || '&a=hide') > 0
-                  and strpos(body ->> 'text', 'It''s fine: https://cook.example/app/moderate?t=' || :'recipe_token' || '&a=keep') > 0)
+                  and strpos(body ->> 'text', 'Hide it: https://cook.example/app/#/moderate?t=' || :'recipe_token' || '&a=hide') > 0
+                  and strpos(body ->> 'text', 'It''s fine: https://cook.example/app/#/moderate?t=' || :'recipe_token' || '&a=keep') > 0)
                from net.sent),
             'the report email shows the recipe and links to the moderation page, hide and keep');
 select t.ok((select count(*) = 1 from net.sent where strpos(body ->> 'text', '/moderate?t=') > 0),
             'one email per report');
 
--- The new way: comments and profiles, with a reason.
+-- The new way: comments and profiles, with a reason. (app_url without its
+-- trailing slash this time: the links come out the same.)
 delete from net.sent;
+update vault.decrypted_secrets set decrypted_secret = 'https://cook.example/app' where name = 'app_url';
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000b');
 insert into public.reports (kind, target_id, reason)
@@ -1408,6 +1410,10 @@ select t.ok((select count(*) = 1 from net.sent
               where body ->> 'subject' = 'Cookbook: profile reported: Alice'
                 and strpos(body ->> 'text', E'Alice\nAmo il finocchio e le fave\n\nReason: spam\nNote: Pubblicità nella bio') > 0),
             'the profile report email shows the name and bio');
+select t.ok((select count(*) = 2 from net.sent
+              where strpos(body ->> 'text', 'Hide it: https://cook.example/app/#/moderate?t=') > 0
+                and strpos(body ->> 'text', 'It''s fine: https://cook.example/app/#/moderate?t=') > 0),
+            'app_url with or without a trailing slash: the links open the app''s #/moderate route');
 select token as comment_token from public.reports
  where kind = 'comment' and target_id = '31000000-0000-0000-0000-000000000001' \gset
 select token as profile_token from public.reports
