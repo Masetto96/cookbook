@@ -45,4 +45,19 @@ void main() {
       expect(note, contains('conserv'));
     }
   });
+
+  test('the privacy page lists nothing the app no longer keeps (collections were dropped)', () {
+    for (final code in ['it', 'en', 'es', 'fr']) {
+      final what = lookupAppLocalizations(Locale(code)).privacyWhat.toLowerCase();
+      for (final word in ['collection', 'raccolt', 'colecci']) {
+        expect(what, isNot(contains(word)), reason: code);
+      }
+    }
+  });
+
+  test('the Italian hidden-profile note is gender-neutral', () {
+    final it = lookupAppLocalizations(const Locale('it')).hiddenProfile;
+    expect(it, isNot(contains('gli altri')));
+    expect(it, contains('*'));
+  });
 }
