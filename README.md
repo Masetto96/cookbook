@@ -5,8 +5,8 @@ Flutter app (Android, iOS, web) on top of Supabase (Postgres, auth, storage).
 
 ## What's in the MVP
 
-- Invite-only login: an email with a one-tap link or a 6-digit code, then an optional
-  password for next time (a code by email still works without one)
+- Login: an email with a one-tap link or a 6-digit code, then an optional password for
+  next time (a code by email still works without one). Invite-only until opening day
 - Profiles: name, a drawing (one of thirteen: a spoon, a lemon, a tomato...) in a chosen
   ink, bio, the person's recipes
 - Recipes: ingredients one per line, steps, savoury or sweet, a drawn dish icon in a
@@ -125,16 +125,25 @@ Production dashboard checklist (the owner does this once; the local stack reads 
 7. Monthly spending caps at Groq or DeepInfra and at DeepL (voice, import and translation are paid).
 8. Afterwards, `supabase config diff` should show only the SMTP lines.
 
-Opening day (anyone can sign up), in this order:
+Opening day (anyone can sign up), in this order. The release with private names,
+moderation and the privacy page goes out first, so members get the name prompt in the app;
+the names migration comes on its own branch, `feature/opening-day`.
 
+0. Before starting: checklist items 5 to 7 above are done (the hourly email limit, Vault
+   `app_url`, the spending caps).
 1. Tell current members first that their recipes will be visible to everyone, so they can tidy
    up or delete things.
-2. Merge to `main`. Migrations apply by themselves, including `20261220000004_opening_day.sql`,
-   which turns every name nobody chose into "Cook". Check it ran before the next step.
+2. Merge the `feature/opening-day` branch into `develop`, then `develop` into `main`.
+   Migrations apply by themselves on merge to `main`, here `20261220000004_opening_day.sql`,
+   which turns every name nobody chose into "Cook". If newer migrations reached `main` in the
+   meantime, rename it first so it sorts after them, or production may not run it. Check it
+   ran in production, in the SQL editor (it must give 0):
+   `select count(*) from public.profiles where not name_chosen and display_name <> 'Cook';`
 3. Redeploy the edge functions by hand (`translate-recipe` at least; functions are not
    deployed on merge).
-4. Authentication → Hooks: turn off **Before User Created**, only after step 2. Keep
-   "Allow new users to sign up" and "Confirm email" on. The hook is no longer the gate: the
+4. Authentication → Hooks: turn off **Before User Created**, only after the names migration
+   of step 2 has run in production. Keep "Allow new users to sign up" and "Confirm email"
+   on. The hook is no longer the gate: the
    email rate limit is the protection that remains. Keep the function and the invite list,
    because `handle_new_user` still reads names from it.
 5. After the release, delete one throwaway test account in production with the new "Delete my
