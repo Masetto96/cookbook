@@ -1284,8 +1284,13 @@ do $$
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
     ('00000000-0000-0000-0000-0000000000b3', 'mario.rossi@example.com', '{"display_name":"Mario.Rossi"}'),
-    ('00000000-0000-0000-0000-0000000000b4', 'pina@example.com', '{"display_name":"Nonna Pina"}');
+    ('00000000-0000-0000-0000-0000000000b4', 'pina@example.com', '{"display_name":"Nonna Pina"}'),
+    ('00000000-0000-0000-0000-0000000000b5', null, '{"display_name":"Senza Email"}');
   perform private.mark_unchosen_names();
+  if not (select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b5') then
+    raise exception 'FAIL: an account without an e-mail keeps its chosen name';
+  end if;
+  raise notice 'ok - an account without an e-mail does not stop the names migration';
   if not (select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b3') then
     raise exception 'FAIL: a name that is the e-mail prefix is unchosen';
   end if;

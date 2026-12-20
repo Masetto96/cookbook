@@ -128,7 +128,7 @@ as $$
   update public.profiles p
      set name_chosen = not (
            regexp_replace(lower(p.display_name), '[^a-z0-9]', '', 'g')
-             in (regexp_replace(lower(split_part(u.email, '@', 1)), '[^a-z0-9]', '', 'g'),
+             in (regexp_replace(lower(split_part(coalesce(u.email, ''), '@', 1)), '[^a-z0-9]', '', 'g'),
                  regexp_replace(lower(p.username), '[^a-z0-9]', '', 'g')))
     from auth.users u
    where u.id = p.id;
