@@ -1708,14 +1708,30 @@ reset role;
 select t.ok((select count(*) = 20 from public.reports where reporter_id = '00000000-0000-0000-0000-0000000000c1')
             and (select count(*) = 20 from net.sent),
             'the refused reports are not stored or emailed');
+-- Feedback: each message is an email to the maker, so 10 a day.
+delete from net.sent;
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000c1');
+do $$ begin
+  for i in 1..10 loop insert into public.feedback (body) values ('Idea ' || i); end loop;
+end $$;
+select t.limited($$insert into public.feedback (body) values ('Undicesima idea')$$,
+                 'feedback', 'the 11th feedback message in 24 hours is refused');
+reset role;
+select t.ok((select count(*) = 10 from public.feedback where user_id = '00000000-0000-0000-0000-0000000000c1')
+            and (select count(*) = 10 from net.sent),
+            'the refused feedback is not stored or emailed');
 update public.recipes set created_at = now() - interval '25 hours'
  where author_id = '00000000-0000-0000-0000-0000000000c1';
 update public.comments set created_at = now() - interval '25 hours'
  where author_id = '00000000-0000-0000-0000-0000000000c1';
 update public.reports set created_at = now() - interval '25 hours'
  where reporter_id = '00000000-0000-0000-0000-0000000000c1';
+update public.feedback set created_at = now() - interval '25 hours'
+ where user_id = '00000000-0000-0000-0000-0000000000c1';
 set role authenticated;
 select t.login('00000000-0000-0000-0000-0000000000c1');
+insert into public.feedback (body) values ('Il giorno dopo');
 insert into public.recipes (title) values ('Il giorno dopo');
 insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Il giorno dopo');
 insert into public.reports (kind, target_id, reason)

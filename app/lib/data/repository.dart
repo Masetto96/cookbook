@@ -13,7 +13,7 @@ String? bannedWordOf(Object error) {
   return null;
 }
 
-/// Which daily limit ('recipes', 'comments' or 'reports') the database says
+/// Which daily limit ('recipes', 'comments', 'reports' or 'feedback') the database says
 /// was reached, or null when [error] isn't about a limit.
 String? dailyLimitOf(Object error) {
   if (error is PostgrestException && error.message == 'daily_limit') {

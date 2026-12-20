@@ -214,8 +214,10 @@ who reported it and why, who wrote it, and two buttons: **Hide it** and
   still applies, and if the new text is bad, it can be reported again.
 
 **Daily limits:** a trigger refuses the insert when the author already
-has 20 recipes, 50 comments or 20 reports created in the last 24 hours. It
-counts existing rows, so it's not tracking. The app shows a friendly
+has 20 recipes, 50 comments, 20 reports or 10 feedback messages created in
+the last 24 hours (each report and feedback message is an email to Stefano,
+so one account can't use up the email quota). It counts existing rows, so
+it's not tracking. The app shows a friendly
 message, the same way it handles `banned_word`. *My call* on the numbers.
 
 **Word filter:** French and Spanish words are already in the list

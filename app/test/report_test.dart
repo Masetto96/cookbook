@@ -115,6 +115,7 @@ void main() {
     expect(msg('recipes'), l.dailyLimitRecipes);
     expect(msg('comments'), l.dailyLimitComments);
     expect(msg('reports'), l.dailyLimitReports);
+    expect(msg('feedback'), "That's a lot of messages for one day. Try again tomorrow.");
     expect(l.dailyLimitRecipes, "That's a lot of recipes for one day. Try again tomorrow.");
     expect(errorMessage(l, PostgrestException(message: 'other')), l.genericError);
   });

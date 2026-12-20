@@ -19,6 +19,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
@@ -1157,6 +1158,18 @@ void main() {
     expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
     expect(find.text('Thanks, sent.'), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Hello');
+  });
+
+  testWidgets('feedback: over the daily limit says so, and the text is kept', (tester) async {
+    await tester.pumpWidget(_app(FeedbackNote(
+        send: (_) async => throw const PostgrestException(message: 'daily_limit', details: 'feedback'))));
+    await tester.enterText(find.byType(TextField), 'Hello again');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+    expect(find.text("That's a lot of messages for one day. Try again tomorrow."), findsOneWidget);
+    expect(find.text('Thanks, sent.'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Hello again');
   });
 
   testWidgets('the About page sends feedback through the repository', (tester) async {

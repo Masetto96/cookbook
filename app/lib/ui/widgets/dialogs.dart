@@ -54,6 +54,8 @@ String errorMessage(AppLocalizations l, Object? error) {
         return l.dailyLimitComments;
       case 'reports':
         return l.dailyLimitReports;
+      case 'feedback':
+        return l.dailyLimitFeedback;
     }
   }
   final word = error == null ? null : bannedWordOf(error);

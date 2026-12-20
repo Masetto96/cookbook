@@ -19,11 +19,15 @@
 --    new name or bio clears the hide.
 --  * Members can't set the moderation columns: a trigger keeps them whenever
 --    the request comes from the API (current_user = 'authenticated').
---  * Daily limits: 20 recipes, 50 comments, 20 reports in a rolling 24 hours
---    per member, counted from the rows' own created_at (nothing is tracked).
---    Members can't set created_at on recipes and comments (the same trigger
---    dates them now), so they can't back-date posts to dodge the limit.
---    Over the limit: error 'daily_limit', detail recipes|comments|reports.
+--  * Daily limits: 20 recipes, 50 comments, 20 reports, 10 feedback messages
+--    in a rolling 24 hours per member, counted from the rows' own created_at
+--    (nothing is tracked). Members can't set created_at on recipes and
+--    comments (the same trigger dates them now), nor on reports and feedback
+--    (no insert grant on the column), so they can't back-date posts to dodge
+--    the limit. Each report and feedback message is an email to the maker,
+--    so these limits also keep one account from using up the email quota.
+--    Over the limit: error 'daily_limit', detail
+--    recipes|comments|reports|feedback.
 
 -- ---------------------------------------------------------------------------
 -- Columns
@@ -489,7 +493,7 @@ grant execute on function public.moderate(text, text, text) to anon, authenticat
 -- Counts the new row's owner's rows from the last 24 hours. Only for requests
 -- made by a member (directly, or through an old app's recipe_reports insert);
 -- the maker's own work in the dashboard isn't limited. Security definer: a
--- member can't read their own reports.
+-- member can't read their own reports or feedback.
 create function private.daily_limit()
 returns trigger
 language plpgsql
@@ -512,6 +516,10 @@ begin
     lim := 50;
     select count(*) into n from public.comments
      where author_id = new.author_id and created_at > now() - interval '24 hours';
+  elsif tg_table_name = 'feedback' then
+    lim := 10;
+    select count(*) into n from public.feedback
+     where user_id = new.user_id and created_at > now() - interval '24 hours';
   else
     lim := 20;
     select count(*) into n from public.reports
@@ -537,4 +545,8 @@ create trigger comments_daily_limit
 
 create trigger reports_daily_limit
   before insert on public.reports
+  for each row execute function private.daily_limit();
+
+create trigger feedback_daily_limit
+  before insert on public.feedback
   for each row execute function private.daily_limit();

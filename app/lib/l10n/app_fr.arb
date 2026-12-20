@@ -308,6 +308,7 @@
   "dailyLimitRecipes": "Ça fait beaucoup de recettes pour une seule journée. Réessaie demain.",
   "dailyLimitComments": "Ça fait beaucoup de commentaires pour une seule journée. Réessaie demain.",
   "dailyLimitReports": "Ça fait beaucoup de signalements pour une seule journée. Réessaie demain.",
+  "dailyLimitFeedback": "Ça fait beaucoup de messages pour une seule journée. Réessaie demain.",
   "reportSend": "Envoyer",
   "reportThanks": "Merci, on va y jeter un œil.",
   "copyRecipe": "Copier la recette",

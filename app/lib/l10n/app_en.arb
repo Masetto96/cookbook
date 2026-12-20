@@ -441,6 +441,7 @@
   "dailyLimitRecipes": "That's a lot of recipes for one day. Try again tomorrow.",
   "dailyLimitComments": "That's a lot of comments for one day. Try again tomorrow.",
   "dailyLimitReports": "That's a lot of reports for one day. Try again tomorrow.",
+  "dailyLimitFeedback": "That's a lot of messages for one day. Try again tomorrow.",
   "reportSend": "Send",
   "reportThanks": "Thanks, we'll take a look.",
   "@adaptedFrom": {
