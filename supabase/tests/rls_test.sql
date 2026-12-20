@@ -1729,10 +1729,12 @@ delete from public.recipes where author_id = '00000000-0000-0000-0000-0000000000
 delete from net.sent;
 
 -- Delete account ----------------------------------------------------------------
--- Hana (e9) has a recipe, a comment, a follow, a report, feedback, a translation and a
--- hidden profile; Alice made a variation of Hana's recipe.
+-- Hana (e9) was invited (her address is on the invite list, written differently)
+-- and has a recipe, a comment, a follow, a report, feedback, a translation and a
+-- hidden profile; Alice made a variation of Hana's recipe. Zoe is invited too.
 reset role;
 select set_config('request.jwt.claims', '{}', false);
+insert into private.allowed_emails (email, name) values (' Hana@Example.com ', 'Hana'), ('zoe@example.com', 'Zoe');
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000e9', 'hana@example.com', '{"display_name":"Hana"}', now());
 insert into public.recipes (id, title, author_id)
@@ -1771,6 +1773,11 @@ select t.ok(not exists (select 1 from public.recipe_translations where recipe_id
             '... the translations');
 select t.ok(not exists (select 1 from private.hidden_profiles where id = '00000000-0000-0000-0000-0000000000e9'),
             '... the hidden-name copy');
+select t.ok(not exists (select 1 from private.allowed_emails where lower(btrim(email)) = 'hana@example.com'),
+            '... and her address on the invite list');
+select t.ok(exists (select 1 from private.allowed_emails where email = 'zoe@example.com'),
+            'other invited addresses stay');
+delete from private.allowed_emails where email = 'zoe@example.com';
 select t.ok((select parent_recipe_id is null and author_id = '00000000-0000-0000-0000-00000000000a'
                from public.recipes where id = '30000000-0000-0000-0000-0000000000ea'),
             'Alice''s variation stays hers, no longer linked to the deleted original');
