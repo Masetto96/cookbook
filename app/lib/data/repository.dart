@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
@@ -11,6 +12,58 @@ String? bannedWordOf(Object error) {
   }
   return null;
 }
+
+/// Which daily limit ('recipes', 'comments', 'reports' or 'feedback') the database says
+/// was reached, or null when [error] isn't about a limit.
+String? dailyLimitOf(Object error) {
+  if (error is PostgrestException && error.message == 'daily_limit') {
+    return error.details?.toString().trim();
+  }
+  return null;
+}
+
+/// True when the database says a moderation link's token is unknown, expired
+/// (older than 30 days), missing or malformed (a link cut short by a mail
+/// client: the database answers bad_token, or 22P02 for a non-uuid).
+bool isBadToken(Object error) =>
+    error is PostgrestException && (error.message == 'bad_token' || error.code == '22P02');
+
+/// What the moderator sees behind a report email's link.
+class ModerationReport {
+  const ModerationReport({
+    required this.kind,
+    required this.excerpt,
+    required this.authorName,
+    this.reason,
+    this.note,
+    this.hidden = false,
+    this.resolved = false,
+  });
+
+  factory ModerationReport.fromJson(Map<String, dynamic> j) => ModerationReport(
+        kind: j['kind'] as String? ?? '',
+        excerpt: j['excerpt'] as String? ?? '',
+        authorName: j['author_name'] as String? ?? '',
+        reason: j['reason'] as String?,
+        note: j['note'] as String?,
+        hidden: j['hidden'] as bool? ?? false,
+        resolved: j['resolved'] as bool? ?? false,
+      );
+
+  /// 'recipe', 'comment' or 'profile'.
+  final String kind;
+  final String excerpt;
+  final String authorName;
+
+  /// 'offensive', 'spam', 'illegal' or 'other'; null when not given.
+  final String? reason;
+  final String? note;
+  final bool hidden;
+  final bool resolved;
+}
+
+/// What can be reported.
+enum ReportKind { recipe, comment, profile }
 
 /// All database access goes through here. Access control lives in the
 /// database (RLS), so this class never has to filter for permissions.
@@ -45,6 +98,7 @@ class Repository {
     String? avatarColor,
     String? preferredLocale,
     List<String>? tasteTags,
+    bool? nameChosen,
   }) async {
     await _db.from('profiles').update({
       if (displayName != null) 'display_name': displayName,
@@ -53,6 +107,7 @@ class Repository {
       if (avatarColor != null) 'avatar_color': avatarColor,
       if (preferredLocale != null) 'preferred_locale': preferredLocale,
       if (tasteTags != null) 'taste_tags': tasteTags,
+      if (nameChosen != null) 'name_chosen': nameChosen,
     }).eq('id', myId);
   }
 
@@ -252,15 +307,28 @@ class Repository {
     return recipeId;
   }
 
-  /// Flags someone else's recipe for a look in the dashboard. Reporting the
-  /// same recipe again changes nothing (and is not an error).
-  Future<void> reportRecipe(String recipeId, {String? reason}) async {
+  /// Flags someone else's recipe, comment or profile for a look by the people
+  /// who run the cookbook. Reporting the same thing again changes nothing
+  /// (and is not an error).
+  Future<void> report(ReportKind kind, String targetId, {required String reason, String? note}) async {
     try {
-      await _db.from('recipe_reports').insert({'recipe_id': recipeId, 'reason': reason});
+      await _db.from('reports').insert({'kind': kind.name, 'target_id': targetId, 'reason': reason, 'note': note});
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow; // unique_violation: already reported
     }
   }
+
+  /// What the report behind [token] is about. Only reads.
+  Future<ModerationReport> moderationReport(String token) async {
+    final rows = await _db.rpc('moderation_report', params: {'t': token}) as List;
+    if (rows.isEmpty) throw const PostgrestException(message: 'bad_token');
+    return ModerationReport.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  /// The moderator's decision: [action] is 'hide' (with a [reason]), 'keep'
+  /// or 'unhide'.
+  Future<void> moderate(String token, String action, {String? reason}) =>
+      _db.rpc('moderate', params: {'t': token, 'action': action, 'hide_reason': reason});
 
   Future<void> deleteRecipe(String id) =>
       _db.from('recipes').delete().eq('id', id);
@@ -271,7 +339,7 @@ class Repository {
     final data = await _db
         .from('comments')
         .select(
-            'id, author_id, body, created_at, profiles(display_name, avatar_key, avatar_color)')
+            'id, author_id, body, created_at, hidden_reason, profiles(display_name, avatar_key, avatar_color)')
         .eq('recipe_id', recipeId)
         .order('created_at', ascending: true);
     return _rows(data).map(Comment.fromMap).toList();
@@ -286,6 +354,17 @@ class Repository {
   /// Sends private feedback about the app (only the developer can read it).
   Future<void> sendFeedback(String body) =>
       _db.from('feedback').insert({'body': body.trim()});
+
+  /// Deletes my account and everything of mine, for good, then signs out.
+  /// The session may already be gone with the account; that is not an error.
+  Future<void> deleteMyAccount() async {
+    await _db.rpc('delete_my_account');
+    try {
+      await _db.auth.signOut();
+    } catch (e) {
+      debugPrint('Signing out after deleting the account: $e');
+    }
+  }
 
   // --------------------------------------------------------------- favorites
 

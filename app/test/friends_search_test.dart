@@ -1,4 +1,6 @@
+import 'package:cookbook/data/models.dart';
 import 'package:cookbook/data/repository.dart';
+import 'package:cookbook/ui/recipe_list.dart' show filterPeople;
 import 'package:cookbook/l10n/app_localizations.dart';
 import 'package:cookbook/ui/people_widgets.dart' show PersonRow;
 import 'package:cookbook/ui/session.dart';
@@ -30,6 +32,12 @@ List<String> _friendNames(WidgetTester tester) => [
     ];
 
 void main() {
+  test('filter ignores usernames', () {
+    const pina = PersonResult(id: 'p', username: 'cook_abc123', displayName: 'Pina', recipeCount: 0);
+    expect(filterPeople([pina], 'abc'), isEmpty);
+    expect(filterPeople([pina], 'pin'), [pina]);
+  });
+
   late FakeRepository repo;
   setUp(() {
     repo = FakeRepository(); // follows Giulia (u2) and Nonna Lia (u3)
@@ -81,7 +89,10 @@ void main() {
     await _type(tester, 'giu');
     expect(_friendNames(tester), ['Giulia Rossi']);
 
-    await _type(tester, 'nonnalia'); // her username
+    await _type(tester, 'nonnalia'); // her username: not searched
+    expect(_friendNames(tester), isEmpty);
+
+    await _type(tester, 'nonna');
     expect(_friendNames(tester), ['Nonna Lia']);
 
     await _type(tester, '');

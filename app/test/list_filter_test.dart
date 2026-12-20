@@ -126,8 +126,8 @@ void main() {
       expect(filterPeople([_p('Lucia')], 'LÚ'), hasLength(1));
     });
 
-    test('finds the username too', () {
-      expect(filterPeople([_p('Nonna Lia', 'nonnalia')], 'nonnalia'), hasLength(1));
+    test('does not look at the username', () {
+      expect(filterPeople([_p('Nonna Lia', 'nonnalia')], 'nonnalia'), isEmpty);
     });
 
     test('every word, in any order', () {

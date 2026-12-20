@@ -10,6 +10,13 @@ List<String> _known(dynamic list, List<String> all) => [
         if (all.contains(t)) t as String,
     ];
 
+/// The reasons a moderator can give for hiding something.
+const hiddenReasons = ['offensive', 'spam', 'illegal', 'other'];
+
+/// [v] (a `hidden_reason` column) as one of [hiddenReasons]: null if not hidden,
+/// 'other' for a reason this app doesn't know.
+String? hiddenReasonOf(Object? v) => v == null ? null : (hiddenReasons.contains(v) ? v as String : 'other');
+
 class Profile {
   final String id;
   final String username;
@@ -24,6 +31,12 @@ class Profile {
   /// How they like to cook: keys from [TasteTag.all], in that order.
   final List<String> tasteTags;
 
+  /// Whether the person picked their name (false: still the placeholder).
+  final bool nameChosen;
+
+  /// Why the moderator hid the profile (see [hiddenReasons]); null if not hidden.
+  final String? hiddenReason;
+
   const Profile({
     required this.id,
     required this.username,
@@ -33,6 +46,8 @@ class Profile {
     this.avatarColor = 'ink',
     this.preferredLocale = 'it',
     this.tasteTags = const [],
+    this.nameChosen = true,
+    this.hiddenReason,
   });
 
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
@@ -44,6 +59,8 @@ class Profile {
         avatarColor: (m['avatar_color'] as String?) ?? 'ink',
         preferredLocale: (m['preferred_locale'] as String?) ?? 'it',
         tasteTags: _known(m['taste_tags'], TasteTag.all),
+        nameChosen: m['name_chosen'] as bool? ?? true,
+        hiddenReason: hiddenReasonOf(m['hidden_reason']),
       );
 }
 
@@ -183,6 +200,9 @@ class RecipeCard {
   /// When the recipe was first written (edits don't move it).
   final DateTime? createdAt;
 
+  /// Why the moderator hid it (only its author gets to see it); null if not hidden.
+  final String? hiddenReason;
+
   /// The source's site, e.g. "giallozafferano.it" (without "www.").
   String? get sourceHost {
     final host = sourceUrl == null ? null : Uri.tryParse(sourceUrl!)?.host;
@@ -213,6 +233,7 @@ class RecipeCard {
     required this.forkCount,
     this.sourceUrl,
     this.createdAt,
+    this.hiddenReason,
   });
 
   factory RecipeCard.fromMap(Map<String, dynamic> m) => RecipeCard(
@@ -243,6 +264,7 @@ class RecipeCard {
         forkCount: _int(m['fork_count']) ?? 0,
         sourceUrl: webLink(m['source_url']),
         createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
+        hiddenReason: hiddenReasonOf(m['hidden_reason']),
       );
 
   /// A copy with only the description and the fork note changed (a translation).
@@ -269,6 +291,34 @@ class RecipeCard {
         forkCount: forkCount,
         sourceUrl: sourceUrl,
         createdAt: createdAt,
+        hiddenReason: hiddenReason,
+      );
+
+  /// A copy with [hiddenReason] set (or cleared).
+  RecipeCard withHiddenReason(String? reason) => RecipeCard(
+        id: id,
+        authorId: authorId,
+        authorUsername: authorUsername,
+        authorDisplayName: authorDisplayName,
+        authorAvatarKey: authorAvatarKey,
+        authorAvatarColor: authorAvatarColor,
+        parentRecipeId: parentRecipeId,
+        forkNote: forkNote,
+        title: title,
+        description: description,
+        kind: kind,
+        servings: servings,
+        totalMinutes: totalMinutes,
+        icon: icon,
+        iconColor: iconColor,
+        utensils: utensils,
+        tags: tags,
+        cookedCount: cookedCount,
+        commentCount: commentCount,
+        forkCount: forkCount,
+        sourceUrl: sourceUrl,
+        createdAt: createdAt,
+        hiddenReason: hiddenReasonOf(reason),
       );
 
   /// The icon to draw: the chosen one, or the default for the kind.
@@ -326,6 +376,9 @@ class Comment {
   final String body;
   final DateTime createdAt;
 
+  /// Why the moderator hid it (only its author gets to see it); null if not hidden.
+  final String? hiddenReason;
+
   const Comment({
     required this.id,
     required this.authorId,
@@ -334,7 +387,19 @@ class Comment {
     this.authorAvatarColor = 'ink',
     required this.body,
     required this.createdAt,
+    this.hiddenReason,
   });
+
+  Comment withHiddenReason(String? reason) => Comment(
+        id: id,
+        authorId: authorId,
+        authorDisplayName: authorDisplayName,
+        authorAvatarKey: authorAvatarKey,
+        authorAvatarColor: authorAvatarColor,
+        body: body,
+        createdAt: createdAt,
+        hiddenReason: hiddenReasonOf(reason),
+      );
 
   factory Comment.fromMap(Map<String, dynamic> m) {
     final author = m['profiles'] as Map<String, dynamic>?;
@@ -346,6 +411,7 @@ class Comment {
       authorAvatarColor: (author?['avatar_color'] as String?) ?? 'ink',
       body: m['body'] as String,
       createdAt: DateTime.parse(m['created_at'] as String),
+      hiddenReason: hiddenReasonOf(m['hidden_reason']),
     );
   }
 }

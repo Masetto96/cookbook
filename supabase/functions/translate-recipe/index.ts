@@ -6,6 +6,7 @@
 // Translations are saved in recipe_translations and reused until the recipe changes.
 // source_hint (the app's guess) only short-cuts "already in your language"; the saved
 // source language is always DeepL's detection (handler.ts).
+// Hidden recipes (hidden_at set) are skipped: they answer not_found, like a missing recipe.
 //
 // Privacy: recipe texts go to DeepL and the database only; the logs get error codes only.
 
@@ -26,8 +27,9 @@ function dbDeps(key: string): Deps {
   const fail = () => new Fail(500, "database_error", "Something went wrong.");
   return {
     async loadRecipe(id) {
+      // Hidden recipes (hidden_at set by a moderator) count as missing: the service key bypasses RLS.
       const { data: r, error } = await db.from("recipes").select("description, fork_note").eq("id", id)
-        .maybeSingle();
+        .is("hidden_at", null).maybeSingle();
       if (error) throw fail();
       if (!r) return null;
       const [ing, steps] = await Promise.all([

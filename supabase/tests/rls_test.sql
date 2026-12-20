@@ -49,6 +49,40 @@ begin
   raise exception 'FAIL: expected banned_word: %', msg;
 end $$;
 
+-- Runs a statement that must be refused by a daily limit, for this table.
+create function t.limited(stmt text, detail text, msg text) returns void language plpgsql as $$
+declare st text; m text; d text;
+begin
+  begin
+    execute stmt;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, m = message_text, d = pg_exception_detail;
+    if st = 'P0001' and m = 'daily_limit' and d = detail then
+      raise notice 'ok - % (daily_limit: %)', msg, d;
+      return;
+    end if;
+    raise exception 'FAIL: % (got % / % / %)', msg, st, m, d;
+  end;
+  raise exception 'FAIL: expected daily_limit: %', msg;
+end $$;
+
+-- Runs a statement that must raise exactly this error message (bad_token, bad_request).
+create function t.raises(stmt text, message text, msg text) returns void language plpgsql as $$
+declare st text; m text;
+begin
+  begin
+    execute stmt;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, m = message_text;
+    if st = 'P0001' and m = message then
+      raise notice 'ok - % (%)', msg, m;
+      return;
+    end if;
+    raise exception 'FAIL: % (got % / %)', msg, st, m;
+  end;
+  raise exception 'FAIL: expected %: %', message, msg;
+end $$;
+
 grant execute on all functions in schema t to anon, authenticated, supabase_auth_admin;
 
 create function t.login(uid uuid) returns void language sql as $$
@@ -61,12 +95,18 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@example.com', '{"display_name":"Alice"}'),
   ('00000000-0000-0000-0000-00000000000b', 'bob@example.com', '{"display_name":"Roberto 100%"}'),
   ('00000000-0000-0000-0000-00000000000c', 'alice@other.org', '{}');
+-- Confirmed, so the people lists show them.
+update auth.users set email_confirmed_at = now()
+ where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
+              '00000000-0000-0000-0000-00000000000c');
 
 select t.ok((select count(*) = 3 from public.profiles), 'profiles created by trigger');
-select t.ok((select username = 'alice' and display_name = 'Alice' from public.profiles
-              where id = '00000000-0000-0000-0000-00000000000a'), 'profile username/display name');
-select t.ok((select username like 'alice\_%' from public.profiles
-              where id = '00000000-0000-0000-0000-00000000000c'), 'duplicate username gets suffix');
+select t.ok((select username ~ '^cook_[a-z0-9]{6}$' and display_name = 'Alice' and name_chosen
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'random username; a sign-up name counts as chosen');
+select t.ok((select display_name = 'Cook' and not name_chosen and username not like '%alice%'
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'no name given: placeholder, asked later, nothing from the email');
 
 -- Alice creates two recipes ------------------------------------------------------
 set role authenticated;
@@ -151,19 +191,20 @@ select t.ok((select title = 'Ragù' from public.search_recipes(null) limit 1), '
 select t.ok((select count(*) = 2 from public.search_recipes('  ', null, 20, 0)), 'blank search = all recipes');
 
 -- People search
-select t.ok((select count(*) = 2 from public.search_people('ALI')), 'search_people by username (case-insensitive)');
-select t.ok((select username = 'alice' and display_name = 'Alice' and recipe_count = 2
+select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000a')
+               from public.search_people('ALI')), 'search_people by display name (case-insensitive)');
+select t.ok((select display_name = 'Alice' and recipe_count = 2
                from public.search_people('ali') limit 1),
             'search_people: most recipes first, counts every recipe');
-select t.ok((select recipe_count = 0 from public.search_people('ali')
+select t.ok((select recipe_count = 0 from public.search_people('coo')
               where id = '00000000-0000-0000-0000-00000000000c'), 'search_people: zero recipes counted as 0');
 select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000b')
                from public.search_people('rob')), 'search_people by display name');
-select t.ok((select count(*) = 1 and bool_and(username = 'bob') from public.search_people('%')),
+select t.ok((select count(*) = 1 and bool_and(display_name = 'Roberto 100%') from public.search_people('%')),
             'search_people: % is literal (only the name containing %)');
 select t.ok((select count(*) = 0 from public.search_people('a_i')), 'search_people: _ is literal');
-select t.ok((select count(*) = 1 and bool_and(id = '00000000-0000-0000-0000-00000000000c')
-               from public.search_people('e_')), 'search_people: matches literal _ in username');
+select t.ok((select count(*) = 0 from public.search_people('cook_')),
+            'search_people: a query matching only a username finds nobody');
 select t.ok((select count(*) = 1 from public.search_people('0%')), 'search_people: matches literal % in name');
 select t.ok((select count(*) = 0 from public.search_people('1%0')), 'search_people: % is not a wildcard mid-string');
 select t.ok((select count(*) = 0 from public.search_people('')), 'search_people: empty q returns nothing');
@@ -200,7 +241,7 @@ select t.ok((select author_id = '00000000-0000-0000-0000-00000000000b'
                     and parent_recipe_id = '10000000-0000-0000-0000-000000000001'
                from public.recipes where id = '10000000-0000-0000-0000-00000000000b'),
             'fork is bob recipe linked to the original');
-select t.ok((select count(*) = 1 from public.search_people('bob') where recipe_count = 1),
+select t.ok((select count(*) = 1 from public.search_people('rob') where recipe_count = 1),
             'search_people: bob fork counted');
 
 -- Favorites
@@ -284,19 +325,19 @@ select t.ok((select count(*) = 0 from information_schema.columns where table_sch
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000d', 'zed@example.com', '{"display_name":"Che cazzo"}'),
   ('00000000-0000-0000-0000-00000000000e', 'merda@example.com', '{}');
-select t.ok((select display_name = 'zed' from public.profiles
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles
               where id = '00000000-0000-0000-0000-00000000000d'),
-            'banned invite display name falls back to the username');
-select t.ok((select username = 'merda' and display_name = 'Cook' from public.profiles
+            'banned sign-up display name falls back to "Cook", not chosen');
+select t.ok((select display_name = 'Cook' and username <> 'merda' from public.profiles
               where id = '00000000-0000-0000-0000-00000000000e'),
-            'banned e-mail name and username fall back to "Cook"');
+            'no name given: "Cook", nothing from the e-mail');
 
 -- A sign-up name of only spaces counts as no name.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000f', 'spaces@example.com', '{"display_name":"   "}');
-select t.ok((select display_name = 'spaces' from public.profiles
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles
               where id = '00000000-0000-0000-0000-00000000000f'),
-            'a sign-up name of only spaces falls back to the e-mail name');
+            'a sign-up name of only spaces counts as no name');
 
 set role authenticated;
 select t.login('00000000-0000-0000-0000-00000000000a');
@@ -408,13 +449,21 @@ select t.fails($$insert into public.recipes (title, icon) values ('x', 'Pizza')$
 select t.fails($$insert into public.recipes (title, icon) values ('x', '')$$, 'empty icon rejected');
 select t.fails($$update public.recipes set icon = 'spoon'
                   where id = '10000000-0000-0000-0000-000000000004'$$, 'unknown icon rejected on update');
+-- In two batches of nine: the daily limit (migration 20261220000002) is 20
+-- recipes, and alice already has a few.
 insert into public.recipes (title, icon)
 select 'Icon test ' || k, k
   from unnest(array['pot','pasta','soup','bread','pizza','fish','meat',
-                    'salad','cake','biscuits','tart','jar',
+                    'salad','cake']) k;
+select t.ok((select count(distinct icon) = 9 from public.recipes where title like 'Icon test %'),
+            'the first nine icon keys accepted');
+delete from public.recipes where title like 'Icon test %';
+insert into public.recipes (title, icon)
+select 'Icon test ' || k, k
+  from unnest(array['biscuits','tart','jar',
                     'rice','legumes','ovendish','greens','burger','saucepan']) k;
-select t.ok((select count(distinct icon) = 18 from public.recipes where title like 'Icon test %'),
-            'all 18 icon keys accepted');
+select t.ok((select count(distinct icon) = 9 from public.recipes where title like 'Icon test %'),
+            'the other nine icon keys accepted (all 18 across both batches)');
 delete from public.recipes where title like 'Icon test %';
 select t.ok((select icon = 'pizza' from public.recipe_cards
               where id = '10000000-0000-0000-0000-000000000004'), 'recipe_cards exposes icon');
@@ -637,8 +686,11 @@ select t.ok((select count(*) = 1 from pg_policies
             'steps: one read policy for members');
 select t.ok((select count(*) = 0 from pg_proc p
               where p.pronamespace = 'public'::regnamespace and p.prosecdef
-                and has_function_privilege('anon', p.oid, 'execute')),
-            'anon cannot execute any security definer function in public');
+                and has_function_privilege('anon', p.oid, 'execute')
+                -- The moderation page: the token is the key (tested below).
+                and p.oid not in ('public.moderation_report(text)'::regprocedure,
+                                  'public.moderate(text, text, text)'::regprocedure)),
+            'anon cannot execute any security definer function in public but the moderation page''s');
 
 -- Bob ---------------------------------------------------------------------------------
 select t.login('00000000-0000-0000-0000-00000000000b');
@@ -674,7 +726,7 @@ select t.ok((select count(*) = 1
                   and body ->> 'from' = 'Cookbook <onboarding@resend.dev>'
                   and body ->> 'reply_to' = 'bob@example.com'
                   and body ->> 'subject' = 'Cookbook feedback from Roberto 100%'
-                  and body ->> 'text' = E'Feedback from Roberto 100% (@bob, bob@example.com):\n\nIl timer ora va benissimo.')
+                  and body ->> 'text' = E'Feedback from Roberto 100% (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') || E', bob@example.com):\n\nIl timer ora va benissimo.')
                from net.sent), 'feedback is emailed to the maker, replying to the sender');
 -- A failing send still stores the feedback
 alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_ok;
@@ -694,7 +746,7 @@ set role authenticated;
 -- Bob (logged in above) follows Alice; Carol (c) follows nobody.
 select t.login('00000000-0000-0000-0000-00000000000b');
 select t.ok((select count(*) = 0 from public.following_recipes()), 'following nobody: no recipes');
-select t.ok((select count(*) = (select count(*) - 1 from public.profiles) and bool_and(not following)
+select t.ok((select count(*) = (select count(*) - 1 from public.profiles where email_confirmed) and bool_and(not following)
                and bool_and(id <> '00000000-0000-0000-0000-00000000000b') from public.list_people()),
             'list_people: everyone but me, nobody followed yet');
 insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a');
@@ -801,10 +853,14 @@ select t.ok((select count(*) = 1 and bool_and(reporter_id = '00000000-0000-0000-
 select t.ok((select count(*) = 1
                 and bool_and(body ->> 'subject' = 'Cookbook: recipe reported: Pasta e ceci'
                   and body ->> 'reply_to' = 'bob@example.com'
-                  and body ->> 'text' = E'Roberto 100% (@bob, bob@example.com) reported "Pasta e ceci" by Alice (@alice, alice@example.com).\n'
+                  and body ->> 'text' = E'Roberto 100% (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') || E', bob@example.com) reported a recipe by Alice (@' || (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000a') || E', alice@example.com).\n'
                                      || E'Recipe id: 10000000-0000-0000-0000-0000000000a1\n\n'
-                                     || E'Reason:\nCopiata parola per parola da un blog')
-               from net.sent), 'reports are emailed to the maker');
+                                     || E'Pasta e ceci\n\n'
+                                     || E'Reason: other\nNote: Copiata parola per parola da un blog\n\n'
+                                     || 'Moderation token (no app_url in Vault): '
+                                     || (select token from public.reports
+                                          where target_id = '10000000-0000-0000-0000-0000000000a1'))
+               from net.sent), 'reports are emailed to the maker; without app_url, with the token');
 set role authenticated;
 
 select t.login('00000000-0000-0000-0000-00000000000a');
@@ -847,10 +903,10 @@ reset role;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f1', 'maria@example.com'),
   ('00000000-0000-0000-0000-0000000000f2', 'nina@example.com');
-select t.ok((select display_name = 'Zia Maria' from public.profiles where id = '00000000-0000-0000-0000-0000000000f1'),
+select t.ok((select display_name = 'Zia Maria' and name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000f1'),
             'a new member is called by their name on the invite list');
-select t.ok((select display_name = 'nina' from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
-            'without a name on the list, the part of the email before the @');
+select t.ok((select display_name = 'Cook' and not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000f2'),
+            'without a name on the list: "Cook", nothing from the email');
 insert into private.allowed_emails (email, name) values ('ugo@example.com', 'Zio Ugo');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000f3', 'ugo@example.com', '{"display_name":"Ugo"}');
@@ -978,6 +1034,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000f0', 'fede@example.com', '{"display_name":"Fede"}'),
   ('00000000-0000-0000-0000-0000000000d3', 'gina@example.com', '{"display_name":"Gina"}'),
   ('00000000-0000-0000-0000-0000000000d4', 'hugo@example.com', '{"display_name":"Hugo"}');
+update auth.users set email_confirmed_at = now()
+ where id in ('00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-0000000000e0',
+              '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000d3',
+              '00000000-0000-0000-0000-0000000000d4');
 set role authenticated;
 
 select t.login('00000000-0000-0000-0000-0000000000d0');
@@ -1176,6 +1236,569 @@ delete from public.recipes where id = '10000000-0000-0000-0000-0000000000f1';
 select t.ok((select count(*) = 0 from public.recipe_translations
               where recipe_id = '10000000-0000-0000-0000-0000000000f1'), 'translations go with the recipe');
 
+-- Private names ------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000b1', 'gemma@example.com', '{"display_name":"Gemma"}');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 0 from public.list_people() where id = '00000000-0000-0000-0000-0000000000b1')
+            and (select count(*) = 0 from public.search_people('gemma'))
+            and (select count(*) = 0 from public.suggest_cooks() where id = '00000000-0000-0000-0000-0000000000b1'),
+            'unconfirmed: not listed or found');
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000b1';
+select t.ok((select email_confirmed from public.profiles where id = '00000000-0000-0000-0000-0000000000b1'),
+            'confirming flips email_confirmed');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select count(*) = 1 from public.list_people() where id = '00000000-0000-0000-0000-0000000000b1')
+            and (select count(*) = 1 from public.search_people('gemma')),
+            'confirmed: listed and found');
+update public.profiles set name_chosen = false, email_confirmed = false
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select name_chosen and email_confirmed from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'bookkeeping columns ignored');
+select t.login('00000000-0000-0000-0000-00000000000c');
+select t.ok((select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'placeholder name not chosen yet');
+update public.profiles set display_name = 'Cook', name_chosen = true
+ where id = '00000000-0000-0000-0000-00000000000c';
+select t.ok((select name_chosen from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+            'keeping the placeholder on purpose counts as chosen');
+-- An old app edits the name without knowing name_chosen.
+reset role;
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000b2', 'ugo2@example.com', now());
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000b2');
+select t.ok((select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'),
+            'a new account without a name is not chosen');
+update public.profiles set display_name = 'Ugo Due' where id = '00000000-0000-0000-0000-0000000000b2';
+select t.ok((select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'),
+            'a changed name counts as chosen without name_chosen sent');
+-- Existing members: only names that are the e-mail or old username are unchosen.
+reset role;
+do $$
+begin
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('00000000-0000-0000-0000-0000000000b3', 'mario.rossi@example.com', '{"display_name":"Mario.Rossi"}'),
+    ('00000000-0000-0000-0000-0000000000b4', 'pina@example.com', '{"display_name":"Nonna Pina"}'),
+    ('00000000-0000-0000-0000-0000000000b5', null, '{"display_name":"Senza Email"}');
+  perform private.mark_unchosen_names();
+  if not (select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b5') then
+    raise exception 'FAIL: an account without an e-mail keeps its chosen name';
+  end if;
+  raise notice 'ok - an account without an e-mail does not stop the names migration';
+  if not (select not name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b3') then
+    raise exception 'FAIL: a name that is the e-mail prefix is unchosen';
+  end if;
+  if not (select name_chosen from public.profiles where id = '00000000-0000-0000-0000-0000000000b4') then
+    raise exception 'FAIL: a different name stays chosen';
+  end if;
+end $$;
+
+-- Moderation ---------------------------------------------------------------------
+-- Alice writes a recipe (with content, Bob's comment and a saved translation)
+-- and a comment. Bob reports them and her profile; each report's email carries
+-- a token, and the token alone hides or keeps the post (Stefano, signed out).
+-- R = 30..01 (Alice's recipe), K = 31..01 (Alice's comment on her Ragù).
+reset role;
+delete from net.sent;
+insert into vault.decrypted_secrets values ('app_url', 'https://cook.example/app/');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+insert into public.recipes (id, title, description)
+values ('30000000-0000-0000-0000-000000000001', 'Pasta alla Norma',
+        'Melanzane fritte, pomodoro e ricotta salata.');
+select public.save_recipe_content('30000000-0000-0000-0000-000000000001',
+  '[{"line":"2 melanzane"}]'::jsonb, '[{"body":"Friggi le melanzane"}]'::jsonb);
+insert into public.comments (id, recipe_id, body)
+values ('31000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'Il mio ragù è il migliore');
+select t.ok((select hidden_reason is null and
+                    (select column_name from information_schema.columns
+                      where table_schema = 'public' and table_name = 'recipe_cards'
+                      order by ordinal_position desc limit 1) = 'hidden_reason'
+               from public.recipe_cards where id = '30000000-0000-0000-0000-000000000001'),
+            'recipe_cards: hidden_reason is the last column, null for a visible recipe');
+select t.login('00000000-0000-0000-0000-00000000000b');
+insert into public.comments (id, recipe_id, body)
+values ('31000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', 'Che buona!');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a') on conflict do nothing;
+reset role;
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
+values ('30000000-0000-0000-0000-000000000001', 'en', 'fp', 'it', 'Fried aubergines');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000b');
+select recipe_count as alice_recipes from public.list_people()
+ where id = '00000000-0000-0000-0000-00000000000a' \gset
+
+-- An old app reports a recipe the old way.
+insert into public.recipe_reports (recipe_id, reason)
+values ('30000000-0000-0000-0000-000000000001', 'Non è una sua ricetta');
+reset role;
+select t.ok((select count(*) = 1 from public.reports
+              where kind = 'recipe' and target_id = '30000000-0000-0000-0000-000000000001'
+                and reporter_id = '00000000-0000-0000-0000-00000000000b'
+                and reason = 'other' and note = 'Non è una sua ricetta'
+                and resolved_at is null),
+            'an old app report becomes a moderation report: reason other, its text as the note');
+select token as recipe_token from public.reports
+ where kind = 'recipe' and target_id = '30000000-0000-0000-0000-000000000001' \gset
+select t.ok((select count(*) = 1
+                and bool_and(body ->> 'subject' = 'Cookbook: recipe reported: Pasta alla Norma'
+                  and body ->> 'reply_to' = 'bob@example.com'
+                  and strpos(body ->> 'text', E'Pasta alla Norma\nMelanzane fritte, pomodoro e ricotta salata.') > 0
+                  and strpos(body ->> 'text', E'Reason: other\nNote: Non è una sua ricetta') > 0
+                  and strpos(body ->> 'text', 'Hide it: https://cook.example/app/#/moderate?t=' || :'recipe_token' || '&a=hide') > 0
+                  and strpos(body ->> 'text', 'It''s fine: https://cook.example/app/#/moderate?t=' || :'recipe_token' || '&a=keep') > 0)
+               from net.sent),
+            'the report email shows the recipe and links to the moderation page, hide and keep');
+select t.ok((select count(*) = 1 from net.sent where strpos(body ->> 'text', '/moderate?t=') > 0),
+            'one email per report');
+
+-- The new way: comments and profiles, with a reason. (app_url without its
+-- trailing slash this time: the links come out the same.)
+delete from net.sent;
+update vault.decrypted_secrets set decrypted_secret = 'https://cook.example/app' where name = 'app_url';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000b');
+insert into public.reports (kind, target_id, reason)
+values ('comment', '31000000-0000-0000-0000-000000000001', 'spam');
+insert into public.reports (kind, target_id, reason, note)
+values ('profile', '00000000-0000-0000-0000-00000000000a', 'spam', 'Pubblicità nella bio');
+do $$
+begin
+  insert into public.reports (kind, target_id, reason)
+  values ('comment', '31000000-0000-0000-0000-000000000001', 'offensive');
+  raise exception 'FAIL: reporting the same comment twice';
+exception when unique_violation then
+  raise notice 'ok - cannot report the same thing twice (unique_violation)';
+end $$;
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('recipe', '10000000-0000-0000-0000-0000000000ff', 'spam')$$,
+               'cannot report a recipe that does not exist');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('comment', '31000000-0000-0000-0000-0000000000ff', 'spam')$$,
+               'cannot report a comment that does not exist');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('profile', '00000000-0000-0000-0000-0000000000ff', 'spam')$$,
+               'cannot report a profile that does not exist');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('photo', '00000000-0000-0000-0000-00000000000c', 'spam')$$,
+               'only recipes, comments and profiles');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('profile', '00000000-0000-0000-0000-00000000000c', 'ugly')$$,
+               'only the four reasons');
+select t.fails($$insert into public.reports (kind, target_id, reason, note)
+                 values ('profile', '00000000-0000-0000-0000-00000000000c', 'other', repeat('a', 501))$$,
+               'over-long note refused');
+select t.fails($$insert into public.reports (kind, target_id, reason, reporter_id)
+                 values ('profile', '00000000-0000-0000-0000-00000000000c', 'other', '00000000-0000-0000-0000-00000000000a')$$,
+               'cannot report as someone else');
+select t.fails($$insert into public.reports (kind, target_id, reason, token)
+                 values ('profile', '00000000-0000-0000-0000-00000000000c', 'other', gen_random_uuid())$$,
+               'cannot choose the token');
+select t.fails($$select * from public.reports$$, 'members cannot read reports (or their tokens)');
+select t.fails($$update public.reports set resolved_at = now()$$, 'members cannot close reports');
+select t.fails($$delete from public.reports$$, 'members cannot delete reports');
+select t.fails($$select * from private.hidden_profiles$$, 'members cannot read the hidden names');
+reset role;
+select t.ok((select count(*) = 2 from net.sent), 'a comment report and a profile report: one email each');
+select t.ok((select count(*) = 1 from net.sent
+              where body ->> 'subject' = 'Cookbook: comment reported: Il mio ragù è il migliore'
+                and strpos(body ->> 'text', E'Il mio ragù è il migliore\n\nReason: spam\n') > 0
+                and strpos(body ->> 'text', 'reported a comment by Alice (@') > 0),
+            'the comment report email shows the comment and its author');
+select t.ok((select count(*) = 1 from net.sent
+              where body ->> 'subject' = 'Cookbook: profile reported: Alice'
+                and strpos(body ->> 'text', E'Alice\nAmo il finocchio e le fave\n\nReason: spam\nNote: Pubblicità nella bio') > 0),
+            'the profile report email shows the name and bio');
+select t.ok((select count(*) = 2 from net.sent
+              where strpos(body ->> 'text', 'Hide it: https://cook.example/app/#/moderate?t=') > 0
+                and strpos(body ->> 'text', 'It''s fine: https://cook.example/app/#/moderate?t=') > 0),
+            'app_url with or without a trailing slash: the links open the app''s #/moderate route');
+select token as comment_token from public.reports
+ where kind = 'comment' and target_id = '31000000-0000-0000-0000-000000000001' \gset
+select token as profile_token from public.reports
+ where kind = 'profile' and target_id = '00000000-0000-0000-0000-00000000000a' \gset
+
+-- Reporting yourself
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('recipe', '30000000-0000-0000-0000-000000000001', 'spam')$$,
+               'cannot report my own recipe');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('comment', '31000000-0000-0000-0000-000000000001', 'spam')$$,
+               'cannot report my own comment');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('profile', '00000000-0000-0000-0000-00000000000a', 'spam')$$,
+               'cannot report my own profile');
+
+-- Opening the page (an email scanner too) only reads.
+select t.ok((select kind = 'recipe'
+                    and excerpt = E'Pasta alla Norma\nMelanzane fritte, pomodoro e ricotta salata.'
+                    and author_name = 'Alice' and reason = 'other' and note = 'Non è una sua ricetta'
+                    and not hidden and not resolved
+               from public.moderation_report(:'recipe_token')),
+            'moderation_report: what was reported, by whom, why');
+select public.moderation_report(:'recipe_token');
+select public.moderation_report(:'recipe_token');
+reset role;
+select t.ok((select hidden_at is null and hidden_reason is null from public.recipes
+              where id = '30000000-0000-0000-0000-000000000001')
+            and (select resolved_at is null from public.reports where token = :'recipe_token'),
+            'opening the moderation page twice changes nothing');
+
+-- Hide a recipe
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000c');
+select public.moderate(:'recipe_token', 'hide', 'offensive');
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 0 from public.recipes where id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: others cannot read it');
+select t.ok((select count(*) = 0 from public.recipe_cards where id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: not in recipe_cards for others');
+select t.ok((select count(*) = 0 from public.recipe_ingredients where recipe_id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: ingredients hidden too');
+select t.ok((select count(*) = 0 from public.recipe_steps where recipe_id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: steps hidden too');
+select t.ok((select count(*) = 0 from public.comments where recipe_id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: its comments hidden too, even my own');
+select t.ok((select count(*) = 0 from public.recipe_translations where recipe_id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: saved translations hidden too');
+select t.ok((select count(*) = 0 from public.search_recipes('norma')), 'hidden recipe: not found by search');
+select t.ok((select count(*) = 0 from public.following_recipes(null, 50, 0, null)
+              where id = '30000000-0000-0000-0000-000000000001'),
+            'hidden recipe: not in the recipes of the people I follow');
+select t.ok((select recipe_count = :alice_recipes - 1 from public.list_people()
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'hidden recipe: not counted in list_people');
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select hidden_reason = 'offensive' from public.recipe_cards
+              where id = '30000000-0000-0000-0000-000000000001'),
+            'the author still sees her hidden recipe, with the reason');
+select t.ok((select count(*) = 1 from public.recipe_ingredients where recipe_id = '30000000-0000-0000-0000-000000000001')
+            and (select count(*) = 1 from public.comments where recipe_id = '30000000-0000-0000-0000-000000000001')
+            and (select count(*) = 1 from public.recipe_translations where recipe_id = '30000000-0000-0000-0000-000000000001'),
+            'the author still sees its content, comments and translations');
+select t.ok((select hidden and resolved from public.moderation_report(:'recipe_token')),
+            'moderation_report: hidden and resolved');
+
+-- The guard: members cannot set or clear the moderation columns.
+update public.recipes set hidden_at = null, hidden_reason = null
+ where id = '30000000-0000-0000-0000-000000000001';
+select t.ok((select hidden_reason = 'offensive' from public.recipe_cards
+              where id = '30000000-0000-0000-0000-000000000001'),
+            'the author cannot unhide her recipe');
+insert into public.recipes (id, title, hidden_at, hidden_reason)
+values ('30000000-0000-0000-0000-000000000002', 'Già nascosta', now(), 'spam');
+select t.ok((select hidden_at is null and hidden_reason is null from public.recipes
+              where id = '30000000-0000-0000-0000-000000000002'),
+            'a new recipe cannot arrive hidden');
+update public.recipes set hidden_at = now(), hidden_reason = 'spam'
+ where id = '30000000-0000-0000-0000-000000000002';
+select t.ok((select hidden_at is null and hidden_reason is null from public.recipes
+              where id = '30000000-0000-0000-0000-000000000002'),
+            'members cannot hide a recipe themselves');
+delete from public.recipes where id = '30000000-0000-0000-0000-000000000002';
+
+-- Undo
+select public.moderate(:'recipe_token', 'unhide');
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select count(*) = 1 from public.recipe_cards
+              where id = '30000000-0000-0000-0000-000000000001' and hidden_reason is null)
+            and (select count(*) = 1 from public.search_recipes('norma')),
+            'unhide: others see the recipe again');
+
+-- Hide a comment
+select comment_count as ragu_comments from public.recipe_cards
+ where id = '10000000-0000-0000-0000-000000000002' \gset
+select public.moderate(:'comment_token', 'hide', 'spam');
+select t.ok((select count(*) = 0 from public.comments where id = '31000000-0000-0000-0000-000000000001'),
+            'hidden comment: others cannot read it');
+select t.ok((select comment_count = :ragu_comments - 1
+               from public.recipe_cards where id = '10000000-0000-0000-0000-000000000002'),
+            'hidden comment: not counted');
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select hidden_reason = 'spam' from public.comments where id = '31000000-0000-0000-0000-000000000001'),
+            'the author still sees her hidden comment, with the reason');
+update public.comments set hidden_at = null, hidden_reason = null, body = 'Il mio ragù è buono'
+ where id = '31000000-0000-0000-0000-000000000001';
+select t.ok((select hidden_at is not null and hidden_reason = 'spam' and body = 'Il mio ragù è buono'
+               from public.comments where id = '31000000-0000-0000-0000-000000000001'),
+            'editing a hidden comment keeps it hidden');
+insert into public.comments (id, recipe_id, body, hidden_at, hidden_reason)
+values ('31000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'Nuovo', now(), 'spam');
+select t.ok((select hidden_at is null and hidden_reason is null from public.comments
+              where id = '31000000-0000-0000-0000-000000000003'),
+            'a new comment cannot arrive hidden');
+delete from public.comments where id = '31000000-0000-0000-0000-000000000003';
+
+-- Hide a profile: the name and bio are replaced, the originals kept aside.
+select public.moderate(:'profile_token', 'hide', 'spam');
+select t.login('00000000-0000-0000-0000-00000000000b');
+select t.ok((select display_name = 'Cook' and bio is null from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'hidden profile: others see the placeholder name and no bio');
+select t.login('00000000-0000-0000-0000-00000000000a');
+select t.ok((select hidden_reason = 'spam' from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'the person sees why');
+select t.ok((select excerpt = E'Alice\nAmo il finocchio e le fave' and author_name = 'Alice' and hidden
+               from public.moderation_report(:'profile_token')),
+            'moderation_report shows the original name and bio of a hidden profile');
+reset role;
+select t.ok((select display_name = 'Alice' and bio = 'Amo il finocchio e le fave' from private.hidden_profiles
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'the originals are kept aside');
+select public.moderate(:'profile_token', 'hide', 'offensive');
+select t.ok((select display_name = 'Alice' from private.hidden_profiles
+              where id = '00000000-0000-0000-0000-00000000000a')
+            and (select hidden_reason = 'offensive' from public.profiles
+                  where id = '00000000-0000-0000-0000-00000000000a'),
+            'hiding twice keeps the originals');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-00000000000a');
+update public.profiles set hidden_reason = null, avatar_key = 'whisk'
+ where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select hidden_reason = 'offensive' and display_name = 'Cook' from public.profiles
+              where id = '00000000-0000-0000-0000-00000000000a'),
+            'the person cannot clear the hide without changing the name or bio');
+select t.login('00000000-0000-0000-0000-00000000000b');
+update public.profiles set hidden_reason = 'spam' where id = '00000000-0000-0000-0000-00000000000b';
+select t.ok((select hidden_reason is null from public.profiles where id = '00000000-0000-0000-0000-00000000000b'),
+            'members cannot set hidden_reason');
+select public.moderate(:'profile_token', 'unhide');
+select t.ok((select display_name = 'Alice' and bio = 'Amo il finocchio e le fave' and hidden_reason is null
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'unhide restores the name and bio');
+reset role;
+select t.ok((select count(*) = 0 from private.hidden_profiles), 'and forgets the copy');
+set role authenticated;
+select public.moderate(:'profile_token', 'hide', 'spam');
+select t.login('00000000-0000-0000-0000-00000000000a');
+update public.profiles set display_name = 'Alice B.' where id = '00000000-0000-0000-0000-00000000000a';
+select t.ok((select display_name = 'Alice B.' and bio is null and hidden_reason is null and name_chosen
+               from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+            'saving a new name clears the hide');
+reset role;
+select t.ok((select count(*) = 0 from private.hidden_profiles), 'and forgets the hidden originals');
+update public.profiles set display_name = 'Alice', bio = 'Amo il finocchio e le fave'
+ where id = '00000000-0000-0000-0000-00000000000a';
+
+-- Keep: closes the report, changes nothing else.
+select public.moderate(:'comment_token', 'unhide');
+update public.reports set resolved_at = null where token = :'comment_token';
+set role authenticated;
+select public.moderate(:'comment_token', 'keep');
+reset role;
+select t.ok((select resolved_at is not null from public.reports where token = :'comment_token')
+            and (select hidden_at is null from public.comments where id = '31000000-0000-0000-0000-000000000001'),
+            'keep closes the report and leaves the comment visible');
+
+-- Bad tokens and requests change nothing.
+set role authenticated;
+select t.raises($$select * from public.moderation_report(gen_random_uuid()::text)$$, 'bad_token',
+                'moderation_report: unknown token');
+select t.raises($$select public.moderate(gen_random_uuid()::text, 'hide', 'spam')$$, 'bad_token',
+                'moderate: unknown token');
+select t.raises($$select * from public.moderation_report(null)$$, 'bad_token', 'moderation_report: no token');
+-- A link cut short or mangled by a mail client is a bad token, not a crash.
+select t.raises($$select * from public.moderation_report('not-a-token')$$, 'bad_token',
+                'moderation_report: junk token');
+select t.raises(format('select * from public.moderation_report(%L)', left(:'comment_token', 20)), 'bad_token',
+                'moderation_report: cut-off token');
+select t.raises($$select * from public.moderation_report('')$$, 'bad_token',
+                'moderation_report: empty token');
+select t.raises(format('select public.moderate(%L, %L, %L)', left(:'comment_token', 20), 'hide', 'spam'), 'bad_token',
+                'moderate: cut-off token');
+select t.raises(format('select public.moderate(%L, %L)', :'comment_token', 'delete'), 'bad_request',
+                'moderate: unknown action');
+select t.raises(format('select public.moderate(%L, %L)', :'comment_token', 'hide'), 'bad_request',
+                'moderate: hide needs a reason');
+select t.raises(format('select public.moderate(%L, %L, %L)', :'comment_token', 'hide', 'ugly'), 'bad_request',
+                'moderate: only the four reasons');
+select t.ok((select count(*) = 1 from public.comments
+              where id = '31000000-0000-0000-0000-000000000001' and hidden_at is null),
+            'a bad request changes nothing');
+select t.login('00000000-0000-0000-0000-00000000000c');
+insert into public.reports (kind, target_id, reason)
+values ('recipe', '30000000-0000-0000-0000-000000000001', 'illegal');
+reset role;
+update public.reports set created_at = now() - interval '31 days'
+ where reporter_id = '00000000-0000-0000-0000-00000000000c' and target_id = '30000000-0000-0000-0000-000000000001'
+returning token as old_token \gset
+set role authenticated;
+select t.raises(format('select * from public.moderation_report(%L)', :'old_token'), 'bad_token',
+                'moderation_report: a token older than 30 days');
+select t.raises(format('select public.moderate(%L, %L, %L)', :'old_token', 'hide', 'illegal'), 'bad_token',
+                'moderate: a token older than 30 days');
+select t.ok((select count(*) = 1 from public.recipes
+              where id = '30000000-0000-0000-0000-000000000001' and hidden_at is null),
+            'an expired token changes nothing');
+
+-- Daily limits -------------------------------------------------------------------
+-- Busy (c1) is a new member. Bob writes 21 comments for Busy to report.
+reset role;
+select set_config('request.jwt.claims', '{}', false);  -- no member: not limited
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000c1', 'busy@example.com', '{"display_name":"Busy"}', now());
+insert into public.comments (id, recipe_id, author_id, body)
+select ('32000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid,
+       '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', 'Spam ' || i
+  from generate_series(1, 21) i;
+delete from net.sent;
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000c1');
+do $$ begin
+  for i in 1..19 loop insert into public.recipes (title) values ('Ricetta ' || i); end loop;
+end $$;
+-- A client can't dodge the limit by saying when a post was made.
+insert into public.recipes (id, title, created_at)
+values ('30000000-0000-0000-0000-0000000000c1', 'Ricetta 20', '2000-01-01');
+select t.ok((select created_at > now() - interval '1 minute' from public.recipes
+              where id = '30000000-0000-0000-0000-0000000000c1'),
+            'a new recipe is dated now, whatever the client sends');
+select t.ok((select count(*) = 20 from public.recipes where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            '20 recipes in a day are fine');
+select t.limited($$insert into public.recipes (title) values ('Ventunesima')$$, 'recipes',
+                 'the 21st recipe in 24 hours is refused');
+update public.recipes set created_at = '2000-01-01'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+select t.ok((select bool_and(created_at > now() - interval '1 minute') from public.recipes
+              where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            'members cannot back-date their recipes');
+select t.limited($$insert into public.recipes (title) values ('Ventunesima')$$, 'recipes',
+                 'still refused after trying to back-date');
+do $$ begin
+  for i in 1..49 loop
+    insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Commento ' || i);
+  end loop;
+end $$;
+insert into public.comments (id, recipe_id, body, created_at)
+values ('31000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-000000000002', 'Commento 50', '2000-01-01');
+select t.ok((select created_at > now() - interval '1 minute' from public.comments
+              where id = '31000000-0000-0000-0000-0000000000c1'),
+            'a new comment is dated now, whatever the client sends');
+select t.ok((select count(*) = 50 from public.comments where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            '50 comments in a day are fine');
+select t.limited($$insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Troppi')$$,
+                 'comments', 'the 51st comment in 24 hours is refused');
+update public.comments set created_at = '2000-01-01'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+select t.ok((select bool_and(created_at > now() - interval '1 minute') from public.comments
+              where author_id = '00000000-0000-0000-0000-0000000000c1'),
+            'members cannot back-date their comments');
+select t.limited($$insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Troppi')$$,
+                 'comments', 'still refused after trying to back-date');
+do $$ begin
+  for i in 1..20 loop
+    insert into public.reports (kind, target_id, reason)
+    values ('comment', ('32000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'spam');
+  end loop;
+end $$;
+select t.limited($$insert into public.reports (kind, target_id, reason)
+                   values ('comment', '32000000-0000-0000-0000-000000000021', 'spam')$$,
+                 'reports', 'the 21st report in 24 hours is refused');
+select t.limited($$insert into public.recipe_reports (recipe_id) values ('10000000-0000-0000-0000-000000000002')$$,
+                 'reports', 'old app reports count too');
+reset role;
+select t.ok((select count(*) = 20 from public.reports where reporter_id = '00000000-0000-0000-0000-0000000000c1')
+            and (select count(*) = 20 from net.sent),
+            'the refused reports are not stored or emailed');
+-- Feedback: each message is an email to the maker, so 10 a day.
+delete from net.sent;
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000c1');
+do $$ begin
+  for i in 1..10 loop insert into public.feedback (body) values ('Idea ' || i); end loop;
+end $$;
+select t.limited($$insert into public.feedback (body) values ('Undicesima idea')$$,
+                 'feedback', 'the 11th feedback message in 24 hours is refused');
+reset role;
+select t.ok((select count(*) = 10 from public.feedback where user_id = '00000000-0000-0000-0000-0000000000c1')
+            and (select count(*) = 10 from net.sent),
+            'the refused feedback is not stored or emailed');
+update public.recipes set created_at = now() - interval '25 hours'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+update public.comments set created_at = now() - interval '25 hours'
+ where author_id = '00000000-0000-0000-0000-0000000000c1';
+update public.reports set created_at = now() - interval '25 hours'
+ where reporter_id = '00000000-0000-0000-0000-0000000000c1';
+update public.feedback set created_at = now() - interval '25 hours'
+ where user_id = '00000000-0000-0000-0000-0000000000c1';
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000c1');
+insert into public.feedback (body) values ('Il giorno dopo');
+insert into public.recipes (title) values ('Il giorno dopo');
+insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Il giorno dopo');
+insert into public.reports (kind, target_id, reason)
+values ('comment', '32000000-0000-0000-0000-000000000021', 'spam');
+select t.ok(true, 'rows older than 24 hours do not count');
+select t.login('00000000-0000-0000-0000-00000000000a');
+insert into public.recipes (title) values ('Alice non è limitata da Busy');
+select t.ok(true, 'limits are per member');
+reset role;
+delete from public.recipes where author_id = '00000000-0000-0000-0000-0000000000c1';
+delete from net.sent;
+
+-- Delete account ----------------------------------------------------------------
+-- Hana (e9) was invited (her address is on the invite list, written differently)
+-- and has a recipe, a comment, a follow, a report, feedback, a translation and a
+-- hidden profile; Alice made a variation of Hana's recipe. Zoe is invited too.
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+insert into private.allowed_emails (email, name) values (' Hana@Example.com ', 'Hana'), ('zoe@example.com', 'Zoe');
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000e9', 'hana@example.com', '{"display_name":"Hana"}', now());
+insert into public.recipes (id, title, author_id)
+values ('30000000-0000-0000-0000-0000000000e9', 'Ricetta di Hana', '00000000-0000-0000-0000-0000000000e9');
+insert into public.recipes (id, title, author_id, parent_recipe_id)
+values ('30000000-0000-0000-0000-0000000000ea', 'Variante di Alice', '00000000-0000-0000-0000-00000000000a',
+        '30000000-0000-0000-0000-0000000000e9');
+insert into public.recipe_translations (recipe_id, language, source_fingerprint, source_language, description)
+values ('30000000-0000-0000-0000-0000000000e9', 'en', 'abc', 'it', 'Hana''s dish');
+insert into private.hidden_profiles (id, display_name, bio)
+values ('00000000-0000-0000-0000-0000000000e9', 'Hana', 'ciao');
+set role authenticated;
+select t.login('00000000-0000-0000-0000-0000000000e9');
+insert into public.comments (recipe_id, body) values ('10000000-0000-0000-0000-000000000002', 'Commento di Hana');
+insert into public.follows (followee_id) values ('00000000-0000-0000-0000-00000000000a');
+insert into public.reports (kind, target_id, reason)
+values ('recipe', '10000000-0000-0000-0000-000000000002', 'spam');
+insert into public.feedback (body) values ('Addio, e grazie.');
+select public.delete_my_account();
+reset role;
+select t.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000e9'),
+            'deleting my account removes the user');
+select t.ok(not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the profile');
+select t.ok(not exists (select 1 from public.recipes where author_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the recipes');
+select t.ok(not exists (select 1 from public.comments where author_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the comments');
+select t.ok(not exists (select 1 from public.follows where follower_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the follows');
+select t.ok(not exists (select 1 from public.reports where reporter_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the reports');
+select t.ok(not exists (select 1 from public.feedback where user_id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the feedback');
+select t.ok(not exists (select 1 from public.recipe_translations where recipe_id = '30000000-0000-0000-0000-0000000000e9'),
+            '... the translations');
+select t.ok(not exists (select 1 from private.hidden_profiles where id = '00000000-0000-0000-0000-0000000000e9'),
+            '... the hidden-name copy');
+select t.ok(not exists (select 1 from private.allowed_emails where lower(btrim(email)) = 'hana@example.com'),
+            '... and her address on the invite list');
+select t.ok(exists (select 1 from private.allowed_emails where email = 'zoe@example.com'),
+            'other invited addresses stay');
+delete from private.allowed_emails where email = 'zoe@example.com';
+select t.ok((select parent_recipe_id is null and author_id = '00000000-0000-0000-0000-00000000000a'
+               from public.recipes where id = '30000000-0000-0000-0000-0000000000ea'),
+            'Alice''s variation stays hers, no longer linked to the deleted original');
+delete from net.sent;
+
 -- Anonymous ----------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', false);
@@ -1201,6 +1824,30 @@ select t.fails($$select public.following_recipes()$$, 'anon cannot call followin
 select t.fails($$select public.list_people()$$, 'anon cannot call list_people');
 select t.fails($$select public.suggest_cooks()$$, 'anon cannot call suggest_cooks');
 select t.fails($$select public.friends_have_recipes()$$, 'anon cannot call friends_have_recipes');
+select t.fails($$select * from public.reports$$, 'anon cannot read reports');
+select t.fails($$select public.delete_my_account()$$, 'anon cannot delete an account');
+select t.fails($$insert into public.reports (kind, target_id, reason)
+                 values ('profile', '00000000-0000-0000-0000-00000000000a', 'spam')$$, 'anon cannot report');
+select t.fails($$select * from private.hidden_profiles$$, 'anon cannot read the hidden names');
+select t.ok((select kind = 'recipe' and author_name = 'Alice' and not hidden
+               from public.moderation_report(:'recipe_token')),
+            'anon can open the moderation page with a token');
+select public.moderate(:'recipe_token', 'hide', 'illegal');
+select t.raises($$select * from public.moderation_report(gen_random_uuid()::text)$$, 'bad_token',
+                'anon with an unknown token learns nothing');
+select t.raises($$select * from public.moderation_report('junk')$$, 'bad_token',
+                'anon with a junk token learns nothing');
+reset role;
+select t.ok((select hidden_reason = 'illegal' and hidden_at is not null from public.recipes
+              where id = '30000000-0000-0000-0000-000000000001')
+            and (select resolved_at is not null from public.reports where token = :'recipe_token'),
+            'anon can hide with a token');
+set role anon;
+select public.moderate(:'recipe_token', 'unhide');
+reset role;
+select t.ok((select hidden_at is null and hidden_reason is null from public.recipes
+              where id = '30000000-0000-0000-0000-000000000001'),
+            'anon can show it again with the same token');
 
 reset role;
 \echo ALL RLS TESTS PASSED

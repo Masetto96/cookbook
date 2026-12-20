@@ -14,8 +14,10 @@ import 'theme.dart';
 import 'widgets/cook_avatar.dart';
 import 'widgets/recipe_icon.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/hidden_note.dart';
 import 'widgets/hug_icon.dart';
 import 'widgets/paper.dart';
+import 'widgets/report_dialog.dart';
 import 'widgets/tag_words.dart';
 
 /// Someone's page: their drawing, name and a few words on the left page,
@@ -165,6 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final l = AppLocalizations.of(context);
     final n = context.notebook;
     return [
+      if (_isMe && profile.hiddenReason != null) HiddenNote(reason: profile.hiddenReason!, what: HiddenWhat.profile),
       SizedBox(
         height: Rules.lines(3),
         child: Align(
@@ -200,6 +203,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         if (!_following) Lines(l.followHint(profile.displayName), style: n.small),
+        // Quiet and last: rarely needed, never in the way.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => reportWithDialog(context, ReportKind.profile, profile.id, title: l.reportProfile),
+            style: TextButton.styleFrom(foregroundColor: n.pencil, textStyle: n.small),
+            child: Text(l.reportProfile),
+          ),
+        ),
       ],
       if (_isMe) ...[
         const Gap(),
@@ -329,6 +341,27 @@ class _ProfileEditorState extends State<_ProfileEditor> {
     }
   }
 
+  /// Asks once, in plain words; then the account and all of mine go, and the
+  /// app signs out (the router takes it to the login page).
+  Future<void> _deleteAccount() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await confirm(context, l.deleteAccountConfirm, confirmLabel: l.deleteAccount)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await Repository.instance.deleteMyAccount();
+      messenger.showSnackBar(SnackBar(content: Text(l.deleteAccountDone)));
+    } catch (e) {
+      debugPrint('Deleting the account failed: $e');
+      if (mounted) setState(() => _error = errorMessage(l, e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Map<String, String> _inkNames(AppLocalizations l) => {for (final key in avatarColors.keys) key: inkLabel(l, key)};
 
   /// The drawings and inks, starting from what is picked so far.
@@ -437,6 +470,16 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         options: [for (final t in TasteTag.all) (t, tasteTagName(l, t))],
         selected: _tastes,
         onToggle: (t) => setState(() => _tastes.contains(t) ? _tastes.remove(t) : _tastes.add(t)),
+      ),
+      const Gap(),
+      // Quiet and last: rarely needed, never in the way.
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: _saving ? null : _deleteAccount,
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+          child: Text(l.deleteAccount),
+        ),
       ),
     ];
 

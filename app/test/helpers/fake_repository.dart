@@ -194,10 +194,19 @@ class FakeRepository extends Repository {
     String? avatarColor,
     String? preferredLocale,
     List<String>? tasteTags,
+    bool? nameChosen,
   }) async {
+    if (updateError != null) throw updateError!;
+    if (displayName != null) nameUpdates.add((displayName, nameChosen));
     if (tasteTags != null) myTastes = tasteTags;
     if (avatarKey != null || avatarColor != null) savedAvatar = (avatarKey, avatarColor);
   }
+
+  /// Each name saved with [updateMyProfile], with the nameChosen sent along.
+  final nameUpdates = <(String, bool?)>[];
+
+  /// When set, [updateMyProfile] throws it.
+  Object? updateError;
 
   /// The drawing and ink last saved on my page, if any.
   (String?, String?)? savedAvatar;
@@ -364,11 +373,32 @@ class FakeRepository extends Repository {
   RecipeCard _find(String id) => _rewritten[id] ?? [...saved.reversed, ...cards].firstWhere((c) => c.id == id);
 
   @override
-  Future<void> reportRecipe(String recipeId, {String? reason}) async =>
-      reports.add((recipeId: recipeId, reason: reason));
+  Future<void> report(ReportKind kind, String targetId, {required String reason, String? note}) async =>
+      reports.add((kind: kind, targetId: targetId, reason: reason, note: note));
 
-  /// What [reportRecipe] was given, in order.
-  final reports = <({String recipeId, String? reason})>[];
+  /// What [moderationReport] answers; set [moderationError] to make it throw.
+  ModerationReport moderationAnswer = const ModerationReport(kind: 'recipe', excerpt: 'Soup', authorName: 'Ann');
+  Object? moderationError;
+  final moderationReads = <String>[];
+
+  /// What [moderate] was given, in order.
+  final moderations = <({String token, String action, String? reason})>[];
+
+  @override
+  Future<ModerationReport> moderationReport(String token) async {
+    moderationReads.add(token);
+    if (moderationError != null) throw moderationError!;
+    return moderationAnswer;
+  }
+
+  @override
+  Future<void> moderate(String token, String action, {String? reason}) async {
+    moderations.add((token: token, action: action, reason: reason));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+
+  /// What [report] was given, in order.
+  final reports = <({ReportKind kind, String targetId, String reason, String? note})>[];
 
   @override
   Future<void> deleteRecipe(String id) async {}
@@ -381,6 +411,17 @@ class FakeRepository extends Repository {
 
   @override
   Future<void> sendFeedback(String body) async => feedback.add(body.trim());
+
+  /// How many times my account was deleted, and what to do then (a test signs
+  /// out here, as the real repository does).
+  int accountsDeleted = 0;
+  void Function()? onAccountDeleted;
+
+  @override
+  Future<void> deleteMyAccount() async {
+    accountsDeleted++;
+    onAccountDeleted?.call();
+  }
 
   @override
   Future<void> setFavorite(String recipeId, bool favorite) async =>

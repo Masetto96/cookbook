@@ -10,8 +10,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repository.dart';
 import 'l10n/app_localizations.dart';
 import 'router.dart';
+import 'ui/name_screen.dart';
 import 'ui/page_language.dart';
-import 'ui/password_screen.dart';
 import 'ui/session.dart';
 import 'ui/theme.dart';
 
@@ -40,13 +40,12 @@ class _CookbookAppState extends State<CookbookApp> {
     themeMode.load();
     _loadLocale();
     if (Supabase.instance.client.auth.currentUser != null) {
-      offerPasswordIfNeeded(_router, const SupabasePasswordAccount());
+      afterSignIn(_router);
     }
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn) {
         _loadLocale();
-        reloadMyProfile();
-        offerPasswordIfNeeded(_router, const SupabasePasswordAccount());
+        afterSignIn(_router);
       }
       if (state.event == AuthChangeEvent.signedOut) {
         appLocale.value = null;

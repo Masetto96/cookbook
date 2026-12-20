@@ -46,6 +46,18 @@ Future<bool> confirm(BuildContext context, String title, {String? confirmLabel})
 /// What to tell the person about [error], in plain words.
 /// A word refused by the database's word filter is named.
 String errorMessage(AppLocalizations l, Object? error) {
+  if (error != null) {
+    switch (dailyLimitOf(error)) {
+      case 'recipes':
+        return l.dailyLimitRecipes;
+      case 'comments':
+        return l.dailyLimitComments;
+      case 'reports':
+        return l.dailyLimitReports;
+      case 'feedback':
+        return l.dailyLimitFeedback;
+    }
+  }
   final word = error == null ? null : bannedWordOf(error);
   if (word == null) return l.genericError;
   return word.isEmpty ? l.bannedWordGeneric : l.bannedWord(word);

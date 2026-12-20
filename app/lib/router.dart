@@ -11,8 +11,11 @@ import 'data/repository.dart';
 import 'ui/about_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/leaving/unsaved_work.dart';
+import 'ui/legal_screens.dart';
 import 'ui/login_screen.dart';
+import 'ui/moderate_screen.dart';
 import 'ui/new_recipe_screen.dart';
+import 'ui/name_screen.dart';
 import 'ui/password_screen.dart';
 import 'ui/notebook_shell.dart';
 import 'ui/profile_screen.dart';
@@ -58,6 +61,9 @@ Page<void> _page(GoRouterState state, Widget child) => CustomTransitionPage<void
           : FadeTransition(opacity: CurveTween(curve: Curves.easeOut).animate(animation), child: child),
     );
 
+/// Pages anyone can open, signed in or not, and never redirected.
+const _openPaths = {'/moderate', '/privacy', '/rules'};
+
 /// All pages but the login live inside the notebook (its tabs and page).
 /// '/' is the notebook shut (its front cover), '/about' its back cover.
 ///
@@ -68,6 +74,7 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
     initialLocation: initialLocation,
     refreshListenable: refresh ?? SignInChanges(Supabase.instance.client.auth.onAuthStateChange, isSignedIn),
     redirect: (context, state) {
+      if (_openPaths.contains(state.matchedLocation)) return null;
       final atLogin = state.matchedLocation == '/login';
       if (!isSignedIn()) {
         // Signed out, by hand or not: an import kept for a reload must not
@@ -80,6 +87,16 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
     },
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      // From the report email: the moderator, signed in or not.
+      GoRoute(
+        path: '/moderate',
+        builder: (_, s) => Scaffold(
+          body: SafeArea(child: ModerateScreen(token: s.uri.queryParameters['t'], action: s.uri.queryParameters['a'])),
+        ),
+      ),
+      // The privacy and rules pages: from the login screen and from About.
+      GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),
+      GoRoute(path: '/rules', builder: (_, __) => const RulesScreen()),
       ShellRoute(
         builder: (_, __, child) => NotebookShell(child: child),
         routes: [
@@ -96,6 +113,10 @@ GoRouter buildRouter({bool Function()? signedIn, Listenable? refresh, String ini
           GoRoute(
             path: '/password',
             pageBuilder: (_, s) => _page(s, PasswordScreen(first: s.uri.queryParameters['first'] == '1', next: s.uri.queryParameters['next'])),
+          ),
+          GoRoute(
+            path: '/name',
+            pageBuilder: (_, s) => _page(s, NameScreen(next: s.uri.queryParameters['next'])),
           ),
           GoRoute(path: '/about', pageBuilder: (_, s) => _page(s, const AboutScreen())),
           GoRoute(

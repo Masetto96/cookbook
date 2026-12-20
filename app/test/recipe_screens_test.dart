@@ -19,6 +19,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_repository.dart';
@@ -818,24 +819,28 @@ void main() {
       await pumpNotebook(tester, location: '/recipe/r2');
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
       expect(find.text('Report this recipe'), findsOneWidget);
+      await tapIt(tester, find.widgetWithText(TextButton, 'Spam'));
       await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
           '  Copied word for word from a blog  ');
       await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
 
-      expect(repo.reports, [(recipeId: 'r2', reason: 'Copied word for word from a blog')]);
+      expect(repo.reports, [
+        (kind: ReportKind.recipe, targetId: 'r2', reason: 'spam', note: 'Copied word for word from a blog')
+      ]);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text("Thanks, we'll take a look."), findsOneWidget);
     });
 
-    testWidgets('Report without a reason, or cancelled', (tester) async {
+    testWidgets('Report without a note, or cancelled', (tester) async {
       await pumpNotebook(tester, location: '/recipe/r2');
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
       await tapIt(tester, find.widgetWithText(TextButton, 'Cancel'));
       expect(repo.reports, isEmpty);
 
       await tapIt(tester, find.widgetWithText(TextButton, 'Report'));
+      await tapIt(tester, find.widgetWithText(TextButton, 'Illegal'));
       await tapIt(tester, find.widgetWithText(FilledButton, 'Send'));
-      expect(repo.reports, [(recipeId: 'r2', reason: null)]);
+      expect(repo.reports, [(kind: ReportKind.recipe, targetId: 'r2', reason: 'illegal', note: null)]);
     });
 
     for (final (name, size) in [('wide', const Size(1440, 900)), ('phone', const Size(390, 844))]) {
@@ -1153,6 +1158,18 @@ void main() {
     expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
     expect(find.text('Thanks, sent.'), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Hello');
+  });
+
+  testWidgets('feedback: over the daily limit says so, and the text is kept', (tester) async {
+    await tester.pumpWidget(_app(FeedbackNote(
+        send: (_) async => throw const PostgrestException(message: 'daily_limit', details: 'feedback'))));
+    await tester.enterText(find.byType(TextField), 'Hello again');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+    expect(find.text("That's a lot of messages for one day. Try again tomorrow."), findsOneWidget);
+    expect(find.text('Thanks, sent.'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Hello again');
   });
 
   testWidgets('the About page sends feedback through the repository', (tester) async {

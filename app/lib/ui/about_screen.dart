@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repository.dart';
@@ -73,6 +74,8 @@ class BackCoverLinks extends StatelessWidget {
             icon: const Icon(Icons.local_cafe_outlined, size: 18),
             label: Text(l.aboutKofi),
           ),
+          OutlinedButton(onPressed: () => context.push('/rules'), child: Text(l.aboutRules)),
+          OutlinedButton(onPressed: () => context.push('/privacy'), child: Text(l.aboutPrivacy)),
         ],
       ),
     );
